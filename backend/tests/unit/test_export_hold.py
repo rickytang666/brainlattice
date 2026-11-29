@@ -101,9 +101,11 @@ class TestTrigger:
         assert hold.token is None
 
 
-def delivery(hold_token, delay=0.0):
+def delivery(hold_token, delay=0.0, attempt=0):
     """another delivery of an export task for the harness project, sharing its database and hold"""
-    processor = ExportProcessor(project_id=str(PROJECT_ID), user_id=USER, gemini_key="test-key", hold_token=hold_token)
+    processor = ExportProcessor(
+        project_id=str(PROJECT_ID), user_id=USER, gemini_key="test-key", hold_token=hold_token, attempt=attempt
+    )
     processor.note_service = FakeNotes({}, delay=delay)
     processor.enqueued = []
 
@@ -147,10 +149,33 @@ class TestDuplicateDelivery:
         assert asyncio.run(next_step.process())["export_status"] == "batch_partial"
         assert next_step.note_service.calls.keys().isdisjoint(step.note_service.calls)
 
-    def test_crashed_dispatch_blocks_the_project_only_until_its_hold_lapses(self, harness):
+    def test_queue_retry_of_a_crashed_dispatch_takes_over_its_hold(self, harness):
         _, _, nodes, _, _ = harness(CONCEPTS[:3], {})
         token = harness.hold.acquire(None, str(PROJECT_ID))
         # a dispatch claims the hold, then its instance dies without releasing it
+        harness.hold.acquire(None, str(PROJECT_ID), token)
+
+        assert asyncio.run(delivery(token).process())["export_status"] == "skipped"
+        retry = delivery(token, attempt=1)
+        assert asyncio.run(retry.process())["export_status"] == "assembly_completed"
+        assert all(n.content for n in nodes)
+        assert harness.hold.token is None
+
+    def test_queue_retry_of_an_earlier_step_exits_after_the_hand_off(self, harness, monkeypatch):
+        monkeypatch.setattr(export_processor, "NOTE_TIME_BUDGET_SECONDS", 0)
+        harness(CONCEPTS, {})
+        token = harness.hold.acquire(None, str(PROJECT_ID))
+        step = delivery(token)
+        assert asyncio.run(step.process())["export_status"] == "batch_partial"
+
+        # the step handed off and re-enqueued, but its 200 never reached the queue
+        retry = delivery(token, attempt=1)
+        assert asyncio.run(retry.process())["export_status"] == "skipped"
+        assert retry.note_service.calls == {}
+
+    def test_crashed_dispatch_blocks_the_project_only_until_its_hold_lapses(self, harness):
+        _, _, nodes, _, _ = harness(CONCEPTS[:3], {})
+        token = harness.hold.acquire(None, str(PROJECT_ID))
         harness.hold.acquire(None, str(PROJECT_ID), token)
 
         harness.hold.now += export_hold.HOLD_SECONDS - 1

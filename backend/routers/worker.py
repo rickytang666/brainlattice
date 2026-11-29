@@ -79,7 +79,7 @@ async def run_task(
     retry_pending = _retry_pending(retry_count)
 
     try:
-        result = await _dispatch(task, retry_pending)
+        result = await _dispatch(task, retry_pending, _attempt(retry_count))
     except Exception as e:
         reason = describe_error(e)
         # cloud tasks retries any non-2xx, so only failures the next attempt can fix get a 500
@@ -91,6 +91,14 @@ async def run_task(
         return {"status": "failed", "error": reason}
 
     return {"status": "completed", **(result or {})}
+
+
+def _attempt(retry_count: Optional[str]) -> int:
+    """cloud tasks' retry count for this delivery, 0 without its header (local dev)"""
+    try:
+        return max(int(retry_count), 0)
+    except (TypeError, ValueError):
+        return 0
 
 
 def _retry_pending(retry_count: Optional[str]) -> bool:
@@ -113,8 +121,8 @@ def _validate(task: WorkerTask):
         raise HTTPException(status_code=400, detail=f"unknown action: {task.action}")
 
 
-async def _dispatch(task: WorkerTask, retry_pending: bool) -> Optional[Dict[str, Any]]:
-    return await task_runner.run_task(task.model_dump(), retry_pending)
+async def _dispatch(task: WorkerTask, retry_pending: bool, attempt: int = 0) -> Optional[Dict[str, Any]]:
+    return await task_runner.run_task(task.model_dump(), retry_pending, attempt)
 
 
 def _record_failure(task: WorkerTask, reason: str):

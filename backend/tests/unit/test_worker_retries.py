@@ -241,6 +241,22 @@ class TestRetryPending:
         client.post("/worker", json=INGEST)
         assert seen == [True, False, False]
 
+    def test_export_told_which_attempt_it_is(self, client, monkeypatch):
+        seen = []
+
+        class Recording:
+            def __init__(self, **kwargs):
+                seen.append(kwargs["attempt"])
+
+            async def process(self):
+                return {}
+
+        monkeypatch.setattr(export_processor, "ExportProcessor", Recording)
+        client.post("/worker", json=EXPORT, headers=FIRST_ATTEMPT)
+        client.post("/worker", json=EXPORT, headers=LAST_ATTEMPT)
+        client.post("/worker", json=EXPORT, headers={"X-CloudTasks-TaskRetryCount": "junk"})
+        assert seen == [0, worker.settings.CLOUD_TASKS_MAX_ATTEMPTS - 1, 0]
+
 
 class FakeStorage:
     def __init__(self, error):

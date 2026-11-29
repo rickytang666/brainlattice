@@ -30,12 +30,19 @@ def _set(db: Session, project_id: str, condition, token: Optional[str]) -> bool:
     return updated > 0
 
 
-def acquire(db: Session, project_id: str, token: Optional[str] = None) -> Optional[str]:
-    """claims a free or lapsed hold, or one handed to `token`; returns the new token, or None when held"""
-    # the token rotates on every claim and only the claimant knows the new one, so a duplicate
-    # delivery of the same task still carries the old token and is turned away
-    condition = _lapsed() if token is None else or_(_lapsed(), Project.export_hold_token == token)
-    new_token = uuid.uuid4().hex
+def _claim(token: str, attempt: int) -> str:
+    return f"{token}.{attempt}"
+
+
+def acquire(db: Session, project_id: str, token: Optional[str] = None, attempt: int = 0) -> Optional[str]:
+    """claims a free or lapsed hold, one handed to `token`, or one an earlier attempt of this task left; None when held"""
+    # a claim is named for the delivery that made it: a duplicate of that delivery is turned away, while
+    # the queue only raises the retry count after an attempt failed (crashed, cut off), so that one takes over
+    if token is None:
+        condition, new_token = _lapsed(), uuid.uuid4().hex
+    else:
+        claimable = [token, *(_claim(token, earlier) for earlier in range(attempt))]
+        condition, new_token = or_(_lapsed(), Project.export_hold_token.in_(claimable)), _claim(token, attempt)
     return new_token if _set(db, project_id, condition, new_token) else None
 
 

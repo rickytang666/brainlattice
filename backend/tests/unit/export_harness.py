@@ -117,10 +117,12 @@ class FakeHold:
         self._issued += 1
         return f"token-{self._issued}"
 
-    def acquire(self, db, project_id, token=None):
-        if not (self._lapsed() or (token is not None and token == self.token)):
+    def acquire(self, db, project_id, token=None, attempt=0):
+        claimable = [] if token is None else [token, *(f"{token}.{earlier}" for earlier in range(attempt))]
+        if not (self._lapsed() or self.token in claimable):
             return None
-        self.token, self.until = self._new_token(), self.now + export_hold.HOLD_SECONDS
+        new_token = self._new_token() if token is None else f"{token}.{attempt}"
+        self.token, self.until = new_token, self.now + export_hold.HOLD_SECONDS
         return self.token
 
     def hand_off(self, db, project_id, held, to=None):

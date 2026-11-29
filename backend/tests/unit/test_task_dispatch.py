@@ -122,7 +122,7 @@ class TestLocalFallback:
 
         asyncio.run(background())
         assert exports.runs == [
-            {"project_id": "p1", "user_id": "u", "retry_pending": False, "hold_token": None, **KEYS}
+            {"project_id": "p1", "user_id": "u", "retry_pending": False, "hold_token": None, "attempt": 0, **KEYS}
         ]
 
     def test_without_a_request_the_task_runs_on_the_loop(self, configure, exports):
@@ -178,6 +178,7 @@ class TestSelfEnqueue:
             "openrouter_key": None,
             "retry_pending": False,
             "hold_token": "next-token",
+            "attempt": 0,
         }]
 
 

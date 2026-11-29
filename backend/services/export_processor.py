@@ -60,12 +60,15 @@ class ExportProcessor:
         openrouter_key: Optional[str] = None,
         retry_pending: bool = False,
         hold_token: Optional[str] = None,
+        attempt: int = 0,
     ):
         self.project_id = project_id
         # true when the queue will redeliver this step after a transient failure
         self.retry_pending = retry_pending
         # the export hold token this task was handed; a redelivery presents the same one
         self.hold_token = hold_token
+        # the queue's retry count for this delivery; a higher one may take over a hold an earlier attempt left
+        self.attempt = attempt
         self._hold: Optional[str] = None
         self.user_id = user_id
         self.gemini_key = gemini_key
@@ -93,7 +96,7 @@ class ExportProcessor:
             if not project:
                 raise ValueError("project not found")
 
-            self._hold = export_hold.acquire(db, self.project_id, self.hold_token)
+            self._hold = export_hold.acquire(db, self.project_id, self.hold_token, self.attempt)
             if self._hold is None:
                 logger.warning(f"another export dispatch holds project {self.project_id}; skipping this one")
                 return {"export_status": "skipped", "reason": "another export dispatch is running"}
