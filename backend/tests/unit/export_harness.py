@@ -9,6 +9,7 @@ import pytest
 
 from db import models
 from services import export_hold, export_processor, storage_service
+from services.embedding_service import MODEL_NAME
 from services.export_processor import ExportProcessor
 
 PROJECT_ID = uuid.uuid4()
@@ -162,7 +163,7 @@ class FakeStorage:
 def harness(monkeypatch):
     fake_hold = FakeHold().install(monkeypatch)
 
-    def build(concepts, failures, content=None, stored_providers=frozenset(), openai_key=None, delay=0.0):
+    def build(concepts, failures, content=None, stored_models=frozenset({MODEL_NAME}), openai_key=None, delay=0.0):
         project = models.Project(id=PROJECT_ID, title="bio", project_metadata={"export": {"status": "pending"}})
         nodes = [
             models.GraphNode(project_id=PROJECT_ID, concept_id=c, content=(content or {}).get(c), aliases=[])
@@ -179,7 +180,7 @@ def harness(monkeypatch):
             )
 
         monkeypatch.setattr(ExportProcessor, "_pending_query", pending)
-        monkeypatch.setattr(ExportProcessor, "_stored_embedding_providers", lambda self, _db: set(stored_providers))
+        monkeypatch.setattr(ExportProcessor, "_stored_embedding_models", lambda self, _db: set(stored_models))
 
         processor = ExportProcessor(
             project_id=str(PROJECT_ID), user_id="u", gemini_key="test-key", openai_key=openai_key

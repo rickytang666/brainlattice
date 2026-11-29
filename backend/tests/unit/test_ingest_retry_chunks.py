@@ -33,8 +33,8 @@ class FakeQuery:
         return None
 
     def all(self):
-        # only the (content, embedding_provider) column query reads chunks this way
-        return [(c.content, c.embedding_provider) for c in self.db.chunks]
+        # only the (content, embedding_model) column query reads chunks this way
+        return [(c.content, c.embedding_model) for c in self.db.chunks]
 
     def delete(self, synchronize_session=None):
         removed = len(self.db.chunks)
@@ -94,12 +94,11 @@ class FakeJobs:
 class FakeEmbedder:
     calls = []
 
-    def __init__(self, gemini_key=None, openai_key=None):
-        self.provider = "gemini"
+    model_name = "local-model"
 
     def get_embeddings(self, texts):
         FakeEmbedder.calls.append(list(texts))
-        return [[0.0] * 1536 for _ in texts]
+        return [[0.0] * 384 for _ in texts]
 
 
 class FakeStorage:
@@ -231,7 +230,7 @@ class TestRetriedIngest:
         with pytest.raises(openai.APITimeoutError):
             run(extraction_error=openai.APITimeoutError(request=REQUEST))
         db.chunks += [
-            models.Chunk(file_id=c.file_id, content=c.content, embedding_provider=c.embedding_provider)
+            models.Chunk(file_id=c.file_id, content=c.content, embedding_model=c.embedding_model)
             for c in db.chunks
         ]
 
@@ -240,14 +239,14 @@ class TestRetriedIngest:
         assert stored_texts(db) == expected_texts()
         assert len(FakeEmbedder.calls) == 2
 
-    def test_chunks_from_another_provider_are_replaced(self, pipeline):
+    def test_chunks_from_another_model_are_replaced(self, pipeline):
         db, _, run = pipeline
         with pytest.raises(openai.APITimeoutError):
             run(extraction_error=openai.APITimeoutError(request=REQUEST))
         for chunk in db.chunks:
-            chunk.embedding_provider = "openai"
+            chunk.embedding_model = "gemini"
 
         run()
 
         assert stored_texts(db) == expected_texts()
-        assert {c.embedding_provider for c in db.chunks} == {"gemini"}
+        assert {c.embedding_model for c in db.chunks} == {"local-model"}

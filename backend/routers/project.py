@@ -249,7 +249,7 @@ async def get_node_note(
             
         # generate note (RAG always, no cache)
         from services.llm.note_service import NodeNoteService
-        note_service = NodeNoteService(gemini_key=context.gemini_key, openai_key=context.openai_key)
+        note_service = NodeNoteService(gemini_key=context.gemini_key)
 
         note_content = await note_service.generate_note(
             db,

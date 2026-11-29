@@ -10,7 +10,9 @@ fastapi-based extraction engine. ingests pdfs, extracts unified knowledge graphs
   - **Local development:** Use a managed postgres database like [Neon](https://neon.tech) or a local Postgres instance. Create a database, configure `pgvector`, and set your connection string.
     - `DATABASE_URL=postgres://user:password@host/neondb?sslmode=require`
 
-**note:** no AI API keys are required in the backend environment _for the web app_. the frontend web app strictly uses keys provided by the client in the request headers (BYOK). **however**, if you want to run the local test script (`test_local_pipeline.py`), you must provide `GEMINI_API_KEY` and `OPENROUTER_API_KEY` in `backend/.env` (and optionally `OPENAI_API_KEY` for embeddings).
+**note:** no AI API keys are required in the backend environment _for the web app_. the frontend web app strictly uses keys provided by the client in the request headers (BYOK). **however**, if you want to run the local test script (`test_local_pipeline.py`), you must provide `GEMINI_API_KEY` and `OPENROUTER_API_KEY` in `backend/.env`.
+
+chunks are embedded on the server with `BAAI/bge-small-en-v1.5` through `fastembed`, so embeddings need no key. the first local run downloads the model (~70 MB) to fastembed's cache; the docker image ships with it.
 
 other keys (R2, Cloud Tasks) are optional for local dev. without a queue configured, jobs run as in-process background tasks.
 
@@ -56,6 +58,7 @@ uv run python scripts/test_local_pipeline.py --file path/to/doc.pdf
 | `scripts/parse_pdf.py`           | extract markdown from PDF (debug, no LLM) |
 | `scripts/clear_gemini_caches.py` | delete lingering Gemini context caches   |
 | `scripts/migrate.py`             | apply pending migrations in order        |
+| `scripts/reembed_chunks.py`      | re-embed chunks written by an older embedding model |
 
 ## production deployment
 

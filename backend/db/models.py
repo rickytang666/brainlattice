@@ -34,18 +34,18 @@ class Chunk(Base):
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     file_id = Column(UUID(as_uuid=True), ForeignKey("files.id", ondelete="CASCADE"), index=True)
     content = Column(Text, nullable=False)
-    embedding = Column(Vector(1536))  # openai text-embedding-3-small (1536 dims)
-    # vectors from different providers aren't comparable; null on rows written before this was tracked
-    embedding_provider = Column(String, nullable=True)
+    embedding_384 = Column(Vector(384))
+    # vectors from different models aren't comparable; null until the chunk is embedded with a local model
+    embedding_model = Column(String, nullable=True)
     chunk_metadata = Column(JSONB, server_default="{}")
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
     __table_args__ = (
         Index(
-            "idx_chunk_embedding",
-            "embedding",
+            "idx_chunk_embedding_384",
+            "embedding_384",
             postgresql_using="hnsw",
-            postgresql_ops={"embedding": "vector_cosine_ops"},
+            postgresql_ops={"embedding_384": "vector_cosine_ops"},
         ),
     )
 

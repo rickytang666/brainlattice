@@ -1,72 +1,61 @@
+"""embeddings come from one shared local model, in small batches, and never from a provider api."""
+import numpy as np
 import pytest
-import sys
-import os
-from unittest.mock import MagicMock, patch
 
-# fix path
-sys.path.append(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+from services import embedding_service
+from services.embedding_service import BATCH_SIZE, DIMENSIONS, MODEL_NAME, EmbeddingService
 
-from services.embedding_service import EmbeddingService
+
+class FakeModel:
+    loads = 0
+
+    def __init__(self, model_name):
+        FakeModel.loads += 1
+        self.model_name = model_name
+        self.calls = []
+
+    def embed(self, documents, batch_size=256):
+        self.calls.append((documents, batch_size))
+        for i, _ in enumerate(documents):
+            yield np.full(DIMENSIONS, float(i), dtype=np.float32)
+
 
 @pytest.fixture
-def mock_openai():
-    with patch("openai.OpenAI") as mock:
-        yield mock
+def fake_model(monkeypatch):
+    import fastembed
 
-def test_get_embedding(mock_openai):
-    # setup
-    mock_client = MagicMock()
-    mock_openai.return_value = mock_client
-    
-    # mock response structure
-    mock_response = MagicMock()
-    mock_data = MagicMock()
-    mock_data.embedding = [0.1, 0.2, 0.3]
-    mock_response.data = [mock_data]
-    mock_client.embeddings.create.return_value = mock_response
-    
-    service = EmbeddingService(openai_key="test_key")
-    
-    # act
-    embedding = service.get_embedding("test text")
-    
-    # assert
-    assert embedding == [0.1, 0.2, 0.3]
-    mock_client.embeddings.create.assert_called_once()
-    call_args = mock_client.embeddings.create.call_args
-    assert call_args.kwargs['model'] == "text-embedding-3-small"
-    assert call_args.kwargs['input'] == ["test text"]
-
-def test_get_embeddings_batch(mock_openai):
-    # setup
-    mock_client = MagicMock()
-    mock_openai.return_value = mock_client
-    
-    # mock response for batch
-    mock_response = MagicMock()
-    d1 = MagicMock(); d1.embedding = [0.1]
-    d2 = MagicMock(); d2.embedding = [0.2]
-    mock_response.data = [d1, d2]
-    mock_client.embeddings.create.return_value = mock_response
-    
-    service = EmbeddingService(openai_key="test_key")
-    
-    # act
-    embeddings = service.get_embeddings(["text 1", "text 2"])
-    
-    # assert
-    assert len(embeddings) == 2
-    assert embeddings[0] == [0.1]
-    assert embeddings[1] == [0.2]
+    FakeModel.loads = 0
+    monkeypatch.setattr(fastembed, "TextEmbedding", FakeModel)
+    monkeypatch.setattr(embedding_service, "_model", None)
+    return FakeModel
 
 
-def test_provider_for_matches_constructor_precedence(mock_openai):
-    assert EmbeddingService.provider_for(gemini_key="g", openai_key="o") == "openai"
-    assert EmbeddingService(gemini_key="g", openai_key="o").provider == "openai"
-    assert EmbeddingService.provider_for(gemini_key="g") == "gemini"
+def test_embeds_with_the_local_model_in_small_batches(fake_model):
+    vectors = EmbeddingService().get_embeddings(("light reactions", "calvin cycle"))
+
+    model = embedding_service._model
+    assert model.model_name == MODEL_NAME
+    assert model.calls == [(["light reactions", "calvin cycle"], BATCH_SIZE)]
+    assert BATCH_SIZE <= 8
+    assert [len(v) for v in vectors] == [DIMENSIONS, DIMENSIONS]
+    assert vectors[1][0] == 1.0
+    assert isinstance(vectors[0], list) and isinstance(vectors[0][0], float)
 
 
-def test_chunk_model_records_provider():
+def test_model_loads_once_for_every_service(fake_model):
+    EmbeddingService().get_embeddings(["a"])
+    EmbeddingService().get_embeddings(["b"])
+    assert fake_model.loads == 1
+
+
+def test_empty_input_does_not_load_the_model(fake_model):
+    assert EmbeddingService().get_embeddings([]) == []
+    assert fake_model.loads == 0
+
+
+def test_chunk_column_matches_the_model():
     from db.models import Chunk
 
-    assert "embedding_provider" in Chunk.__table__.columns
+    columns = Chunk.__table__.columns
+    assert columns["embedding_384"].type.dim == DIMENSIONS
+    assert "embedding_model" in columns
