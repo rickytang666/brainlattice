@@ -105,7 +105,9 @@ class TestQueue:
         msg_id = asyncio.run(trigger_export(configure(queue), background))
 
         assert msg_id == "task_1"
-        assert queue.payloads == [{"action": "prepare_export", "project_id": "p1", "user_id": "u", **KEYS}]
+        assert queue.payloads == [
+            {"action": "prepare_export", "project_id": "p1", "user_id": "u", "export_token": None, **KEYS}
+        ]
         assert background.tasks == []
         assert exports.runs == []
 
@@ -119,7 +121,9 @@ class TestLocalFallback:
         assert exports.runs == []
 
         asyncio.run(background())
-        assert exports.runs == [{"project_id": "p1", "user_id": "u", "retry_pending": False, **KEYS}]
+        assert exports.runs == [
+            {"project_id": "p1", "user_id": "u", "retry_pending": False, "hold_token": None, "attempt": 0, **KEYS}
+        ]
 
     def test_without_a_request_the_task_runs_on_the_loop(self, configure, exports):
         async def main():
@@ -162,7 +166,7 @@ class TestSelfEnqueue:
         monkeypatch.setattr(export_processor, "ExportProcessor", recorder)
 
         async def main():
-            await ExportProcessor._enqueue_next_step(processor)
+            await ExportProcessor._enqueue_next_step(processor, "next-token")
             await drain_local_tasks()
 
         asyncio.run(main())
@@ -173,6 +177,8 @@ class TestSelfEnqueue:
             "openai_key": None,
             "openrouter_key": None,
             "retry_pending": False,
+            "hold_token": "next-token",
+            "attempt": 0,
         }]
 
 

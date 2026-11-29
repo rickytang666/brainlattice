@@ -319,7 +319,8 @@ class TaskOrchestrator:
         gemini_key: str,
         openai_key: str = None,
         openrouter_key: str = None,
-        background_tasks: Optional[Any] = None
+        background_tasks: Optional[Any] = None,
+        hold_token: Optional[str] = None,
     ) -> str:
         """
         triggers the vault export process by publishing a prepare_export task
@@ -331,7 +332,9 @@ class TaskOrchestrator:
                 "user_id": user_id,
                 "gemini_key": gemini_key,
                 "openai_key": openai_key,
-                "openrouter_key": openrouter_key
+                "openrouter_key": openrouter_key,
+                # the export hold this step may claim; see services.export_hold
+                "export_token": hold_token,
             }
             msg_id = self._dispatch(payload, background_tasks)
             

@@ -7,7 +7,7 @@ from services.job_service import get_job_service
 logger = logging.getLogger(__name__)
 
 
-async def run_task(payload: Dict[str, Any], retry_pending: bool = False) -> Optional[Dict[str, Any]]:
+async def run_task(payload: Dict[str, Any], retry_pending: bool = False, attempt: int = 0) -> Optional[Dict[str, Any]]:
     action = payload.get("action", "ingest")
     if action == "ingest":
         from services.ingestion_processor import IngestionProcessor
@@ -33,6 +33,8 @@ async def run_task(payload: Dict[str, Any], retry_pending: bool = False) -> Opti
             openai_key=payload.get("openai_key"),
             openrouter_key=payload.get("openrouter_key"),
             retry_pending=retry_pending,
+            hold_token=payload.get("export_token"),
+            attempt=attempt,
         )
         return await processor.process()
 
