@@ -85,6 +85,15 @@ the backend runs as a container (`Dockerfile`) on cloud run, with cloud tasks as
 - `CLOUD_TASKS_INVOKER_SA`: the service account the queue signs oidc tokens as. `/worker` rejects every other caller, and returns 503 if a queue is configured without it
 - `WORKER_PUBLIC_URL`: the full url of the `/worker` route, also the token audience
 
+### 4. automatic deploys
+
+`.github/workflows/deploy.yml` runs on every merge to `main` that touches `backend/`: unit tests, image build and push, then, only if `scripts/migrate.py --list-pending` finds new files, a neon snapshot branch and the migrations. The new revision deploys with no traffic, passes `/health`, then takes all traffic; if the service check fails, traffic rolls back to the previous revision. After a healthy deploy it deletes the snapshot branch and every registry image except the one serving. A failed run keeps the snapshot branch for a restore.
+
+it authenticates with workload identity federation (no key file) and reads:
+
+- variables: `GCP_WORKLOAD_IDENTITY_PROVIDER`, `GCP_DEPLOY_SERVICE_ACCOUNT`, `CLOUD_RUN_SERVICE`, `NEON_PROJECT_ID`, optional `GCP_PROJECT_ID`, `GCP_REGION`, `ARTIFACT_REPOSITORY`, `IMAGE_NAME`, `NEON_PARENT_BRANCH_ID`
+- secrets: `MIGRATION_DATABASE_URL` (direct, non-pooled), `NEON_API_KEY`
+
 ## internal pipeline tracking
 
 1. **api (`ingest.py`)**: takes pdf -> dumps to storage -> enqueues async job.

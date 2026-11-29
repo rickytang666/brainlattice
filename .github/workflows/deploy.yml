@@ -1,0 +1,204 @@
+name: deploy backend
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "backend/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+# one deploy at a time, and never cancel one partway through a migration
+concurrency:
+  group: deploy-backend
+  cancel-in-progress: false
+
+env:
+  PROJECT_ID: ${{ vars.GCP_PROJECT_ID || 'brainlattice-api' }}
+  REGION: ${{ vars.GCP_REGION || 'us-central1' }}
+  REPOSITORY: ${{ vars.ARTIFACT_REPOSITORY || 'brainlattice' }}
+  IMAGE_NAME: ${{ vars.IMAGE_NAME || 'backend' }}
+  SERVICE: ${{ vars.CLOUD_RUN_SERVICE }}
+  NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: check config
+        env:
+          WIF_PROVIDER: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          DEPLOY_SA: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+          MIGRATION_DATABASE_URL: ${{ secrets.MIGRATION_DATABASE_URL }}
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+        run: |
+          missing=()
+          for name in WIF_PROVIDER DEPLOY_SA SERVICE NEON_PROJECT_ID MIGRATION_DATABASE_URL NEON_API_KEY; do
+            [ -n "${!name}" ] || missing+=("$name")
+          done
+          if [ ${#missing[@]} -gt 0 ]; then
+            echo "::error::missing deploy config: ${missing[*]}"
+            exit 1
+          fi
+
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - run: uv sync --frozen
+      - name: unit tests
+        env:
+          DATABASE_URL: postgresql://unused@localhost/unused
+        run: uv run python -m pytest tests -q
+
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+      - uses: google-github-actions/setup-gcloud@v3
+
+      - name: build and push image
+        id: image
+        env:
+          # one manifest per image, no attestation artifacts piling up in the registry
+          BUILDX_NO_DEFAULT_ATTESTATIONS: "1"
+        run: |
+          registry="$REGION-docker.pkg.dev"
+          image="$registry/$PROJECT_ID/$REPOSITORY/$IMAGE_NAME"
+          gcloud auth configure-docker "$registry" --quiet
+          docker build -t "$image:$GITHUB_SHA" .
+          docker push "$image:$GITHUB_SHA"
+          digest=$(gcloud artifacts docker images describe "$image:$GITHUB_SHA" --format='value(image_summary.digest)')
+          [ -n "$digest" ]
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "ref=$image@$digest" >> "$GITHUB_OUTPUT"
+
+      - name: record serving revision
+        id: previous
+        run: |
+          revision=$(gcloud run services describe "$SERVICE" --region "$REGION" --project "$PROJECT_ID" --format=json \
+            | jq -r '[.status.traffic[] | select((.percent // 0) > 0)] | max_by(.percent) | .revisionName // empty')
+          [ -n "$revision" ]
+          echo "serving revision: $revision"
+          echo "revision=$revision" >> "$GITHUB_OUTPUT"
+
+      - name: check pending migrations
+        id: migrations
+        env:
+          MIGRATION_DATABASE_URL: ${{ secrets.MIGRATION_DATABASE_URL }}
+        run: |
+          pending=$(uv run python scripts/migrate.py --list-pending)
+          if [ -n "$pending" ]; then
+            echo "pending migrations:"
+            echo "$pending"
+            echo "pending=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "no pending migrations"
+            echo "pending=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: snapshot database
+        id: snapshot
+        if: steps.migrations.outputs.pending == 'true'
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          # unset means neon's default branch, which is prod
+          NEON_PARENT_BRANCH_ID: ${{ vars.NEON_PARENT_BRANCH_ID }}
+        run: |
+          name="predeploy-${GITHUB_SHA::7}-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          body=$(jq -n --arg name "$name" --arg parent "$NEON_PARENT_BRANCH_ID" \
+            '{branch: ({name: $name} + (if $parent == "" then {} else {parent_id: $parent} end))}')
+          response=$(curl -sS --fail-with-body -X POST \
+            "https://console.neon.tech/api/v2/projects/$NEON_PROJECT_ID/branches" \
+            -H "Authorization: Bearer $NEON_API_KEY" \
+            -H "Content-Type: application/json" \
+            -H "Accept: application/json" \
+            -d "$body")
+          branch_id=$(jq -r '.branch.id // empty' <<<"$response")
+          [ -n "$branch_id" ]
+          echo "created neon branch $name ($branch_id)"
+          echo "branch_id=$branch_id" >> "$GITHUB_OUTPUT"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+
+      - name: run migrations
+        if: steps.migrations.outputs.pending == 'true'
+        env:
+          MIGRATION_DATABASE_URL: ${{ secrets.MIGRATION_DATABASE_URL }}
+        run: uv run python scripts/migrate.py
+
+      - name: deploy revision without traffic
+        env:
+          IMAGE_REF: ${{ steps.image.outputs.ref }}
+        run: |
+          gcloud run deploy "$SERVICE" --image "$IMAGE_REF" \
+            --region "$REGION" --project "$PROJECT_ID" \
+            --no-traffic --tag candidate --quiet
+
+      - name: check candidate health
+        run: |
+          url=$(gcloud run services describe "$SERVICE" --region "$REGION" --project "$PROJECT_ID" --format=json \
+            | jq -r '.status.traffic[] | select(.tag == "candidate") | .url // empty')
+          [ -n "$url" ]
+          curl -fsS --retry 6 --retry-delay 5 --retry-all-errors --max-time 30 "$url/health"
+
+      - name: promote
+        id: promote
+        run: |
+          gcloud run services update-traffic "$SERVICE" --to-latest \
+            --region "$REGION" --project "$PROJECT_ID" --quiet
+
+      - name: check service health
+        run: |
+          url=$(gcloud run services describe "$SERVICE" --region "$REGION" --project "$PROJECT_ID" --format='value(status.url)')
+          [ -n "$url" ]
+          curl -fsS --retry 6 --retry-delay 5 --retry-all-errors --max-time 30 "$url/health"
+
+      - name: roll back traffic
+        if: failure() && steps.promote.outcome != 'skipped' && steps.previous.outputs.revision != ''
+        env:
+          PREVIOUS: ${{ steps.previous.outputs.revision }}
+        run: |
+          gcloud run services update-traffic "$SERVICE" --to-revisions "$PREVIOUS=100" \
+            --region "$REGION" --project "$PROJECT_ID" --quiet
+          echo "::error::deploy unhealthy, traffic rolled back to $PREVIOUS"
+
+      - name: report kept snapshot
+        if: failure() && steps.snapshot.outputs.branch_id != ''
+        env:
+          BRANCH: ${{ steps.snapshot.outputs.name }}
+        run: echo "::warning::neon branch $BRANCH kept as the pre-migration snapshot"
+
+      - name: delete snapshot
+        if: steps.snapshot.outputs.branch_id != ''
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          BRANCH_ID: ${{ steps.snapshot.outputs.branch_id }}
+        run: |
+          curl -sS --fail-with-body -o /dev/null -X DELETE \
+            "https://console.neon.tech/api/v2/projects/$NEON_PROJECT_ID/branches/$BRANCH_ID" \
+            -H "Authorization: Bearer $NEON_API_KEY" \
+            -H "Accept: application/json"
+          echo "deleted neon branch $BRANCH_ID"
+
+      # the free tier holds about one image, so only the image now serving is kept
+      - name: delete older images
+        env:
+          KEEP: ${{ steps.image.outputs.digest }}
+        run: |
+          gcloud artifacts docker images list "$REGION-docker.pkg.dev/$PROJECT_ID/$REPOSITORY" \
+            --format='value(package,version)' \
+            | while read -r package version; do
+                [ "$version" = "$KEEP" ] && continue
+                echo "deleting $package@$version"
+                gcloud artifacts docker images delete "$package@$version" --delete-tags --quiet </dev/null
+              done
