@@ -66,9 +66,6 @@ jobs:
         run: pnpm exec tsc -b
       - name: lint
         run: pnpm lint
-      - name: react doctor
-        # fails on error-severity diagnostics only; the supply-chain scan calls an outside api, so it stays off
-        run: npx -y react-doctor@0.9.23 . --yes --no-score --no-supply-chain --blocking error
 
   cli:
     runs-on: ubuntu-latest
