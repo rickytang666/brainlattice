@@ -17,12 +17,14 @@ other keys (R2, Cloud Tasks) are optional for local dev. without a queue configu
 **run database migrations (if using postgres):**
 
 ```bash
-# install the base schema and the critical pgvector hnsw indices
-psql $DATABASE_URL -f migrations/001_initial_schema.sql
-psql $DATABASE_URL -f migrations/006_add_hnsw_index.sql
-# job state and counters
-psql $DATABASE_URL -f migrations/007_jobs_and_counters.sql
+# applies new files in migrations/ in order and records them in schema_migrations
+# on a database that has never run migrations, pass --no-baseline so 001 to 009 run too
+uv run python scripts/migrate.py --no-baseline
+# preview without changing anything
+uv run python scripts/migrate.py --list-pending
 ```
+
+without `--no-baseline`, the first run marks 001 to 009 as applied without running them, since prod got those by hand. `MIGRATION_DATABASE_URL` overrides `DATABASE_URL`; use a direct (non-pooled) connection string.
 
 **run local server:**
 
@@ -53,6 +55,7 @@ uv run python scripts/test_local_pipeline.py --file path/to/doc.pdf
 | `scripts/test_local_pipeline.py` | e2e: upload PDF → poll → save graph json |
 | `scripts/parse_pdf.py`           | extract markdown from PDF (debug, no LLM) |
 | `scripts/clear_gemini_caches.py` | delete lingering Gemini context caches   |
+| `scripts/migrate.py`             | apply pending migrations in order        |
 
 ## production deployment
 
@@ -63,7 +66,7 @@ the backend runs as a container (`Dockerfile`) on cloud run, with cloud tasks as
 - create a project on [neon.tech](https://neon.tech)
 - copy the pooled connection string
 - add to `.env` as `DATABASE_URL`
-- run every file in `migrations/` in order
+- migrations run from CI on every deploy (`scripts/migrate.py`)
 
 ### 2. cloudflare r2 (object storage)
 
