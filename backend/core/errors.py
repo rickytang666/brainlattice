@@ -11,8 +11,8 @@ TRANSIENT_STATUSES = {408, 429}
 # shown instead of "failed" while the queue still has an attempt left
 RETRYING_MESSAGE = "retrying after a temporary error"
 
-DAILY_QUOTA_MESSAGE = "your api key's daily quota is used up, try again tomorrow"
-NO_QUOTA_MESSAGE = "your api key has no quota left, check your plan and billing"
+DAILY_QUOTA_MESSAGE = "your api key's daily quota is used up. try again tomorrow."
+NO_QUOTA_MESSAGE = "your api key has no quota left. check your plan and billing."
 
 # openai "requests per day (RPD)", openrouter "free-models-per-day"
 _PER_DAY = re.compile(r"per[ -]day|\b[RT]PD\b", re.IGNORECASE)
