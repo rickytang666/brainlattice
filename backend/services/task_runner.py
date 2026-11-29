@@ -33,6 +33,7 @@ async def run_task(payload: Dict[str, Any], retry_pending: bool = False) -> Opti
             openai_key=payload.get("openai_key"),
             openrouter_key=payload.get("openrouter_key"),
             retry_pending=retry_pending,
+            hold_token=payload.get("export_token"),
         )
         return await processor.process()
 

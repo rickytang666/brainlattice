@@ -14,6 +14,9 @@ class Project(Base):
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
     project_metadata = Column(JSONB, server_default="{}")
+    # whoever knows the token may run an export dispatch until the hold lapses; see services.export_hold
+    export_hold_token = Column(String, nullable=True)
+    export_hold_until = Column(DateTime(timezone=True), nullable=True)
 
 class File(Base):
     __tablename__ = "files"

@@ -130,7 +130,7 @@ class TestStepFailures:
         processor, project, *_ = harness(["grana", "stroma"], {})
         processor.retry_pending = True
 
-        async def enqueue():
+        async def enqueue(hold_token):
             raise timeout()
 
         processor._enqueue_next_step = enqueue
@@ -144,7 +144,7 @@ class TestStepFailures:
     def test_transient_step_failure_with_no_retry_coming_fails(self, harness):
         processor, project, *_ = harness(["grana", "stroma"], {})
 
-        async def enqueue():
+        async def enqueue(hold_token):
             raise timeout()
 
         processor._enqueue_next_step = enqueue
@@ -161,7 +161,7 @@ class TestStepFailures:
     def test_permanent_step_failure_recorded(self, harness):
         processor, project, *_ = harness(["grana", "stroma"], {})
 
-        async def enqueue():
+        async def enqueue(hold_token):
             raise client_error(401)
 
         processor._enqueue_next_step = enqueue

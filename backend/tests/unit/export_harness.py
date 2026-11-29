@@ -1,5 +1,6 @@
 """fakes for driving ExportProcessor without a database, model, or storage."""
 import asyncio
+import time
 import uuid
 
 import httpx
@@ -7,7 +8,7 @@ import openai
 import pytest
 
 from db import models
-from services import export_processor, storage_service
+from services import export_hold, export_processor, storage_service
 from services.export_processor import ExportProcessor
 
 PROJECT_ID = uuid.uuid4()
@@ -100,6 +101,46 @@ class FakeNotes:
             self.in_flight -= 1
 
 
+class FakeHold:
+    """in-memory stand-in for the projects table's export hold columns, with a movable clock"""
+
+    def __init__(self):
+        self.token = None
+        self.until = None
+        self.now = time.monotonic()
+        self._issued = 0
+
+    def _lapsed(self):
+        return self.until is None or self.until < self.now
+
+    def _new_token(self):
+        self._issued += 1
+        return f"token-{self._issued}"
+
+    def acquire(self, db, project_id, token=None):
+        if not (self._lapsed() or (token is not None and token == self.token)):
+            return None
+        self.token, self.until = self._new_token(), self.now + export_hold.HOLD_SECONDS
+        return self.token
+
+    def hand_off(self, db, project_id, held, to=None):
+        if held != self.token:
+            return None
+        self.token, self.until = to or self._new_token(), self.now + export_hold.HOLD_SECONDS
+        return self.token
+
+    def release(self, db, project_id, held):
+        if held != self.token:
+            return False
+        self.token = self.until = None
+        return True
+
+    def install(self, monkeypatch):
+        for name in ("acquire", "hand_off", "release"):
+            monkeypatch.setattr(export_hold, name, getattr(self, name))
+        return self
+
+
 class FakeStorage:
     def __init__(self):
         self.uploads = {}
@@ -110,6 +151,8 @@ class FakeStorage:
 
 @pytest.fixture
 def harness(monkeypatch):
+    fake_hold = FakeHold().install(monkeypatch)
+
     def build(concepts, failures, content=None, stored_providers=frozenset(), openai_key=None, delay=0.0):
         project = models.Project(id=PROJECT_ID, title="bio", project_metadata={"export": {"status": "pending"}})
         nodes = [
@@ -135,12 +178,16 @@ def harness(monkeypatch):
         processor.note_service = FakeNotes(failures, delay=delay)
         enqueued = []
 
-        async def enqueue():
+        async def enqueue(hold_token):
             enqueued.append(1)
+            # the next process() call stands in for the next step, which carries the handed-off hold
+            processor.hold_token = hold_token
 
         processor._enqueue_next_step = enqueue
         return processor, project, nodes, storage, enqueued
 
+    # shared by every processor a test builds, like the one projects row they would share
+    build.hold = fake_hold
     return build
 
 

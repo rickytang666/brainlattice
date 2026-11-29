@@ -9,6 +9,7 @@ from sqlalchemy.orm.attributes import flag_modified
 from db.session import SessionLocal
 from db import models
 from core.errors import RETRYING_MESSAGE, UserFacingError, describe_error, is_transient, provider_status
+from services import export_hold
 from services.embedding_service import EmbeddingService
 from services.llm.note_service import NodeNoteService
 
@@ -58,10 +59,14 @@ class ExportProcessor:
         openai_key: Optional[str] = None,
         openrouter_key: Optional[str] = None,
         retry_pending: bool = False,
+        hold_token: Optional[str] = None,
     ):
         self.project_id = project_id
         # true when the queue will redeliver this step after a transient failure
         self.retry_pending = retry_pending
+        # the export hold token this task was handed; a redelivery presents the same one
+        self.hold_token = hold_token
+        self._hold: Optional[str] = None
         self.user_id = user_id
         self.gemini_key = gemini_key
         self.openai_key = openai_key
@@ -80,12 +85,18 @@ class ExportProcessor:
         self.timings = {}
         self.note_service.timings.clear()
         self._notes_started = 0
+        self._hold = None
         start = time.perf_counter()
         db = SessionLocal()
         try:
             project = db.query(models.Project).filter(models.Project.id == self.project_id).first()
             if not project:
                 raise ValueError("project not found")
+
+            self._hold = export_hold.acquire(db, self.project_id, self.hold_token)
+            if self._hold is None:
+                logger.warning(f"another export dispatch holds project {self.project_id}; skipping this one")
+                return {"export_status": "skipped", "reason": "another export dispatch is running"}
 
             export_meta = (project.project_metadata or {}).get("export") or {}
             note_failures = dict(export_meta.get("note_failures") or {})
@@ -96,7 +107,11 @@ class ExportProcessor:
                 finished = await self._generate_notes(db, note_failures, deadline=start + NOTE_TIME_BUDGET_SECONDS)
                 if not finished:
                     # notes are committed before this, so the next dispatch sees only what is left
-                    await self._enqueue_next_step()
+                    self._hold = export_hold.hand_off(db, self.project_id, self._hold)
+                    if self._hold is None:
+                        logger.warning(f"lost the export hold on project {self.project_id}; not re-enqueueing")
+                    else:
+                        await self._enqueue_next_step(self._hold)
                     return {
                         "export_status": "batch_partial",
                         "nodes_processed": self._notes_started,
@@ -109,6 +124,7 @@ class ExportProcessor:
             assembly_start = time.perf_counter()
             summary = await self._assemble_vault(db, note_failures)
             self.timings["assembly"] = time.perf_counter() - assembly_start
+            self._release_hold(db)
             return {"export_status": "assembly_completed", **summary, "timings": self._finish_timings(start)}
 
         except Exception as e:
@@ -117,11 +133,27 @@ class ExportProcessor:
             if is_transient(e) and self.retry_pending:
                 # keep the in-progress status so the ui keeps polling; the worker's 500 makes the queue retry
                 self._update_metadata(db, {"message": RETRYING_MESSAGE, "retrying": True})
+                self._release_hold(db, to=self.hold_token)
                 raise
             self._update_metadata(db, {"status": "failed", "error": describe_error(e), "retrying": False})
+            self._release_hold(db)
             return {"export_status": "failed", "error": describe_error(e)}
         finally:
             db.close()
+
+    def _release_hold(self, db: Session, to: Optional[str] = None):
+        """frees the hold, or hands it to `to`; best effort, since an unreleased hold still lapses"""
+        if self._hold is None:
+            return
+        try:
+            if to:
+                export_hold.hand_off(db, self.project_id, self._hold, to=to)
+            else:
+                export_hold.release(db, self.project_id, self._hold)
+        except Exception:
+            db.rollback()
+            logger.exception(f"could not release the export hold on project {self.project_id}")
+        self._hold = None
 
     def _finish_timings(self, start: float) -> Dict[str, float]:
         for phase, seconds in self.note_service.timings.items():
@@ -311,8 +343,8 @@ class ExportProcessor:
             "note_failures": dict(note_failures),
         })
 
-    async def _enqueue_next_step(self):
-        """re-publishes the same export task to the queue"""
+    async def _enqueue_next_step(self, hold_token: str):
+        """re-publishes the same export task to the queue, carrying the hold it was handed"""
         from services.task_orchestrator import TaskOrchestrator
         orchestrator = TaskOrchestrator()
         await orchestrator.trigger_export(
@@ -320,7 +352,8 @@ class ExportProcessor:
             user_id=self.user_id,
             gemini_key=self.gemini_key,
             openai_key=self.openai_key,
-            openrouter_key=self.openrouter_key
+            openrouter_key=self.openrouter_key,
+            hold_token=hold_token,
         )
 
     async def _assemble_vault(self, db: Session, note_failures: Dict[str, dict]) -> dict:

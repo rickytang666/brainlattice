@@ -23,6 +23,7 @@ class WorkerTask(BaseModel):
     gemini_key: Optional[str] = None
     openai_key: Optional[str] = None
     openrouter_key: Optional[str] = None
+    export_token: Optional[str] = None
 
 
 # sync so fastapi runs it in a threadpool; google cert fetching is blocking http

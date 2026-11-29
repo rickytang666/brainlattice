@@ -1,3 +1,4 @@
+import logging
 from fastapi import APIRouter, HTTPException, Depends, BackgroundTasks
 from core.errors import to_http_error
 from sqlalchemy.orm import Session
@@ -5,7 +6,9 @@ from sqlalchemy.orm.attributes import flag_modified
 from db.session import get_db
 from db import models
 from core.dependencies import get_user_context, UserContext
+from services import export_hold
 
+logger = logging.getLogger(__name__)
 router = APIRouter()
 
 @router.post("/project/{project_id}/export/obsidian")
@@ -16,6 +19,7 @@ async def trigger_obsidian_export(
     context: UserContext = Depends(get_user_context)
 ):
     """trigger the asynchronous obsidian vault export process"""
+    hold_token = None
     try:
         project = db.query(models.Project).filter(
             models.Project.id == project_id,
@@ -23,6 +27,16 @@ async def trigger_obsidian_export(
         ).first()
         if not project:
             raise HTTPException(status_code=404, detail="project not found")
+
+        hold_token = export_hold.acquire(db, project_id)
+        if hold_token is None:
+            # a double click or a second client: report the running export instead of starting another chain
+            return {
+                "success": True,
+                "message": "export already running",
+                "already_running": True,
+                "export": (project.project_metadata or {}).get("export", {"status": "none"}),
+            }
 
         # update metadata status
         metadata = project.project_metadata or {}
@@ -45,12 +59,24 @@ async def trigger_obsidian_export(
             openai_key=context.openai_key,
             openrouter_key=context.openrouter_key,
             background_tasks=background_tasks,
+            hold_token=hold_token,
         )
 
-        return {"success": True, "message": "export triggered"}
+        return {"success": True, "message": "export triggered", "already_running": False}
     except Exception as e:
         db.rollback()
+        if hold_token:
+            _release_quietly(db, project_id, hold_token)
         raise to_http_error(e, "export trigger")
+
+
+def _release_quietly(db: Session, project_id: str, hold_token: str):
+    # an unreleased hold only lapses after the dispatch deadline, blocking re-export until then
+    try:
+        export_hold.release(db, project_id, hold_token)
+    except Exception:
+        db.rollback()
+        logger.exception(f"could not release the export hold on project {project_id}")
 
 @router.get("/project/{project_id}/export/status")
 async def get_export_status(
