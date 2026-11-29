@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from db import models
 from services.queue_service import DISPATCH_DEADLINE_SECONDS
 
-# a crashed dispatch's hold lapses once the queue would have given up on it
+# a chain whose dispatch died blocks a new trigger at most this long, by when the queue has given up on it
 HOLD_SECONDS = DISPATCH_DEADLINE_SECONDS
 
 Project = models.Project
