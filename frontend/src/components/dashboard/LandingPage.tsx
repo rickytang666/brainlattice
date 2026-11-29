@@ -13,23 +13,24 @@ import { useSafeAuth } from "../../hooks/useSafeAuth";
 import { API_BASE, CLI_COPY_COUNTED_KEY, apiFetch } from "../../config";
 import { ObsidianLogo } from "../Logo";
 
+const NPM_PACKAGE = "brainlattice";
 const NPM_FIRST_PUBLISHED = "2026-03-05";
 // npm caps one range query at 18 months, so the all-time total is summed over shorter chunks
 const NPM_RANGE_DAYS = 365;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 async function fetchNpmAllTimeDownloads(): Promise<number | null> {
-  const today = new Date().toISOString().slice(0, 10);
+  const toIsoDate = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+  const todayMs = Date.parse(toIsoDate(Date.now()));
   const ranges: [string, string][] = [];
-  for (let start = Date.parse(NPM_FIRST_PUBLISHED); ; ) {
-    const end = Math.min(start + (NPM_RANGE_DAYS - 1) * DAY_MS, Date.parse(today));
-    ranges.push([new Date(start).toISOString().slice(0, 10), new Date(end).toISOString().slice(0, 10)]);
-    if (end >= Date.parse(today)) break;
+  for (let start = Date.parse(NPM_FIRST_PUBLISHED); start <= todayMs; ) {
+    const end = Math.min(start + (NPM_RANGE_DAYS - 1) * DAY_MS, todayMs);
+    ranges.push([toIsoDate(start), toIsoDate(end)]);
     start = end + DAY_MS;
   }
   const counts = await Promise.all(
     ranges.map(async ([start, end]) => {
-      const res = await fetch(`https://api.npmjs.org/downloads/point/${start}:${end}/brainlattice`);
+      const res = await fetch(`https://api.npmjs.org/downloads/point/${start}:${end}/${NPM_PACKAGE}`);
       if (!res.ok) return null;
       const data = await res.json();
       return typeof data?.downloads === "number" ? data.downloads : null;
