@@ -17,12 +17,14 @@ other keys (R2, Cloud Tasks) are optional for local dev. without a queue configu
 **run database migrations (if using postgres):**
 
 ```bash
-# install the base schema and the critical pgvector hnsw indices
-psql $DATABASE_URL -f migrations/001_initial_schema.sql
-psql $DATABASE_URL -f migrations/006_add_hnsw_index.sql
-# job state and counters
-psql $DATABASE_URL -f migrations/007_jobs_and_counters.sql
+# applies new files in migrations/ in order and records them in schema_migrations
+# on a database that has never run migrations, pass --no-baseline so 001 to 009 run too
+uv run python scripts/migrate.py --no-baseline
+# preview without changing anything
+uv run python scripts/migrate.py --list-pending
 ```
+
+without `--no-baseline`, the first run marks 001 to 009 as applied without running them, since prod got those by hand. `MIGRATION_DATABASE_URL` overrides `DATABASE_URL`; use a direct (non-pooled) connection string.
 
 **run local server:**
 
@@ -53,6 +55,7 @@ uv run python scripts/test_local_pipeline.py --file path/to/doc.pdf
 | `scripts/test_local_pipeline.py` | e2e: upload PDF → poll → save graph json |
 | `scripts/parse_pdf.py`           | extract markdown from PDF (debug, no LLM) |
 | `scripts/clear_gemini_caches.py` | delete lingering Gemini context caches   |
+| `scripts/migrate.py`             | apply pending migrations in order        |
 
 ## production deployment
 
@@ -63,7 +66,7 @@ the backend runs as a container (`Dockerfile`) on cloud run, with cloud tasks as
 - create a project on [neon.tech](https://neon.tech)
 - copy the pooled connection string
 - add to `.env` as `DATABASE_URL`
-- run every file in `migrations/` in order
+- migrations run from CI on every deploy (`scripts/migrate.py`)
 
 ### 2. cloudflare r2 (object storage)
 
@@ -81,6 +84,15 @@ the backend runs as a container (`Dockerfile`) on cloud run, with cloud tasks as
 - `GCP_PROJECT_ID`, `CLOUD_TASKS_QUEUE`, `CLOUD_TASKS_LOCATION`: the queue jobs are published to
 - `CLOUD_TASKS_INVOKER_SA`: the service account the queue signs oidc tokens as. `/worker` rejects every other caller, and returns 503 if a queue is configured without it
 - `WORKER_PUBLIC_URL`: the full url of the `/worker` route, also the token audience
+
+### 4. automatic deploys
+
+`.github/workflows/deploy.yml` runs on every merge to `main` that touches `backend/`: unit tests, image build and push, then, only if `scripts/migrate.py --list-pending` finds new files, a neon snapshot branch and the migrations. The new revision deploys with no traffic, passes `/health`, then takes all traffic; if the service check fails, traffic rolls back to the previous revision. After a healthy deploy it deletes the snapshot branch and every registry image except the one serving. A failed run keeps the snapshot branch for a restore and deletes its own unused image, so the serving image stays the registry's newest.
+
+it authenticates with workload identity federation (no key file) and reads:
+
+- variables: `GCP_WORKLOAD_IDENTITY_PROVIDER`, `GCP_DEPLOY_SERVICE_ACCOUNT`, `CLOUD_RUN_SERVICE`, `NEON_PROJECT_ID`, optional `GCP_PROJECT_ID`, `GCP_REGION`, `ARTIFACT_REPOSITORY`, `IMAGE_NAME`, `NEON_PARENT_BRANCH_ID`
+- secrets: `MIGRATION_DATABASE_URL` (direct, non-pooled), `NEON_API_KEY`
 
 ## internal pipeline tracking
 
