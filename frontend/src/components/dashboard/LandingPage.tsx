@@ -10,8 +10,45 @@ import {
   IconCheck,
 } from "@tabler/icons-react";
 import { useSafeAuth } from "../../hooks/useSafeAuth";
-import { API_BASE, apiFetch } from "../../config";
+import { API_BASE, CLI_COPY_COUNTED_KEY, apiFetch } from "../../config";
 import { ObsidianLogo } from "../Logo";
+
+const NPM_FIRST_PUBLISHED = "2026-03-05";
+// npm caps one range query at 18 months, so the all-time total is summed over shorter chunks
+const NPM_RANGE_DAYS = 365;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+async function fetchNpmAllTimeDownloads(): Promise<number | null> {
+  const today = new Date().toISOString().slice(0, 10);
+  const ranges: [string, string][] = [];
+  for (let start = Date.parse(NPM_FIRST_PUBLISHED); ; ) {
+    const end = Math.min(start + (NPM_RANGE_DAYS - 1) * DAY_MS, Date.parse(today));
+    ranges.push([new Date(start).toISOString().slice(0, 10), new Date(end).toISOString().slice(0, 10)]);
+    if (end >= Date.parse(today)) break;
+    start = end + DAY_MS;
+  }
+  const counts = await Promise.all(
+    ranges.map(async ([start, end]) => {
+      const res = await fetch(`https://api.npmjs.org/downloads/point/${start}:${end}/brainlattice`);
+      if (!res.ok) return null;
+      const data = await res.json();
+      return typeof data?.downloads === "number" ? data.downloads : null;
+    }),
+  );
+  if (counts.some((count) => count === null)) return null;
+  return counts.reduce((sum, count) => sum + count, 0);
+}
+
+// a localStorage failure (private mode, blocked storage) counts the copy rather than dropping it
+function claimCopyCount(): boolean {
+  try {
+    if (localStorage.getItem(CLI_COPY_COUNTED_KEY)) return false;
+    localStorage.setItem(CLI_COPY_COUNTED_KEY, "1");
+  } catch {
+    /* storage unavailable */
+  }
+  return true;
+}
 
 interface Project {
   id: string;
@@ -241,11 +278,8 @@ export default function LandingPage() {
         /* backend failed, try npm directly */
       }
       try {
-        const npmRes = await fetch("https://api.npmjs.org/downloads/point/last-year/brainlattice");
-        if (!npmRes.ok) return;
-        const npmData = await npmRes.json();
-        const count = npmData?.downloads;
-        if (typeof count === "number") setTotalDownloads(count);
+        const count = await fetchNpmAllTimeDownloads();
+        if (count !== null) setTotalDownloads(count);
       } catch (err) {
         console.error("failed to fetch download stats:", err);
       }
@@ -257,6 +291,8 @@ export default function LandingPage() {
     navigator.clipboard.writeText("npm i -g brainlattice\nbrainlattice");
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
+
+    if (!claimCopyCount()) return;
 
     // instant local update
     setTotalDownloads(prev => (prev !== null ? prev + 1 : 1));

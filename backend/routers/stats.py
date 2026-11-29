@@ -1,3 +1,5 @@
+import asyncio
+from datetime import date, datetime, timedelta, timezone
 from fastapi import APIRouter
 from pydantic import BaseModel
 import httpx
@@ -9,6 +11,35 @@ router = APIRouter()
 logger = logging.getLogger(__name__)
 
 COPIES_COUNTER = "cli_copies"
+NPM_PACKAGE = "brainlattice"
+NPM_FIRST_PUBLISHED = date(2026, 3, 5)
+# npm caps one range query at 18 months, so the all-time total is summed over shorter chunks
+NPM_RANGE_DAYS = 365
+
+
+def npm_date_ranges(start: date, end: date) -> list[tuple[date, date]]:
+    ranges = []
+    while start <= end:
+        chunk_end = min(start + timedelta(days=NPM_RANGE_DAYS - 1), end)
+        ranges.append((start, chunk_end))
+        start = chunk_end + timedelta(days=1)
+    return ranges
+
+
+async def fetch_npm_all_time_downloads(client: httpx.AsyncClient, today: date) -> int:
+    async def fetch_range(start: date, end: date) -> int:
+        resp = await client.get(
+            f"https://api.npmjs.org/downloads/point/{start.isoformat()}:{end.isoformat()}/{NPM_PACKAGE}",
+            timeout=5.0,
+        )
+        resp.raise_for_status()
+        return resp.json().get("downloads", 0)
+
+    counts = await asyncio.gather(
+        *(fetch_range(start, end) for start, end in npm_date_ranges(NPM_FIRST_PUBLISHED, today))
+    )
+    return sum(counts)
+
 
 class DownloadStats(BaseModel):
     npm_downloads: int
@@ -19,12 +50,8 @@ class DownloadStats(BaseModel):
 async def get_download_stats():
     npm_count = 0
     try:
-        # fetch from npm api
         async with httpx.AsyncClient() as client:
-            resp = await client.get("https://api.npmjs.org/downloads/point/last-year/brainlattice", timeout=5.0)
-            if resp.status_code == 200:
-                data = resp.json()
-                npm_count = data.get("downloads", 0)
+            npm_count = await fetch_npm_all_time_downloads(client, datetime.now(timezone.utc).date())
     except Exception as e:
         logger.error(f"failed to fetch npm stats: {e}")
 
