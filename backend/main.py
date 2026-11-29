@@ -1,3 +1,6 @@
+import asyncio
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from routers import project, ingest, export, internal, stats, worker
@@ -18,7 +21,19 @@ settings = get_settings()
 if os.getenv("K_SERVICE") and not clerk_configured():
     raise RuntimeError("CLERK_JWKS_URL or CLERK_ISSUER must be set when deployed")
 
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    # the image sets this, so a missing baked model fails startup and the deploy health check, not the first ingest
+    if os.getenv("PRELOAD_EMBEDDING_MODEL"):
+        from services.embedding_service import load_model
+
+        await asyncio.to_thread(load_model)
+    yield
+
+
 app = FastAPI(
+    lifespan=lifespan,
     title="BrainLattice API",
     description="pdf to knowledge graph api",
     version="1.0.0"
