@@ -120,6 +120,15 @@ def test_chained_headings_carry_through():
     assert chunks[0].metadata['headers'] == ['Biology', 'Plants', 'Leaves']
 
 
+def test_empty_chunk_dropped_without_stray_newline():
+    """a near-full first paragraph flushes an empty buffer, which must not leak into the next chunk"""
+    splitter = RecursiveMarkdownSplitter(chunk_size=20, chunk_overlap=0)
+    first = "a" * 19
+    chunks = splitter.split_text(f"{first}\n\nmore text")
+
+    assert [c.text for c in chunks] == [first, "more text"]
+
+
 def test_trailing_headings_dropped():
     """headings with no body after them produce no chunk"""
     chunks = RecursiveMarkdownSplitter().split_text("Intro text.\n\n# Appendix\n## Empty")

@@ -77,6 +77,9 @@ class RecursiveMarkdownSplitter:
         merged = []
         pending = []
         for chunk in chunks:
+            # _recursive_split can emit an empty chunk when the first paragraph nearly fills chunk_size
+            if not chunk.text.strip():
+                continue
             if self._is_heading_only(chunk.text):
                 pending.append(chunk.text)
                 continue
