@@ -7,7 +7,7 @@ from pydantic_ai.messages import ModelResponse, TextPart
 from pydantic_ai.models.function import FunctionModel
 from pydantic_ai.models.anthropic import AnthropicModel
 from pydantic_ai.models.google import GoogleModel
-from pydantic_ai.models.openai import OpenAIChatModel
+from pydantic_ai.models.openai import OpenAIChatModel, OpenAIResponsesModel
 from pydantic_ai.models.openrouter import OpenRouterModel
 
 from services.llm import model_resolver
@@ -28,6 +28,7 @@ def api_key(model):
     "model_id,model_class,name",
     [
         ("anthropic:claude-sonnet-4-5", AnthropicModel, "claude-sonnet-4-5"),
+        ("openai:gpt-4o-mini", OpenAIResponsesModel, "gpt-4o-mini"),
         ("openai-chat:gpt-4o-mini", OpenAIChatModel, "gpt-4o-mini"),
         ("openrouter:google/gemma-3-27b-it", OpenRouterModel, "google/gemma-3-27b-it"),
         ("google:gemini-2.5-flash-lite", GoogleModel, "gemini-2.5-flash-lite"),
@@ -47,7 +48,7 @@ def test_missing_key_never_falls_back_to_the_server_env(monkeypatch, key):
         resolve_model("openrouter:google/gemma-3-27b-it", key)
 
 
-@pytest.mark.parametrize("model_id", ["groq:llama-3.1-8b", "bedrock:claude", "openai:gpt-4o-mini"])
+@pytest.mark.parametrize("model_id", ["groq:llama-3.1-8b", "bedrock:claude"])
 def test_unsupported_provider_is_rejected(model_id):
     with pytest.raises(ValueError, match="unsupported model provider"):
         resolve_model(model_id, "k")
