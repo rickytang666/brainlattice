@@ -68,6 +68,22 @@ def test_migration_url_wins(monkeypatch):
     assert m.database_url() == "postgresql://direct/db"
 
 
+def test_redact_hides_password():
+    url = "postgresql://u:s3cr%zz@h/db"
+    assert m.redact('invalid percent-encoded token: "s3cr%zz"', url) == 'invalid percent-encoded token: "***"'
+    assert m.redact("p%40ss and p@ss", "postgresql://u:p%40ss@h/db") == "*** and ***"
+    assert m.redact("no secret here", "postgresql://h/db") == "no secret here"
+
+
+def test_main_does_not_log_password(monkeypatch, capsys):
+    monkeypatch.setenv("MIGRATION_DATABASE_URL", "postgresql://u:s3cr%zz@h/db")
+    monkeypatch.setattr(sys, "argv", ["migrate.py", "--list-pending"])
+    assert m.main() == 1
+    err = capsys.readouterr().err
+    assert "migration failed" in err
+    assert "s3cr" not in err
+
+
 # runs against a real postgres only when one is provided (ci sets it)
 TEST_DB = os.environ.get("MIGRATE_TEST_DATABASE_URL")
 needs_db = pytest.mark.skipif(not TEST_DB, reason="MIGRATE_TEST_DATABASE_URL not set")

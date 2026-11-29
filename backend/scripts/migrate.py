@@ -14,6 +14,7 @@ import os
 import re
 import sys
 from pathlib import Path
+from urllib.parse import unquote, urlsplit
 
 import psycopg2
 
@@ -148,6 +149,19 @@ def database_url() -> str:
     return re.sub(r"^postgres(?:ql)?\+\w+://", "postgresql://", url)
 
 
+def redact(message: str, url: str) -> str:
+    # libpq echoes malformed dsn tokens, and log masking only hides the whole secret, not a password inside it
+    try:
+        password = urlsplit(url).password
+    except ValueError:
+        password = None
+    if not password:
+        return message
+    for secret in {password, unquote(password)}:
+        message = message.replace(secret, "***")
+    return message
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="apply pending sql migrations in order")
     parser.add_argument("--list-pending", action="store_true", help="print pending filenames and exit")
@@ -159,8 +173,10 @@ def main() -> int:
     def log(msg: str) -> None:
         print(msg, file=sys.stderr)
 
+    url = ""
     try:
-        conn = psycopg2.connect(database_url())
+        url = database_url()
+        conn = psycopg2.connect(url)
         try:
             if args.list_pending:
                 for name in pending_migrations(conn, discover(args.dir), baseline):
@@ -170,7 +186,7 @@ def main() -> int:
         finally:
             conn.close()
     except (MigrationError, psycopg2.Error) as e:
-        log(f"migration failed: {e}")
+        log(f"migration failed: {redact(str(e), url)}")
         return 1
     return 0
 
