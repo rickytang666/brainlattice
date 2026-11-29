@@ -1,12 +1,35 @@
 """classify pipeline failures as transient (worth retrying) or permanent."""
 import asyncio
-from typing import Iterator, Optional
+import re
+import time
+from dataclasses import dataclass
+from typing import Any, Iterator, Optional
 
 # provider statuses that mean "try again later" rather than "this request is wrong"
 TRANSIENT_STATUSES = {408, 429}
 
 # shown instead of "failed" while the queue still has an attempt left
 RETRYING_MESSAGE = "retrying after a temporary error"
+
+DAILY_QUOTA_MESSAGE = "your api key's daily quota is used up, try again tomorrow"
+NO_QUOTA_MESSAGE = "your api key has no quota left, check your plan and billing"
+
+# openai "requests per day (RPD)", openrouter "free-models-per-day"
+_PER_DAY = re.compile(r"per[ -]day|\b[RT]PD\b", re.IGNORECASE)
+# openai "Please try again in 1m20.5s" or "in 350ms"; gemini "Please retry in 41.6s"
+_RETRY_IN = re.compile(r"(?:try again|retry) in (?:(\d+)m)?(\d+(?:\.\d+)?)(ms|s)\b", re.IGNORECASE)
+
+
+@dataclass(frozen=True)
+class RateLimit:
+    """a provider 429, read from its error body"""
+
+    # waiting won't help today: a daily quota is spent, or the key has no quota at all
+    exhausted: bool
+    # seconds the provider asked to wait, when it said
+    retry_after: Optional[float] = None
+    # user-facing reason, set when exhausted
+    message: Optional[str] = None
 
 
 class UserFacingError(ValueError):
@@ -54,6 +77,85 @@ def provider_status(error: BaseException, ai_only: bool = False) -> Optional[int
     return None
 
 
+def rate_limit(error: BaseException) -> Optional[RateLimit]:
+    """the 429 an ai provider (gemini, openai, openrouter) returned somewhere in this error's chain"""
+    import openai
+    from google.genai import errors as genai_errors
+
+    for e in iter_causes(error):
+        if isinstance(e, genai_errors.APIError) and e.code == 429:
+            return _gemini_rate_limit(e)
+        if isinstance(e, openai.APIStatusError) and e.status_code == 429:
+            return _openai_rate_limit(e)
+    return None
+
+
+def _gemini_rate_limit(e: Any) -> RateLimit:
+    # body: {"error": {"message", "details": [QuotaFailure {violations: [{quotaId}]}, RetryInfo {retryDelay}]}}
+    body = e.details if isinstance(e.details, dict) else {}
+    body = body.get("error", body) if isinstance(body.get("error"), dict) else body
+    details = body.get("details") if isinstance(body.get("details"), list) else []
+    quota_ids: list[str] = []
+    retry_after = None
+    for item in details:
+        if not isinstance(item, dict):
+            continue
+        kind = str(item.get("@type", ""))
+        if kind.endswith("QuotaFailure"):
+            quota_ids += [str(v.get("quotaId", "")) for v in item.get("violations") or [] if isinstance(v, dict)]
+        elif kind.endswith("RetryInfo"):
+            retry_after = _seconds(str(item.get("retryDelay", "")).removesuffix("s"))
+    # gemini sends a retryDelay for daily quotas too, so the quota id decides
+    if any("perday" in q.lower() for q in quota_ids):
+        return RateLimit(exhausted=True, message=DAILY_QUOTA_MESSAGE)
+    if retry_after is None:
+        retry_after = _retry_in(str(body.get("message") or e.message or ""))
+    return RateLimit(exhausted=False, retry_after=retry_after)
+
+
+def _openai_rate_limit(e: Any) -> RateLimit:
+    # openai body: {"message", "type", "code"}; openrouter: {"code": 429, "message", "metadata": {"headers"}}
+    body = e.body if isinstance(e.body, dict) else {}
+    message = str(body.get("message") or "")
+    if "insufficient_quota" in (body.get("code"), body.get("type"), getattr(e, "code", None)):
+        return RateLimit(exhausted=True, message=NO_QUOTA_MESSAGE)
+    if _PER_DAY.search(message):
+        return RateLimit(exhausted=True, message=DAILY_QUOTA_MESSAGE)
+
+    headers = e.response.headers
+    retry_after = None
+    if headers.get("retry-after-ms"):
+        ms = _seconds(headers["retry-after-ms"])
+        retry_after = ms / 1000 if ms is not None else None
+    if retry_after is None:
+        retry_after = _seconds(headers.get("retry-after") or "")
+    if retry_after is None:
+        metadata = body.get("metadata") if isinstance(body.get("metadata"), dict) else {}
+        reset_ms = _seconds(str((metadata.get("headers") or {}).get("X-RateLimit-Reset", "")))
+        if reset_ms is not None:
+            retry_after = max(reset_ms / 1000 - time.time(), 0.0)
+    if retry_after is None:
+        retry_after = _retry_in(message)
+    return RateLimit(exhausted=False, retry_after=retry_after)
+
+
+def _seconds(value: str) -> Optional[float]:
+    try:
+        seconds = float(value)
+    except (TypeError, ValueError):
+        return None
+    return seconds if seconds >= 0 else None
+
+
+def _retry_in(message: str) -> Optional[float]:
+    match = _RETRY_IN.search(message)
+    if not match:
+        return None
+    minutes, amount, unit = match.groups()
+    seconds = float(amount) / 1000 if unit.lower() == "ms" else float(amount)
+    return seconds + 60 * int(minutes or 0)
+
+
 def _is_network_error(e: BaseException) -> bool:
     import httpx
     import openai
@@ -79,6 +181,9 @@ def _is_network_error(e: BaseException) -> bool:
 
 def is_transient(error: BaseException) -> bool:
     """timeouts, dropped connections, rate limits and provider 5xx; everything else is permanent"""
+    limit = rate_limit(error)
+    if limit is not None:
+        return not limit.exhausted
     status = provider_status(error)
     if status is not None:
         return status in TRANSIENT_STATUSES or status >= 500
@@ -87,6 +192,9 @@ def is_transient(error: BaseException) -> bool:
 
 def describe_error(error: BaseException) -> str:
     """short, user-safe summary; provider messages can echo request details, so they are left out"""
+    limit = rate_limit(error)
+    if limit is not None and limit.message:
+        return limit.message
     status = provider_status(error)
     if status is not None:
         return f"provider returned http {status}"
@@ -117,6 +225,9 @@ def to_http_error(error: BaseException, action: str) -> "HTTPException":
             detail=f"{action} failed: the ai provider rejected the request (http {status}). check your api key and credit.",
         )
     if status == 429:
+        limit = rate_limit(error)
+        if limit is not None and limit.message:
+            return HTTPException(status_code=429, detail=f"{action} failed: {limit.message}")
         return HTTPException(status_code=429, detail=f"{action} failed: the ai provider is rate limiting. try again shortly.")
     if is_transient(error):
         return HTTPException(status_code=503, detail=f"{action} failed: a dependency is unavailable. try again shortly.")
