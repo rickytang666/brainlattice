@@ -10,7 +10,8 @@ CONCEPT_VALIDATION_MODEL = "openrouter:meta-llama/llama-4-scout"
 ORPHAN_LINK_MODEL = "openrouter:meta-llama/llama-3.1-8b-instruct"
 NOTE_MODEL = "google:gemini-2.5-flash-lite"
 
-SUPPORTED_PROVIDERS = ("anthropic", "google", "openai", "openrouter")
+# bare "openai:" is deprecated in pydantic ai 1.x and switches to the responses api in v2
+SUPPORTED_PROVIDERS = ("anthropic", "google", "openai-chat", "openrouter")
 
 
 def _provider(name: str, api_key: str) -> Provider:
@@ -22,7 +23,7 @@ def _provider(name: str, api_key: str) -> Provider:
         from pydantic_ai.providers.google import GoogleProvider
 
         return GoogleProvider(api_key=api_key)
-    if name == "openai":
+    if name == "openai-chat":
         from pydantic_ai.providers.openai import OpenAIProvider
 
         return OpenAIProvider(api_key=api_key)
