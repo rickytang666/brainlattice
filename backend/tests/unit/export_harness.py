@@ -119,7 +119,7 @@ class FakeHold:
 
     def acquire(self, db, project_id, token=None, attempt=0):
         claimable = [] if token is None else [token, *(f"{token}.{earlier}" for earlier in range(attempt))]
-        if not (self._lapsed() or self.token in claimable):
+        if not (self.token in claimable if token is not None else self._lapsed()):
             return None
         new_token = self._new_token() if token is None else f"{token}.{attempt}"
         self.token, self.until = new_token, self.now + export_hold.HOLD_SECONDS

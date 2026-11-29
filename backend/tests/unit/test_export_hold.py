@@ -173,18 +173,19 @@ class TestDuplicateDelivery:
         assert asyncio.run(retry.process())["export_status"] == "skipped"
         assert retry.note_service.calls == {}
 
-    def test_crashed_dispatch_blocks_the_project_only_until_its_hold_lapses(self, harness):
-        _, _, nodes, _, _ = harness(CONCEPTS[:3], {})
+    @pytest.mark.parametrize("attempt", [0, 1])
+    def test_late_delivery_after_a_failed_chain_released_does_not_restart_it(self, harness, attempt):
+        _, project, *_ = harness(CONCEPTS[:3], {})
         token = harness.hold.acquire(None, str(PROJECT_ID))
-        harness.hold.acquire(None, str(PROJECT_ID), token)
+        failing = delivery(token)
+        failing._check_embedding_provider = lambda db: (_ for _ in ()).throw(ValueError("bad graph"))
+        assert asyncio.run(failing.process())["export_status"] == "failed"
+        assert harness.hold.token is None
 
-        harness.hold.now += export_hold.HOLD_SECONDS - 1
-        assert asyncio.run(delivery(token).process())["export_status"] == "skipped"
-
-        harness.hold.now += 2
-        retry = delivery(token)
-        assert asyncio.run(retry.process())["export_status"] == "assembly_completed"
-        assert all(n.content for n in nodes)
+        late = delivery(token, attempt=attempt)
+        assert asyncio.run(late.process())["export_status"] == "skipped"
+        assert late.note_service.calls == {}
+        assert export_meta(project)["status"] == "failed"
 
 
 class TestHoldLifecycle:
