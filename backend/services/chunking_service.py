@@ -65,7 +65,31 @@ class RecursiveMarkdownSplitter:
                 )
                 final_chunks.extend(sub_chunks)
                 
-        return final_chunks
+        return self._carry_headings_forward(final_chunks)
+
+    @staticmethod
+    def _is_heading_only(text: str) -> bool:
+        lines = [line for line in text.split('\n') if line.strip()]
+        return all(re.match(r'^#{1,6}\s+', line) for line in lines)
+
+    def _carry_headings_forward(self, chunks: List[Chunk]) -> List[Chunk]:
+        """merge heading-only chunks into the next chunk so every chunk has body text"""
+        merged = []
+        pending = []
+        for chunk in chunks:
+            # _recursive_split can emit an empty chunk when the first paragraph nearly fills chunk_size
+            if not chunk.text.strip():
+                continue
+            if self._is_heading_only(chunk.text):
+                pending.append(chunk.text)
+                continue
+            if pending:
+                # keeps the next chunk's metadata, which holds the deepest header path
+                chunk = Chunk(text='\n'.join(pending + [chunk.text]), metadata=chunk.metadata)
+                pending = []
+            merged.append(chunk)
+        # trailing headings with no body anywhere after them carry nothing worth embedding
+        return merged
 
     def _split_by_headers(self, text: str) -> List[Dict[str, Any]]:
         """parse content into sections based on markdown headers"""
