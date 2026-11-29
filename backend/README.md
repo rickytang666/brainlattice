@@ -120,4 +120,5 @@ it authenticates with workload identity federation (no key file) and reads:
 - `main.py`: fastapi root
 - `core/config.py`: env var validation
 - `services/llm/`: seed extraction, chunk extraction (OpenRouter), concept validation, orphan link completion, note generation (Gemini).
+- `services/llm/model_resolver.py`: every llm model id as a Pydantic AI `provider:model` string; change one there to switch that step's model.
 - `services/`: contains decoupled components (storage, job tracking, queueing) and the core processor logic.

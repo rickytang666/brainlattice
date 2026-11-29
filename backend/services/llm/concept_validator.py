@@ -6,9 +6,9 @@ import json
 import logging
 from typing import List, Set
 
-from openai import AsyncOpenAI
 from tenacity import retry, wait_exponential, stop_after_attempt
 
+from services.llm.model_resolver import CONCEPT_VALIDATION_MODEL, text_agent
 from services.llm.prompt_service import get_prompt_service
 
 logger = logging.getLogger(__name__)
@@ -20,15 +20,10 @@ class ConceptValidator:
     uses a capable model for reliable classification.
     """
 
-    OPENROUTER_MODEL = "meta-llama/llama-4-scout"
-
     def __init__(self, openrouter_key: str):
         if not openrouter_key:
             raise ValueError("OpenRouter API key required for ConceptValidator.")
-        self._client = AsyncOpenAI(
-            base_url="https://openrouter.ai/api/v1",
-            api_key=openrouter_key,
-        )
+        self._agent = text_agent(CONCEPT_VALIDATION_MODEL, openrouter_key)
         self.prompts = get_prompt_service()
 
     @retry(wait=wait_exponential(multiplier=1, max=10), stop=stop_after_attempt(3))
@@ -46,12 +41,8 @@ class ConceptValidator:
         )
 
         try:
-            response = await self._client.chat.completions.create(
-                model=self.OPENROUTER_MODEL,
-                messages=[{"role": "user", "content": prompt}],
-                temperature=0.0,
-            )
-            raw = response.choices[0].message.content.strip()
+            result = await self._agent.run(prompt)
+            raw = result.output.strip()
             invalid = self._parse_json_array(raw)
 
             # only return ids that were in the original list (case-insensitive)

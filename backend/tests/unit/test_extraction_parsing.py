@@ -67,7 +67,7 @@ class TestParseFailuresRaise:
         async def boom(prompt):
             raise RuntimeError("openrouter down")
 
-        monkeypatch.setattr(chunk_extractor, "_call_openrouter", boom)
+        monkeypatch.setattr(chunk_extractor, "_call_model", boom)
         with pytest.raises(RuntimeError):
             asyncio.run(chunk_extractor.extract_from_chunk("some text"))
 

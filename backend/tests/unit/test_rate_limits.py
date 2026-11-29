@@ -3,10 +3,18 @@ each provider's error body is what tells the two apart."""
 import asyncio
 import time
 
+import anthropic
 import httpx
+import httpx2
 import openai
 import pytest
 from google.genai import errors as genai_errors
+from pydantic_ai import Agent
+from pydantic_ai.exceptions import ModelHTTPError
+from pydantic_ai.models.google import GoogleModel
+from pydantic_ai.models.openrouter import OpenRouterModel
+from pydantic_ai.providers.google import GoogleProvider
+from pydantic_ai.providers.openrouter import OpenRouterProvider
 
 from core.errors import (
     DAILY_QUOTA_MESSAGE,
@@ -66,6 +74,39 @@ def openrouter_429(message, reset_ms=None):
     if reset_ms is not None:
         body["metadata"] = {"headers": {"X-RateLimit-Limit": "20", "X-RateLimit-Remaining": "0", "X-RateLimit-Reset": str(reset_ms)}}
     return openai.RateLimitError(message, response=httpx.Response(429, request=OPENROUTER_REQUEST), body=body)
+
+
+def mock_http(status, body, headers=None, calls=None):
+    # google-genai 2.x takes an httpx2 client and the openai sdk an httpx one, so each agent picks its library
+    def build(lib):
+        def handle(request):
+            if calls is not None:
+                calls.append(request)
+            return lib.Response(status, headers=headers or {}, json=body)
+
+        return lib.AsyncClient(transport=lib.MockTransport(handle), timeout=60)
+
+    return build
+
+
+def google_agent(http):
+    return Agent(GoogleModel("gemini-test", provider=GoogleProvider(api_key="k", http_client=http(httpx2))))
+
+
+def openrouter_agent(http):
+    # the sdk's own 429 retries would sleep through the test
+    client = openai.AsyncOpenAI(base_url="https://openrouter.ai/api/v1", api_key="k", http_client=http(httpx), max_retries=0)
+    return Agent(OpenRouterModel("test/model", provider=OpenRouterProvider(openai_client=client)))
+
+
+def agent_error(agent):
+    with pytest.raises(ModelHTTPError) as info:
+        asyncio.run(agent.run("p"))
+    return info.value
+
+
+def gemini_body(error):
+    return error.details
 
 
 def wrapped(error):
@@ -132,21 +173,75 @@ class TestClassification:
         assert is_transient(error)
 
 
+class TestThroughPydanticAI:
+    """pydantic ai raises ModelHTTPError from the sdk error, so the body and headers still reach the classifier"""
+
+    @pytest.mark.parametrize(
+        "make_agent,status,body,headers,retry_after",
+        [
+            (google_agent, 429, gemini_body(gemini_429(retry_delay="12s")), {}, 12.0),
+            (openrouter_agent, 429, {"error": {"code": 429, "message": "Rate limit exceeded: free-models-per-min."}}, {"retry-after": "7"}, 7.0),
+        ],
+    )
+    def test_per_minute_429_waits_and_stays_transient(self, make_agent, status, body, headers, retry_after):
+        error = agent_error(make_agent(mock_http(status, body, headers)))
+        limit = rate_limit(error)
+        assert limit == RateLimit(exhausted=False, retry_after=pytest.approx(retry_after))
+        assert is_transient(error)
+        assert to_http_error(error, "export").status_code == 429
+
+    @pytest.mark.parametrize(
+        "make_agent,body",
+        [
+            (google_agent, gemini_body(gemini_daily_429())),
+            (openrouter_agent, {"error": {"code": 429, "message": "Rate limit exceeded: free-models-per-day."}}),
+        ],
+    )
+    def test_daily_quota_429_is_permanent(self, make_agent, body):
+        error = agent_error(make_agent(mock_http(429, body)))
+        assert rate_limit(error) == RateLimit(exhausted=True, message=DAILY_QUOTA_MESSAGE)
+        assert not is_transient(error)
+        assert to_http_error(error, "export").detail == f"export failed: {DAILY_QUOTA_MESSAGE}"
+
+    def test_provider_rejection_keeps_its_status(self):
+        error = agent_error(google_agent(mock_http(400, {"error": {"code": 400, "message": "API key not valid"}})))
+        assert to_http_error(error, "export").status_code == 400
+        assert not is_transient(error)
+
+    @pytest.mark.parametrize(
+        "body,expected",
+        [
+            ("Rate limit exceeded: free-models-per-day.", RateLimit(exhausted=True, message=DAILY_QUOTA_MESSAGE)),
+            ({"error": {"message": "slow down, please retry in 2s"}}, RateLimit(exhausted=False, retry_after=2.0)),
+            (None, RateLimit(exhausted=False)),
+        ],
+    )
+    def test_model_http_error_with_no_sdk_error_underneath(self, body, expected):
+        # openrouter can put the error inside a 200 reply, which pydantic ai raises with no cause
+        error = ModelHTTPError(429, "test/model", body)
+        assert rate_limit(error) == expected
+        assert describe_error(error) == (expected.message or "provider returned http 429")
+
+    def test_anthropic_429_reads_its_retry_after_header(self):
+        request = httpx.Request("POST", "https://api.anthropic.com/v1/messages")
+        response = httpx.Response(429, headers={"retry-after": "5"}, request=request)
+        body = {"type": "error", "error": {"type": "rate_limit_error", "message": "Number of requests has exceeded your per-minute rate limit"}}
+        error = anthropic.RateLimitError("rate limited", response=response, body=body)
+        assert rate_limit(error) == RateLimit(exhausted=False, retry_after=5.0)
+        assert is_transient(error)
+
+
 class TestNoteServiceRetries:
     @pytest.mark.parametrize("make_error", [gemini_429, gemini_daily_429])
     def test_429_is_not_retried_inside_the_note_call(self, make_error):
         service = NodeNoteService.__new__(NodeNoteService)
-        service.model_id = "m"
         calls = []
+        service.agent = google_agent(mock_http(429, gemini_body(make_error()), calls=calls))
 
-        async def generate_content(**kwargs):
-            calls.append(1)
-            raise make_error()
-
-        service.client = type("C", (), {"aio": type("A", (), {"models": type("M", (), {"generate_content": staticmethod(generate_content)})})})()
-        with pytest.raises(genai_errors.ClientError):
-            asyncio.run(service._generate_content_with_retry("p", {}))
+        with pytest.raises(ModelHTTPError) as info:
+            asyncio.run(service._generate_with_retry("p"))
         assert len(calls) == 1
+        assert rate_limit(info.value).exhausted == (make_error is gemini_daily_429)
 
 
 class TestExportBackoff:

@@ -5,10 +5,10 @@ import json
 import logging
 from typing import Dict, List, Set
 
-from openai import AsyncOpenAI
 from tenacity import retry, wait_exponential, stop_after_attempt
 
 from schemas.graph import GraphData
+from services.llm.model_resolver import ORPHAN_LINK_MODEL, text_agent
 from services.llm.prompt_service import get_prompt_service
 
 logger = logging.getLogger(__name__)
@@ -21,16 +21,12 @@ class OrphanLinkService:
     no rag — uses canonical list only.
     """
 
-    OPENROUTER_MODEL = "meta-llama/llama-3.1-8b-instruct"
     MAX_LINKS_PER_DIRECTION = 5
 
     def __init__(self, openrouter_key: str):
         if not openrouter_key:
             raise ValueError("OpenRouter API key required for OrphanLinkService.")
-        self._client = AsyncOpenAI(
-            base_url="https://openrouter.ai/api/v1",
-            api_key=openrouter_key,
-        )
+        self._agent = text_agent(ORPHAN_LINK_MODEL, openrouter_key)
         self.prompts = get_prompt_service()
 
     async def fix_degree_zero_nodes(self, graph_data: GraphData) -> GraphData:
@@ -131,12 +127,8 @@ class OrphanLinkService:
             canonical_list=canonical_list,
         )
 
-        response = await self._client.chat.completions.create(
-            model=self.OPENROUTER_MODEL,
-            messages=[{"role": "user", "content": prompt}],
-            temperature=0.0,
-        )
-        raw = response.choices[0].message.content.strip()
+        result = await self._agent.run(prompt)
+        raw = result.output.strip()
         return self._parse_structured(raw)
 
     def _parse_structured(self, raw: str) -> Dict[str, List[str]]:

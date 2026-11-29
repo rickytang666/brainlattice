@@ -59,14 +59,18 @@ def iter_causes(error: BaseException, max_depth: int = 8) -> Iterator[BaseExcept
 
 
 def provider_status(error: BaseException, ai_only: bool = False) -> Optional[int]:
-    """http status returned by an upstream provider (openai, openrouter, gemini, and r2 unless ai_only)"""
+    """http status returned by an upstream provider (ai providers, and r2 unless ai_only)"""
+    import anthropic
     import httpx
     import openai
     from botocore.exceptions import ClientError as BotoClientError
     from google.genai import errors as genai_errors
+    from pydantic_ai.exceptions import ModelHTTPError
 
     for e in iter_causes(error):
-        if isinstance(e, openai.APIStatusError):
+        if isinstance(e, ModelHTTPError):
+            return e.status_code
+        if isinstance(e, (openai.APIStatusError, anthropic.APIStatusError)):
             return e.status_code
         if isinstance(e, genai_errors.APIError):
             return e.code
@@ -78,15 +82,22 @@ def provider_status(error: BaseException, ai_only: bool = False) -> Optional[int
 
 
 def rate_limit(error: BaseException) -> Optional[RateLimit]:
-    """the 429 an ai provider (gemini, openai, openrouter) returned somewhere in this error's chain"""
+    """the 429 an ai provider returned somewhere in this error's chain"""
+    import anthropic
     import openai
     from google.genai import errors as genai_errors
+    from pydantic_ai.exceptions import ModelHTTPError
 
-    for e in iter_causes(error):
+    causes = list(iter_causes(error))
+    # pydantic ai raises ModelHTTPError from the sdk error, which is the one that carries the headers
+    for e in causes:
         if isinstance(e, genai_errors.APIError) and e.code == 429:
             return _gemini_rate_limit(e)
-        if isinstance(e, openai.APIStatusError) and e.status_code == 429:
+        if isinstance(e, (openai.APIStatusError, anthropic.APIStatusError)) and e.status_code == 429:
             return _openai_rate_limit(e)
+    for e in causes:
+        if isinstance(e, ModelHTTPError) and e.status_code == 429:
+            return _body_rate_limit(e.body)
     return None
 
 
@@ -114,8 +125,10 @@ def _gemini_rate_limit(e: Any) -> RateLimit:
 
 
 def _openai_rate_limit(e: Any) -> RateLimit:
-    # openai body: {"message", "type", "code"}; openrouter: {"code": 429, "message", "metadata": {"headers"}}
+    # openai body: {"message", "type", "code"}; openrouter: {"code": 429, "message", "metadata": {"headers"}};
+    # anthropic: {"type": "error", "error": {"type", "message"}}
     body = e.body if isinstance(e.body, dict) else {}
+    body = body["error"] if isinstance(body.get("error"), dict) else body
     message = str(body.get("message") or "")
     if "insufficient_quota" in (body.get("code"), body.get("type"), getattr(e, "code", None)):
         return RateLimit(exhausted=True, message=NO_QUOTA_MESSAGE)
@@ -139,6 +152,17 @@ def _openai_rate_limit(e: Any) -> RateLimit:
     return RateLimit(exhausted=False, retry_after=retry_after)
 
 
+def _body_rate_limit(body: Any) -> RateLimit:
+    # no sdk error underneath, e.g. openrouter's error inside a 200 reply, so only the message is left
+    if isinstance(body, dict):
+        body = body["error"] if isinstance(body.get("error"), dict) else body
+        body = body.get("message")
+    message = str(body or "")
+    if _PER_DAY.search(message):
+        return RateLimit(exhausted=True, message=DAILY_QUOTA_MESSAGE)
+    return RateLimit(exhausted=False, retry_after=_retry_in(message))
+
+
 def _seconds(value: str) -> Optional[float]:
     try:
         seconds = float(value)
@@ -157,6 +181,7 @@ def _retry_in(message: str) -> Optional[float]:
 
 
 def _is_network_error(e: BaseException) -> bool:
+    import anthropic
     import httpx
     import openai
     from botocore import exceptions as boto_errors
@@ -170,6 +195,7 @@ def _is_network_error(e: BaseException) -> bool:
             ConnectionError,
             httpx.TransportError,
             openai.APIConnectionError,  # includes APITimeoutError
+            anthropic.APIConnectionError,
             boto_errors.ConnectionError,
             boto_errors.HTTPClientError,
             sa_errors.OperationalError,
