@@ -163,6 +163,9 @@ class TestRoutes:
             def __init__(self, **kwargs):
                 pass
 
+            def prepare_contexts(self, project_id, concept_ids):
+                return ["context"]
+
             async def generate_note(self, *args, **kwargs):
                 raise provider_error(openai.AuthenticationError, 401)
 
