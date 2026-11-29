@@ -10,7 +10,7 @@ CONCEPT_VALIDATION_MODEL = "openrouter:meta-llama/llama-4-scout"
 ORPHAN_LINK_MODEL = "openrouter:meta-llama/llama-3.1-8b-instruct"
 NOTE_MODEL = "google:gemini-2.5-flash-lite"
 
-# bare "openai:" is deprecated in pydantic ai 1.x and switches to the responses api in v2
+# "openai-chat:" pins chat completions; bare "openai:" means the responses api in pydantic ai 2.x
 SUPPORTED_PROVIDERS = ("anthropic", "google", "openai-chat", "openrouter")
 
 

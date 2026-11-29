@@ -5,6 +5,7 @@ import time
 
 import anthropic
 import httpx
+import httpx2
 import openai
 import pytest
 from google.genai import errors as genai_errors
@@ -76,21 +77,25 @@ def openrouter_429(message, reset_ms=None):
 
 
 def mock_http(status, body, headers=None, calls=None):
-    def handle(request):
-        if calls is not None:
-            calls.append(request)
-        return httpx.Response(status, headers=headers or {}, json=body)
+    # google-genai 2.x takes an httpx2 client and the openai sdk an httpx one, so each agent picks its library
+    def build(lib):
+        def handle(request):
+            if calls is not None:
+                calls.append(request)
+            return lib.Response(status, headers=headers or {}, json=body)
 
-    return httpx.AsyncClient(transport=httpx.MockTransport(handle))
+        return lib.AsyncClient(transport=lib.MockTransport(handle), timeout=60)
+
+    return build
 
 
 def google_agent(http):
-    return Agent(GoogleModel("gemini-test", provider=GoogleProvider(api_key="k", http_client=http)))
+    return Agent(GoogleModel("gemini-test", provider=GoogleProvider(api_key="k", http_client=http(httpx2))))
 
 
 def openrouter_agent(http):
     # the sdk's own 429 retries would sleep through the test
-    client = openai.AsyncOpenAI(base_url="https://openrouter.ai/api/v1", api_key="k", http_client=http, max_retries=0)
+    client = openai.AsyncOpenAI(base_url="https://openrouter.ai/api/v1", api_key="k", http_client=http(httpx), max_retries=0)
     return Agent(OpenRouterModel("test/model", provider=OpenRouterProvider(openai_client=client)))
 
 
