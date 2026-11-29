@@ -44,4 +44,5 @@ def resolve_model(model_id: str, api_key: str) -> Model:
 
 def text_agent(model_id: str, api_key: str) -> Agent[None, str]:
     """a plain prompt-in, text-out agent; callers parse the text themselves"""
-    return Agent(resolve_model(model_id, api_key), model_settings=ModelSettings(temperature=0.0))
+    # retries=0: an empty reply would otherwise trigger a second billed call with an extra "return text" message
+    return Agent(resolve_model(model_id, api_key), model_settings=ModelSettings(temperature=0.0), retries=0)

@@ -1,5 +1,10 @@
 """model ids are `provider:model` strings in one module, and every llm service gets its model from them."""
+import asyncio
+
 import pytest
+from pydantic_ai.exceptions import UnexpectedModelBehavior
+from pydantic_ai.messages import ModelResponse, TextPart
+from pydantic_ai.models.function import FunctionModel
 from pydantic_ai.models.anthropic import AnthropicModel
 from pydantic_ai.models.google import GoogleModel
 from pydantic_ai.models.openai import OpenAIChatModel
@@ -8,7 +13,7 @@ from pydantic_ai.models.openrouter import OpenRouterModel
 from services.llm import model_resolver
 from services.llm.chunk_extractor import ChunkExtractor
 from services.llm.concept_validator import ConceptValidator
-from services.llm.model_resolver import resolve_model
+from services.llm.model_resolver import resolve_model, text_agent
 from services.llm.note_service import NodeNoteService
 from services.llm.orphan_link_service import OrphanLinkService
 from services.llm.seed_extractor import SeedExtractor
@@ -64,3 +69,16 @@ def test_services_use_the_resolver_model_ids(make_service, model_id):
     assert agent.model.system == provider
     assert agent.model.model_name == name
     assert agent.model_settings == {"temperature": 0.0}
+
+
+def test_empty_reply_is_one_call_not_a_retry_with_an_extra_prompt(monkeypatch):
+    calls = []
+
+    def empty_reply(messages, info):
+        calls.append(messages)
+        return ModelResponse(parts=[TextPart("")])
+
+    monkeypatch.setattr(model_resolver, "resolve_model", lambda model_id, api_key: FunctionModel(empty_reply))
+    with pytest.raises(UnexpectedModelBehavior):
+        asyncio.run(text_agent("openrouter:test/model", "k").run("prompt"))
+    assert len(calls) == 1
