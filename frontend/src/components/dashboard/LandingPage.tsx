@@ -13,33 +13,6 @@ import { useSafeAuth } from "../../hooks/useSafeAuth";
 import { API_BASE, CLI_COPY_COUNTED_KEY, apiFetch } from "../../config";
 import { ObsidianLogo } from "../Logo";
 
-const NPM_PACKAGE = "brainlattice";
-const NPM_FIRST_PUBLISHED = "2026-03-05";
-// npm caps one range query at 18 months, so the all-time total is summed over shorter chunks
-const NPM_RANGE_DAYS = 365;
-const DAY_MS = 24 * 60 * 60 * 1000;
-
-async function fetchNpmAllTimeDownloads(): Promise<number | null> {
-  const toIsoDate = (ms: number) => new Date(ms).toISOString().slice(0, 10);
-  const todayMs = Date.parse(toIsoDate(Date.now()));
-  const ranges: [string, string][] = [];
-  for (let start = Date.parse(NPM_FIRST_PUBLISHED); start <= todayMs; ) {
-    const end = Math.min(start + (NPM_RANGE_DAYS - 1) * DAY_MS, todayMs);
-    ranges.push([toIsoDate(start), toIsoDate(end)]);
-    start = end + DAY_MS;
-  }
-  const counts = await Promise.all(
-    ranges.map(async ([start, end]) => {
-      const res = await fetch(`https://api.npmjs.org/downloads/point/${start}:${end}/${NPM_PACKAGE}`);
-      if (!res.ok) return null;
-      const data = await res.json();
-      return typeof data?.downloads === "number" ? data.downloads : null;
-    }),
-  );
-  if (counts.some((count) => count === null)) return null;
-  return counts.reduce((sum, count) => sum + count, 0);
-}
-
 // a localStorage failure (private mode, blocked storage) counts the copy rather than dropping it
 function claimCopyCount(): boolean {
   try {
@@ -266,21 +239,11 @@ export default function LandingPage() {
   const [totalDownloads, setTotalDownloads] = useState<number | null>(null);
 
   useEffect(() => {
-    // try backend first, fallback to npm api (works when deployed even if API_BASE is wrong)
     const fetchStats = async () => {
       try {
         const res = await apiFetch(`${API_BASE}/stats/downloads`);
         const data = await res.json();
-        if (data && typeof data.total === "number") {
-          setTotalDownloads(data.total);
-          return;
-        }
-      } catch {
-        /* backend failed, try npm directly */
-      }
-      try {
-        const count = await fetchNpmAllTimeDownloads();
-        if (count !== null) setTotalDownloads(count);
+        if (data && typeof data.total === "number") setTotalDownloads(data.total);
       } catch (err) {
         console.error("failed to fetch download stats:", err);
       }
