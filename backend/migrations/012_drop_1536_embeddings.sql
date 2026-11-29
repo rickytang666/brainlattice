@@ -1,4 +1,4 @@
--- kept out of migrations/ until scripts/reembed_chunks.py has run (see README); one block, so plain psql (which doesn't stop on errors) can't drop past the check
+-- one block, so plain psql (which doesn't stop on errors) can't drop past the check
 DO $$
 BEGIN
     IF EXISTS (SELECT 1 FROM chunks WHERE embedding_384 IS NULL) THEN
