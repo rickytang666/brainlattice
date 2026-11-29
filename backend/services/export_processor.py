@@ -26,7 +26,7 @@ NOTE_ROUND_SIZE = 200
 NOTE_TIME_BUDGET_SECONDS = 600
 # bounds a hung model request, which would otherwise hold a dispatch open past the budget
 NOTE_TIMEOUT_SECONDS = 120
-# bounds a round's embedding call and vector search; openai's client defaults alone allow 3 tries of 600s
+# bounds a round's embedding and vector search, so a stuck query can't hold a dispatch past its budget
 ROUND_PREPARE_TIMEOUT_SECONDS = 120
 # finished notes are committed at this interval, so a crash loses at most this much work
 PROGRESS_SAVE_SECONDS = 5.0
@@ -38,8 +38,8 @@ RATE_LIMIT_BACKOFF_SECONDS = 5.0
 RATE_LIMIT_MAX_PAUSE_SECONDS = 60.0
 
 
-class EmbeddingProviderMismatch(UserFacingError):
-    """the export's embedding provider differs from the one that embedded the project's chunks"""
+class EmbeddingModelMismatch(UserFacingError):
+    """the project's chunks were embedded by a different model than the one retrieval uses now"""
 
 
 class ProviderRejected(UserFacingError):
@@ -84,7 +84,7 @@ class ExportProcessor:
         self.gemini_key = gemini_key
         self.openai_key = openai_key
         self.openrouter_key = openrouter_key
-        self.note_service = NodeNoteService(gemini_key=gemini_key, openai_key=openai_key)
+        self.note_service = NodeNoteService(gemini_key=gemini_key)
         # seconds per phase of the latest process() call
         self.timings: Dict[str, float] = {}
         self._notes_started = 0
@@ -115,7 +115,7 @@ class ExportProcessor:
             note_failures = dict(export_meta.get("note_failures") or {})
 
             if self._pending_query(db, self._exhausted(note_failures)).first():
-                self._check_embedding_provider(db)
+                self._check_embedding_model(db)
                 self.timings["setup"] = time.perf_counter() - start
                 finished = await self._generate_notes(db, note_failures, deadline=start + NOTE_TIME_BUDGET_SECONDS)
                 if not finished:
@@ -176,30 +176,26 @@ class ExportProcessor:
         logger.info(f"export timings for project {self.project_id}: {rounded}")
         return rounded
 
-    def _check_embedding_provider(self, db: Session):
-        """note retrieval compares against stored chunk vectors, so both must come from one provider"""
-        current = EmbeddingService.provider_for(gemini_key=self.gemini_key, openai_key=self.openai_key)
-        stored = self._stored_embedding_providers(db)
-        mismatched = sorted(stored - {current})
+    def _check_embedding_model(self, db: Session):
+        """note retrieval compares against stored chunk vectors, so both must come from one model"""
+        current = EmbeddingService.model_name
+        # null marks a chunk embedded before the local model, which has no vector retrieval can compare
+        mismatched = sorted(model or "an older model" for model in self._stored_embedding_models(db) - {current})
         if mismatched:
-            raise EmbeddingProviderMismatch(
-                f"this project was embedded with {', '.join(mismatched)} but this export would use {current}. "
-                "export with the same api keys used for ingest (an openai key selects openai embeddings, "
-                "otherwise gemini is used)."
+            raise EmbeddingModelMismatch(
+                f"this project's text was embedded with {', '.join(mismatched)}, not {current}, "
+                "so it needs re-embedding before export. please try again later."
             )
 
-    def _stored_embedding_providers(self, db: Session) -> set[str]:
+    def _stored_embedding_models(self, db: Session) -> set[Optional[str]]:
         rows = (
-            db.query(models.Chunk.embedding_provider)
+            db.query(models.Chunk.embedding_model)
             .join(models.File, models.Chunk.file_id == models.File.id)
-            .filter(
-                models.File.project_id == self.project_id,
-                models.Chunk.embedding_provider.isnot(None),
-            )
+            .filter(models.File.project_id == self.project_id)
             .distinct()
             .all()
         )
-        return {provider for (provider,) in rows}
+        return {model for (model,) in rows}
 
     @staticmethod
     def _exhausted(note_failures: Dict[str, dict]) -> set[str]:

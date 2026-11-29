@@ -21,11 +21,11 @@ _BATCH_CHUNK_SEARCH = text("""
     select q.ord, c.content
     from unnest(cast(:ords as int[]), cast(:vectors as vector[])) as q(ord, vec)
     cross join lateral (
-        select ch.content, ch.embedding <=> q.vec as distance
+        select ch.content, ch.embedding_384 <=> q.vec as distance
         from chunks ch
         join files f on ch.file_id = f.id
         where f.project_id = cast(:project_id as uuid)
-        order by ch.embedding <=> q.vec
+        order by ch.embedding_384 <=> q.vec
         limit :per_note
     ) c
     order by q.ord, c.distance
@@ -38,12 +38,12 @@ class NodeNoteService:
     student-focused: essential content, formulas from chunks when possible.
     """
 
-    def __init__(self, gemini_key: str, openai_key: str = None):
+    def __init__(self, gemini_key: str):
         if not gemini_key:
             raise ValueError("gemini_key is required for NodeNoteService. Strict BYOK is enabled.")
         self.client = genai.Client(api_key=gemini_key)
         self.model_id = 'gemini-2.5-flash-lite'
-        self.embedder = EmbeddingService(gemini_key=gemini_key, openai_key=openai_key)
+        self.embedder = EmbeddingService()
         self.prompts = get_prompt_service()
         # seconds summed across notes; concurrent notes overlap, so these can exceed wall-clock
         self.timings: dict[str, float] = defaultdict(float)

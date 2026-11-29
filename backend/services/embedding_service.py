@@ -1,91 +1,39 @@
 import logging
-from core.config import get_settings
+import threading
 from typing import List
 
-settings = get_settings()
 logger = logging.getLogger(__name__)
 
+MODEL_NAME = "BAAI/bge-small-en-v1.5"
+DIMENSIONS = 384
+# peak rss: 844 MB at fastembed's default of 256, too close to cloud run's 1 GiB; ~340 MB at 4, no slower than 8
+BATCH_SIZE = 4
+
+_model = None
+_model_lock = threading.Lock()
+
+
+def load_model():
+    """one model per process; loading costs ~240 MB, so every service shares it"""
+    global _model
+    if _model is None:
+        with _model_lock:
+            if _model is None:
+                from fastembed import TextEmbedding
+
+                # FASTEMBED_CACHE_PATH points at the copy baked into the docker image
+                _model = TextEmbedding(MODEL_NAME)
+                logger.info(f"loaded embedding model {MODEL_NAME}")
+    return _model
+
+
 class EmbeddingService:
-    """embedding service with openai (primary) and gemini (fallback) gracefully supporting 1536 dimensions"""
-    
-    @staticmethod
-    def provider_for(gemini_key: str = None, openai_key: str = None) -> str:
-        """which provider these keys select; __init__ uses it too, so the two can't drift"""
-        if openai_key:
-            return "openai"
-        if gemini_key:
-            return "gemini"
-        raise ValueError("No API key provided for EmbeddingService. Strict BYOK is enabled.")
+    """embeds text on the server with a local model, so no provider key is involved"""
 
-    def __init__(self, gemini_key: str = None, openai_key: str = None):
-        self.dimensions = 1536
-        self.provider = self.provider_for(gemini_key=gemini_key, openai_key=openai_key)
-
-        if self.provider == "openai":
-            from openai import OpenAI
-            self.openai_client = OpenAI(api_key=openai_key)
-            self.openai_model = "text-embedding-3-small"
-            logger.info("initialized openai embedding service (BYOK custom key)")
-        else:
-            from google import genai
-            self.gemini_client = genai.Client(api_key=gemini_key)
-            self.gemini_model = "gemini-embedding-001"
-            logger.info("initialized gemini embedding service (BYOK custom key)")
-
-    def get_embedding(self, text: str) -> List[float]:
-        """get single vector for text"""
-        try:
-            # clean text to avoid token issues
-            text = text.replace("\n", " ")
-            
-            if self.provider == "openai":
-                response = self.openai_client.embeddings.create(
-                    input=[text],
-                    model=self.openai_model
-                )
-                return response.data[0].embedding
-            else:
-                from google.genai import types
-                response = self.gemini_client.models.embed_content(
-                    model=self.gemini_model,
-                    contents=text,
-                    config=types.EmbedContentConfig(output_dimensionality=self.dimensions)
-                )
-                return response.embeddings[0].values
-                
-        except Exception as e:
-            raise Exception(f"failed to get embedding: {str(e)}")
+    model_name = MODEL_NAME
+    dimensions = DIMENSIONS
 
     def get_embeddings(self, texts: List[str]) -> List[List[float]]:
-        """batch embed multiple texts"""
         if not texts:
             return []
-            
-        try:
-            # clean all texts
-            cleaned_texts = [t.replace("\n", " ") for t in texts]
-            
-            if self.provider == "openai":
-                response = self.openai_client.embeddings.create(
-                    input=cleaned_texts,
-                    model=self.openai_model
-                )
-                return [data.embedding for data in response.data]
-            else:
-                # Gemini embed API: at most 100 contents per batch (OpenAI has a higher limit)
-                from google.genai import types
-                cfg = types.EmbedContentConfig(output_dimensionality=self.dimensions)
-                out: List[List[float]] = []
-                batch_size = 100
-                for i in range(0, len(cleaned_texts), batch_size):
-                    batch = cleaned_texts[i : i + batch_size]
-                    response = self.gemini_client.models.embed_content(
-                        model=self.gemini_model,
-                        contents=batch,
-                        config=cfg,
-                    )
-                    out.extend([data.values for data in response.embeddings])
-                return out
-                
-        except Exception as e:
-            raise Exception(f"failed to get batch embeddings: {str(e)}")
+        return [vector.tolist() for vector in load_model().embed(list(texts), batch_size=BATCH_SIZE)]

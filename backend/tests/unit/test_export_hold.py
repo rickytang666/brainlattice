@@ -178,7 +178,7 @@ class TestDuplicateDelivery:
         _, project, *_ = harness(CONCEPTS[:3], {})
         token = harness.hold.acquire(None, str(PROJECT_ID))
         failing = delivery(token)
-        failing._check_embedding_provider = lambda db: (_ for _ in ()).throw(ValueError("bad graph"))
+        failing._check_embedding_model = lambda db: (_ for _ in ()).throw(ValueError("bad graph"))
         assert asyncio.run(failing.process())["export_status"] == "failed"
         assert harness.hold.token is None
 
@@ -196,7 +196,7 @@ class TestHoldLifecycle:
 
     def test_failed_dispatch_releases_the_hold(self, harness):
         processor, *_ = harness(["grana"], {})
-        processor._check_embedding_provider = lambda db: (_ for _ in ()).throw(ValueError("bad graph"))
+        processor._check_embedding_model = lambda db: (_ for _ in ()).throw(ValueError("bad graph"))
         assert asyncio.run(processor.process())["export_status"] == "failed"
         assert harness.hold.token is None
 

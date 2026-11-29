@@ -1,5 +1,5 @@
 """a note that fails to generate must be reported, never shipped as a real note or as 100%;
-and an export must not mix embedding providers with the chunks it retrieves."""
+and an export must not compare query vectors against chunks another embedding model wrote."""
 import asyncio
 import io
 import zipfile
@@ -18,6 +18,7 @@ from export_harness import (  # noqa: F401 (harness is a fixture)
     timeout,
 )
 from services import export_processor
+from services.embedding_service import MODEL_NAME
 from services.export_processor import MAX_NOTE_ATTEMPTS
 
 
@@ -170,31 +171,39 @@ class TestStepFailures:
         assert export_meta(project)["status"] == "failed"
 
 
-class TestEmbeddingProvider:
-    def test_mismatched_provider_fails_before_generating(self, harness):
-        processor, project, nodes, storage, _ = harness(["stroma"], {}, stored_providers={"gemini"}, openai_key="sk-test")
+class TestEmbeddingModel:
+    def test_mismatched_model_fails_before_generating(self, harness):
+        processor, project, nodes, storage, _ = harness(["stroma"], {}, stored_models={"some-other-model"})
         result = asyncio.run(processor.process())
 
         meta = export_meta(project)
         assert result["export_status"] == "failed"
         assert meta["status"] == "failed"
-        assert "embedded with gemini" in meta["error"]
-        assert "would use openai" in meta["error"]
+        assert "embedded with some-other-model" in meta["error"]
+        assert MODEL_NAME in meta["error"]
         assert processor.note_service.calls == {}
         assert nodes[0].content is None
 
-    def test_matching_provider_exports(self, harness):
-        processor, project, *_ = harness(["stroma"], {}, stored_providers={"gemini"})
+    def test_chunks_not_yet_reembedded_fail(self, harness):
+        processor, project, *_ = harness(["stroma"], {}, stored_models={None, MODEL_NAME})
+        asyncio.run(processor.process())
+
+        meta = export_meta(project)
+        assert meta["status"] == "failed"
+        assert "an older model" in meta["error"]
+
+    def test_matching_model_exports(self, harness):
+        processor, project, *_ = harness(["stroma"], {})
         run_until_done(processor)
         assert export_meta(project)["status"] == "complete"
 
-    def test_legacy_chunks_without_provider_export(self, harness):
-        processor, project, *_ = harness(["stroma"], {}, stored_providers=set(), openai_key="sk-test")
+    def test_project_without_chunks_exports(self, harness):
+        processor, project, *_ = harness(["stroma"], {}, stored_models=set())
         run_until_done(processor)
         assert export_meta(project)["status"] == "complete"
 
     def test_mismatch_is_not_retried_by_the_queue(self, harness):
         from core.errors import is_transient
-        from services.export_processor import EmbeddingProviderMismatch
+        from services.export_processor import EmbeddingModelMismatch
 
-        assert not is_transient(EmbeddingProviderMismatch("x"))
+        assert not is_transient(EmbeddingModelMismatch("x"))

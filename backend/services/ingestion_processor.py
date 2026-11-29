@@ -98,7 +98,6 @@ class IngestionProcessor:
             
             # keys come only from the queue payload; they are never persisted.
             gemini_key = self.gemini_key
-            openai_key = self.openai_key
             openrouter_key = self.openrouter_key
             user_id = self.user_id or metadata.get("user_id")
             
@@ -109,8 +108,7 @@ class IngestionProcessor:
                     f"No OpenRouter API key found for job {self.job_id}. Strict BYOK is enabled."
                 )
 
-            # init services with custom byok keys
-            self.embedder = EmbeddingService(gemini_key=gemini_key, openai_key=openai_key)
+            self.embedder = EmbeddingService()
 
             # project embedder into connector and builder's resolver for lazy use
             self.connector._embeddings = self.embedder
@@ -277,10 +275,10 @@ class IngestionProcessor:
         """embeds and stores chunks unless a previous attempt already saved this exact set"""
         chunk_texts = [c.page_content for c in chunks]
         chunk_filter = models.Chunk.file_id == file_id
-        stored = db.query(models.Chunk.content, models.Chunk.embedding_provider).filter(chunk_filter).all()
+        stored = db.query(models.Chunk.content, models.Chunk.embedding_model).filter(chunk_filter).all()
 
         if stored and sorted(content for content, _ in stored) == sorted(chunk_texts) and all(
-            provider == self.embedder.provider for _, provider in stored
+            model == self.embedder.model_name for _, model in stored
         ):
             logger.info(f"reusing {len(stored)} saved chunks for file {file_id}")
             return
@@ -296,8 +294,8 @@ class IngestionProcessor:
             models.Chunk(
                 file_id=file_id,
                 content=chunk.page_content,
-                embedding=vectors[i],
-                embedding_provider=self.embedder.provider,
+                embedding_384=vectors[i],
+                embedding_model=self.embedder.model_name,
                 chunk_metadata=chunk.metadata
             ) for i, chunk in enumerate(chunks)
         ])

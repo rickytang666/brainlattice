@@ -1,3 +1,5 @@
+import asyncio
+
 from fastapi import APIRouter, HTTPException, Depends, Query
 from core.errors import to_http_error
 from core.dependencies import get_user_context, UserContext
@@ -249,12 +251,19 @@ async def get_node_note(
             
         # generate note (RAG always, no cache)
         from services.llm.note_service import NodeNoteService
-        note_service = NodeNoteService(gemini_key=context.gemini_key, openai_key=context.openai_key)
+        note_service = NodeNoteService(gemini_key=context.gemini_key)
 
+        # off the event loop: it runs the local embedding model and opens its own session
+        (context_chunks,) = await asyncio.to_thread(note_service.prepare_contexts, project_id, [concept_id])
+        valid_ids = {
+            cid for (cid,) in db.query(models.GraphNode.concept_id).filter(
+                models.GraphNode.project_id == project_id
+            ).all()
+        }
         note_content = await note_service.generate_note(
-            db,
-            project_id,
             concept_id,
+            context_chunks,
+            valid_ids,
             outbound_links=node.outbound_links,
         )
         

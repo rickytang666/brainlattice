@@ -10,7 +10,16 @@ RUN uv sync --frozen --no-install-project
 
 ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONPATH="/app" \
-    PYTHONUNBUFFERED=1
+    PYTHONUNBUFFERED=1 \
+    FASTEMBED_CACHE_PATH=/opt/fastembed
+
+# baked in because cloud run scales from zero with no disk, so a runtime download would repeat on every cold start
+COPY services/embedding_service.py /tmp/bake/embedding_service.py
+RUN python -c "import sys; sys.path.insert(0, '/tmp/bake'); import embedding_service; embedding_service.load_model()" \
+    && rm -rf /tmp/bake
+# a missing model now fails at load instead of downloading, and loading happens at startup
+ENV HF_HUB_OFFLINE=1 \
+    PRELOAD_EMBEDDING_MODEL=1
 
 COPY . /app/
 
