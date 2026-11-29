@@ -215,9 +215,12 @@ class TestExportBackoff:
         # b's retry would start past the budget, so it waits for the next dispatch with no attempt spent
         assert first["export_status"] == "batch_partial"
         assert enqueued
+        # the hold goes to the enqueued dispatch, which is the one that picks b up
+        assert harness.hold.token == processor.hold_token
         assert "b" not in export_meta(project)["note_failures"]
         assert run_until_done(processor)["export_status"] == "assembly_completed"
         assert export_meta(project)["failed_notes"] == 0
+        assert harness.hold.token is None
 
 
 class TestDailyQuota:
@@ -247,6 +250,8 @@ class TestDailyQuota:
         assert not [cid for cid, t in starts if t >= quota_at]
         assert sum(processor.note_service.calls.values()) <= 3
         assert "concept 01" not in meta["note_failures"]
+        # a later export can start once the quota is back
+        assert harness.hold.token is None
 
     def test_spent_quota_wakes_notes_waiting_out_a_pause(self, harness):
         concepts = ["a", "b"]
@@ -262,6 +267,7 @@ class TestDailyQuota:
         assert result["export_status"] == "failed"
         assert time.perf_counter() - start < 5
         assert processor.note_service.calls == {"a": 1, "b": 1}
+        assert harness.hold.token is None
 
     def test_spent_quota_during_retrieval_fails_without_queue_retry(self, harness):
         processor, project, *_ = harness(["a"], {})
