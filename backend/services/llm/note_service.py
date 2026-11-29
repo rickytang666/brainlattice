@@ -1,5 +1,5 @@
-from google import genai
 from services.embedding_service import EmbeddingService
+from services.llm.model_resolver import NOTE_MODEL, text_agent
 from services.llm.prompt_service import get_prompt_service
 from services.llm.utils import repair_note_markdown
 from db.session import SessionLocal
@@ -41,8 +41,7 @@ class NodeNoteService:
     def __init__(self, gemini_key: str):
         if not gemini_key:
             raise ValueError("gemini_key is required for NodeNoteService. Strict BYOK is enabled.")
-        self.client = genai.Client(api_key=gemini_key)
-        self.model_id = 'gemini-2.5-flash-lite'
+        self.agent = text_agent(NOTE_MODEL, gemini_key)
         self.embedder = EmbeddingService()
         self.prompts = get_prompt_service()
         # seconds summed across notes; concurrent notes overlap, so these can exceed wall-clock
@@ -101,14 +100,13 @@ class NodeNoteService:
         )
 
         # failures propagate: a placeholder note would be saved and shipped as if it were real
-        config = {"temperature": 0.0}
         llm_start = time.perf_counter()
         try:
-            response = await self._generate_content_with_retry(prompt, config)
+            note_content = await self._generate_with_retry(prompt)
         finally:
             self.timings["llm"] += time.perf_counter() - llm_start
 
-        note_content = (response.text or "").strip().lower()
+        note_content = note_content.strip().lower()
         if not note_content:
             raise ValueError(f"model returned an empty note for {concept_id}")
         note_content = repair_note_markdown(note_content, valid_concept_ids=valid_concept_ids)
@@ -130,9 +128,6 @@ class NodeNoteService:
         stop=stop_after_attempt(3),
         retry=retry_if_exception(lambda e: rate_limit(e) is None),
     )
-    async def _generate_content_with_retry(self, prompt: str, config: dict):
-        return await self.client.aio.models.generate_content(
-            model=self.model_id,
-            contents=prompt,
-            config=config
-        )
+    async def _generate_with_retry(self, prompt: str) -> str:
+        result = await self.agent.run(prompt)
+        return result.output
