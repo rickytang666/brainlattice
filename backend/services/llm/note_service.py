@@ -8,7 +8,8 @@ from typing import List
 import logging
 import time
 from collections import defaultdict
-from tenacity import retry, wait_exponential, stop_after_attempt
+from tenacity import retry, retry_if_exception, wait_exponential, stop_after_attempt
+from core.errors import rate_limit
 
 logger = logging.getLogger(__name__)
 
@@ -123,7 +124,12 @@ class NodeNoteService:
         logger.info(f"successfully generated {len(note_content)} chars for {concept_id} (included {len(outbound_links) if outbound_links else 0} links)")
         return note_content
 
-    @retry(wait=wait_exponential(multiplier=1, max=10), stop=stop_after_attempt(3))
+    # 429s go straight to the export round, which pauses every note or stops on a spent quota
+    @retry(
+        wait=wait_exponential(multiplier=1, max=10),
+        stop=stop_after_attempt(3),
+        retry=retry_if_exception(lambda e: rate_limit(e) is None),
+    )
     async def _generate_content_with_retry(self, prompt: str, config: dict):
         return await self.client.aio.models.generate_content(
             model=self.model_id,

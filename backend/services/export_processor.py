@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 from db.session import SessionLocal
 from db import models
-from core.errors import RETRYING_MESSAGE, UserFacingError, describe_error, is_transient, provider_status
+from core.errors import RETRYING_MESSAGE, UserFacingError, describe_error, is_transient, provider_status, rate_limit
 from services import export_hold
 from services.embedding_service import EmbeddingService
 from services.llm.note_service import NodeNoteService
@@ -30,6 +30,12 @@ NOTE_TIMEOUT_SECONDS = 120
 ROUND_PREPARE_TIMEOUT_SECONDS = 120
 # finished notes are committed at this interval, so a crash loses at most this much work
 PROGRESS_SAVE_SECONDS = 5.0
+# a rate-limited note retries this many times per round before the 429 counts as one of its attempts
+RATE_LIMIT_RETRIES = 5
+# pause when the provider gives no retry-after, doubling per retry of the same note
+RATE_LIMIT_BACKOFF_SECONDS = 5.0
+# per-minute limits clear within a minute; a longer ask is capped so the dispatch keeps its budget
+RATE_LIMIT_MAX_PAUSE_SECONDS = 60.0
 
 
 class EmbeddingProviderMismatch(UserFacingError):
@@ -38,6 +44,10 @@ class EmbeddingProviderMismatch(UserFacingError):
 
 class ProviderRejected(UserFacingError):
     """the ai provider refused a note request in a way every later note would repeat (bad key, no credit)"""
+
+
+class QuotaExhausted(UserFacingError):
+    """the key's quota is spent for the day, so every later note request would be refused too"""
 
 
 def _rejected_status(error: Optional[BaseException]) -> Optional[int]:
@@ -263,28 +273,66 @@ class ExportProcessor:
 
         sem = asyncio.Semaphore(NOTE_CONCURRENCY)
         rejected: List[int] = []
+        exhausted: List[str] = []
+        # set on rejection or a spent quota, so notes waiting out a pause give up at once
+        stopped = asyncio.Event()
+        # monotonic time before which no note request starts, pushed out by every per-minute 429
+        resume_at = 0.0
         last_save = time.perf_counter()
 
-        async def run(node: models.GraphNode, concept_id: str, links: Optional[List[str]], context: str):
-            nonlocal done, last_save
-            async with sem:
-                if rejected or not self._may_start_note(deadline):
-                    return
-                self._notes_started += 1
+        async def wait_out_pause():
+            while not stopped.is_set() and (left := resume_at - time.perf_counter()) > 0:
                 try:
-                    note_content = await asyncio.wait_for(
-                        self.note_service.generate_note(concept_id, context, valid_ids, outbound_links=links),
-                        NOTE_TIMEOUT_SECONDS,
-                    )
-                    error = None
-                except Exception as e:
-                    note_content, error = None, e
+                    await asyncio.wait_for(stopped.wait(), left)
+                except asyncio.TimeoutError:
+                    pass
+
+        async def run(node: models.GraphNode, concept_id: str, links: Optional[List[str]], context: str):
+            nonlocal done, last_save, resume_at
+            limited = 0
+            while True:
+                async with sem:
+                    await wait_out_pause()
+                    if stopped.is_set() or not self._may_start_note(deadline):
+                        # left pending without using an attempt; the next round or dispatch picks it up
+                        return
+                    if not limited:
+                        self._notes_started += 1
+                    try:
+                        note_content = await asyncio.wait_for(
+                            self.note_service.generate_note(concept_id, context, valid_ids, outbound_links=links),
+                            NOTE_TIMEOUT_SECONDS,
+                        )
+                        error = None
+                    except Exception as e:
+                        note_content, error = None, e
+
+                limit = rate_limit(error) if error is not None else None
+                if limit is None:
+                    break
+                if limit.exhausted:
+                    exhausted.append(limit.message)
+                    stopped.set()
+                    return
+                if limited >= RATE_LIMIT_RETRIES:
+                    # still limited after every pause: let it count as a transient failure
+                    break
+                limited += 1
+                pause = limit.retry_after
+                if pause is None:
+                    pause = RATE_LIMIT_BACKOFF_SECONDS * 2 ** (limited - 1)
+                resume_at = max(resume_at, time.perf_counter() + min(pause, RATE_LIMIT_MAX_PAUSE_SECONDS))
+                logger.warning(
+                    f"rate limited on {concept_id} (retry {limited}/{RATE_LIMIT_RETRIES}); "
+                    f"pausing note generation for {min(pause, RATE_LIMIT_MAX_PAUSE_SECONDS):.1f}s"
+                )
 
             if self._record_note(node, concept_id, note_content, error, note_failures):
                 done += 1
             status = _rejected_status(error)
             if status is not None:
                 rejected.append(status)
+                stopped.set()
             if time.perf_counter() - last_save >= PROGRESS_SAVE_SECONDS:
                 last_save = time.perf_counter()
                 self._save_progress(db, done, total, note_failures)
@@ -303,6 +351,8 @@ class ExportProcessor:
         self._save_progress(db, done, total, note_failures)
         self.timings["save"] = self.timings.get("save", 0.0) + time.perf_counter() - save_start
 
+        if exhausted:
+            raise QuotaExhausted(f"note generation stopped: {exhausted[0]}")
         if rejected:
             raise ProviderRejected(
                 f"note generation stopped: the ai provider rejected the request (http {rejected[0]}). "

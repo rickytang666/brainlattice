@@ -72,12 +72,15 @@ class FakeDB:
 
 
 class FakeNotes:
-    """fails each concept in `failures` with its error; counts calls per concept"""
+    """fails each concept in `failures` with its error, or with a list of them one call at a time
+    (None succeeds, and an exhausted list succeeds); counts calls per concept"""
 
     def __init__(self, failures, delay=0.0):
         self.failures = failures
         self.delay = delay
         self.calls = {}
+        # (concept_id, perf_counter) for every call, in start order
+        self.started = []
         self.prepared = []
         self.in_flight = 0
         self.max_in_flight = 0
@@ -89,13 +92,17 @@ class FakeNotes:
 
     async def generate_note(self, concept_id, context_chunks, valid_concept_ids, outbound_links=None):
         self.calls[concept_id] = self.calls.get(concept_id, 0) + 1
+        self.started.append((concept_id, time.perf_counter()))
         self.in_flight += 1
         self.max_in_flight = max(self.max_in_flight, self.in_flight)
         try:
             if self.delay:
                 await asyncio.sleep(self.delay)
-            if concept_id in self.failures:
-                raise self.failures[concept_id]()
+            failure = self.failures.get(concept_id)
+            if isinstance(failure, list):
+                failure = failure.pop(0) if failure else None
+            if failure is not None:
+                raise failure()
             return f"# {concept_id}\nreal note"
         finally:
             self.in_flight -= 1
