@@ -10,8 +10,19 @@ import {
   IconCheck,
 } from "@tabler/icons-react";
 import { useSafeAuth } from "../../hooks/useSafeAuth";
-import { API_BASE, apiFetch } from "../../config";
+import { API_BASE, CLI_COPY_COUNTED_KEY, apiFetch } from "../../config";
 import { ObsidianLogo } from "../Logo";
+
+// a localStorage failure (private mode, blocked storage) counts the copy rather than dropping it
+function claimCopyCount(): boolean {
+  try {
+    if (localStorage.getItem(CLI_COPY_COUNTED_KEY)) return false;
+    localStorage.setItem(CLI_COPY_COUNTED_KEY, "1");
+  } catch {
+    /* storage unavailable */
+  }
+  return true;
+}
 
 interface Project {
   id: string;
@@ -228,24 +239,11 @@ export default function LandingPage() {
   const [totalDownloads, setTotalDownloads] = useState<number | null>(null);
 
   useEffect(() => {
-    // try backend first, fallback to npm api (works when deployed even if API_BASE is wrong)
     const fetchStats = async () => {
       try {
         const res = await apiFetch(`${API_BASE}/stats/downloads`);
         const data = await res.json();
-        if (data && typeof data.total === "number") {
-          setTotalDownloads(data.total);
-          return;
-        }
-      } catch {
-        /* backend failed, try npm directly */
-      }
-      try {
-        const npmRes = await fetch("https://api.npmjs.org/downloads/point/last-year/brainlattice");
-        if (!npmRes.ok) return;
-        const npmData = await npmRes.json();
-        const count = npmData?.downloads;
-        if (typeof count === "number") setTotalDownloads(count);
+        if (data && typeof data.total === "number") setTotalDownloads(data.total);
       } catch (err) {
         console.error("failed to fetch download stats:", err);
       }
@@ -257,6 +255,8 @@ export default function LandingPage() {
     navigator.clipboard.writeText("npm i -g brainlattice\nbrainlattice");
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
+
+    if (!claimCopyCount()) return;
 
     // instant local update
     setTotalDownloads(prev => (prev !== null ? prev + 1 : 1));

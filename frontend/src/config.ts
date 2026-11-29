@@ -5,6 +5,7 @@ export const GEMINI_KEY_STORAGE = "brainlattice_gemini_key";
 export const OPENAI_KEY_STORAGE = "brainlattice_openai_key";
 export const OPENROUTER_KEY_STORAGE = "brainlattice_openrouter_key";
 export const SPOTLIGHT_DISMISSED_KEY = "bl_spotlight_dismissed";
+export const CLI_COPY_COUNTED_KEY = "bl_cli_copy_counted";
 
 export function getSessionId(): string {
   let sessionId = localStorage.getItem(SESSION_ID_KEY);
