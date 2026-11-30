@@ -2,5 +2,6 @@ allowBuilds:
   '@clerk/shared': false
   esbuild: true
 overrides:
-  minimatch: ^10.2.1
+  minimatch: ^11.0.1
   '@tabler/icons': 3.37.1
+  katex: ^0.19.1

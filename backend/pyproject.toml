@@ -6,7 +6,7 @@ readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
     "boto3>=1.42.52",
-    "fastapi>=0.104.1",
+    "fastapi>=0.165.0",
     "google-auth>=2.38.0",
     "google-cloud-tasks>=2.19.0",
     "google-genai>=2.34.0",
@@ -16,13 +16,13 @@ dependencies = [
     "pgvector>=0.4.2",
     "psycopg2-binary>=2.9.11",
     "pydantic>=2.5.0",
-    "pydantic-settings>=2.0.0",
-    "pyjwt[crypto]>=2.10.1",
+    "pydantic-settings>=2.14.2",
+    "pyjwt[crypto]>=2.15.0",
     "pymupdf-layout>=1.27.1",
     "pymupdf4llm>=0.3.4",
-    "pypdf>=6.7.1",
-    "python-dotenv>=1.0.0",
-    "python-multipart>=0.0.22",
+    "pypdf>=6.21.4,<7",
+    "python-dotenv>=1.2.2",
+    "python-multipart>=0.0.31",
     "reportlab>=4.4.10",
     "requests>=2.31.0",
     "scikit-learn>=1.8.0",
@@ -36,7 +36,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
-    "pytest>=9.0.2",
+    "pytest>=9.0.3",
 ]
 
 [tool.pytest.ini_options]
