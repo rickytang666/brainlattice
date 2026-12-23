@@ -183,6 +183,7 @@ def _retry_in(message: str) -> Optional[float]:
 def _is_network_error(e: BaseException) -> bool:
     import anthropic
     import httpx
+    import httpx2
     import openai
     from botocore import exceptions as boto_errors
     from sqlalchemy import exc as sa_errors
@@ -194,6 +195,7 @@ def _is_network_error(e: BaseException) -> bool:
             asyncio.TimeoutError,
             ConnectionError,
             httpx.TransportError,
+            httpx2.TransportError,  # the gemini client raises these unwrapped
             openai.APIConnectionError,  # includes APITimeoutError
             anthropic.APIConnectionError,
             boto_errors.ConnectionError,
