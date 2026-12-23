@@ -34,7 +34,7 @@ brainlattice
 | `whoami` | Display current authenticated user and project usage stats.                     |
 | `config` | Interactive setup for your AI provider, API key and default Obsidian vault.     |
 | `list`   | List all your remote projects in a clean table view.                            |
-| `delete` | Delete a project (matches by exact title).                                      |
+| `delete` | Delete a project (matches by ID or title).                                      |
 | `info`   | Display info of this project and repository link.                               |
 | `gen`    | Upload, extract, and download a vault directly to your Obsidian folder.         |
 | `export` | Interactively pick and download any previously generated project.               |

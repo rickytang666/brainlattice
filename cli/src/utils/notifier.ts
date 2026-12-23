@@ -1,4 +1,3 @@
-import axios from 'axios';
 import chalk from 'chalk';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -19,11 +18,11 @@ export async function checkForUpdates(currentVersion: string) {
     }
 
     // check npm registry (short timeout)
-    const response = await axios.get('https://registry.npmjs.org/brainlattice/latest', {
-      timeout: 1000 
+    const response = await fetch('https://registry.npmjs.org/brainlattice/latest', {
+      signal: AbortSignal.timeout(1000),
     });
-    
-    const latestVersion = response.data.version;
+    if (!response.ok) return;
+    const { version: latestVersion } = (await response.json()) as { version: string };
 
     // update cache
     if (!fs.existsSync(CONFIG_DIR)) {
@@ -35,7 +34,7 @@ export async function checkForUpdates(currentVersion: string) {
     }));
 
     // compare versions
-    if (latestVersion !== currentVersion) {
+    if (isNewer(latestVersion, currentVersion)) {
       console.log(
         boxen(
           `Update available ${chalk.dim(currentVersion)} → ${chalk.green(latestVersion)}\nRun ${chalk.cyan('npm install -g brainlattice')} to update`,
@@ -46,6 +45,10 @@ export async function checkForUpdates(currentVersion: string) {
   } catch (error) {
     // silently fail on network error
   }
+}
+
+export function isNewer(candidate: string, current: string): boolean {
+  return candidate.localeCompare(current, 'en', { numeric: true }) > 0;
 }
 
 // boxen helper to avoid deps

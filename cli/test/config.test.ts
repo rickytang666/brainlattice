@@ -1,0 +1,68 @@
+import fs from 'node:fs';
+import { input, select } from '@inquirer/prompts';
+import { describe, expect, it, vi } from 'vitest';
+import { captureOutput, configPath, readConfig, run, USER_ID, writeConfig } from './helpers.js';
+
+vi.mock('@inquirer/prompts');
+
+const mode = () => fs.statSync(configPath()).mode & 0o777;
+
+async function runConfig(provider: string, key: string, vault = '') {
+  vi.mocked(select).mockResolvedValueOnce(provider);
+  vi.mocked(input).mockResolvedValueOnce(key).mockResolvedValueOnce(vault);
+  const output = captureOutput();
+  const { configCommand } = await import('../src/commands/config.js');
+  await run(configCommand);
+  return output();
+}
+
+describe('config file permissions', () => {
+  it('creates the file readable only by its owner', async () => {
+    const { getConfig } = await import('../src/utils/config.js');
+    getConfig();
+    expect(mode()).toBe(0o600);
+  });
+
+  it('tightens a file an older version left readable by everyone', async () => {
+    writeConfig({ llm_api_key: 'k' }, 0o644);
+    const { getConfig } = await import('../src/utils/config.js');
+    expect(getConfig().llm_api_key).toBe('k');
+    expect(mode()).toBe(0o600);
+  });
+});
+
+describe('config', () => {
+  it('saves the provider, key and vault, and drops keys from older versions', async () => {
+    writeConfig({ gemini_key: 'AIzaOld', openrouter_key: 'sk-or-old' });
+    await runConfig('openai', 'sk-proj-new', '~/vault');
+    expect(readConfig()).toEqual({
+      user_id: USER_ID,
+      llm_provider: 'openai',
+      llm_api_key: 'sk-proj-new',
+      default_vault: '~/vault',
+    });
+  });
+
+  it('warns about a key from another provider but saves it', async () => {
+    expect(await runConfig('anthropic', 'sk-or-x')).toContain('looks like it is from OpenRouter');
+    expect(readConfig().llm_api_key).toBe('sk-or-x');
+  });
+
+  it('keeps the saved key when the new one is blank', async () => {
+    writeConfig({ llm_provider: 'openai', llm_api_key: 'sk-saved' });
+    await runConfig('anthropic', '');
+    expect(readConfig()).toMatchObject({ llm_provider: 'openai', llm_api_key: 'sk-saved' });
+  });
+});
+
+describe('saved key', () => {
+  it.each([
+    ['new fields', { llm_provider: 'gemini', llm_api_key: '\u200bAIzaX\n', openrouter_key: 'r' }, { provider: 'gemini', apiKey: 'AIzaX' }],
+    ['both old keys', { gemini_key: 'g', openrouter_key: 'r' }, { provider: 'openrouter', apiKey: 'r' }],
+    ['only an old gemini key', { gemini_key: 'g' }, { provider: 'gemini', apiKey: 'g' }],
+    ['only an old openai key', { openai_key: 'o' }, null],
+  ])('reads %s', async (_name, config, expected) => {
+    const { readLLMKey } = await import('../src/utils/llmKey.js');
+    expect(readLLMKey(config)).toEqual(expected);
+  });
+});

@@ -3,16 +3,16 @@ import chalk from 'chalk';
 import ora from 'ora';
 import fs from 'node:fs';
 import path from 'node:path';
-import FormData from 'form-data';
-import extract from 'extract-zip';
-import axios from 'axios';
 import cliProgress from 'cli-progress';
-import { createApiClient } from '../utils/client.js';
+import { createApiClient, type ApiClient } from '../utils/client.js';
 import { getConfig } from '../utils/config.js';
 import { requireLLMKey } from '../utils/llmKey.js';
+import { sleep } from '../utils/sleep.js';
+import { uploadPdf } from '../utils/transfer.js';
+import { exportVault } from '../utils/vault.js';
 import os from 'node:os';
 
-const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
+const POLL_INTERVAL_MS = 2000;
 
 export const genCommand = new Command('gen')
   .description('generate an Obsidian vault from a local PDF')
@@ -110,155 +110,86 @@ export const genCommand = new Command('gen')
         return;
       }
 
-      // request upload slot
-      const spinner = ora(`requesting upload slot for ${chalk.cyan(filename)}...`).start();
-      const requestRes = await api.post('ingest/request-upload', { filename });
-      const { upload_url, s3_key, project_id: allocatedProjectId } = requestRes.data;
-      spinner.succeed(`upload slot acquired.`);
-
-      // direct upload to r2
-      spinner.start(`uploading ${chalk.cyan(filename)}...`);
-      const fileData = fs.readFileSync(absolutePdfPath);
-      await axios.put(upload_url, fileData, {
-        headers: { 'Content-Type': 'application/pdf' }
-      });
-      spinner.succeed(`uploaded successfully.`);
-
-      // finalize ingestion
-      spinner.start(`finalizing ingestion...`);
-      const finalizeRes = await api.post('ingest/finalize-upload', {
-        project_id: allocatedProjectId,
-        s3_key,
-        filename
-      });
-      const jobId = finalizeRes.data.job_id;
-      spinner.succeed(`ingestion finalized.`);
-
-      // poll status
-      const extractionBar = new cliProgress.SingleBar({
-        format: `${chalk.blue('graph extraction')} |${chalk.cyan('{bar}')}| {percentage}% | {step}`,
-        barCompleteChar: '\u2588',
-        barIncompleteChar: '\u2591',
-        hideCursor: true
-      });
-
-      extractionBar.start(100, 0, { step: 'initializing...' });
-      
-      let projectId = null;
-      while (true) {
-        await sleep(2000);
-        const statusRes = await api.get(`ingest/status/${jobId}`);
-        const status = statusRes.data.status;
-        const progress = statusRes.data.progress || 0;
-        const details = statusRes.data.details || {};
-        const step = status === 'completed' ? 'done' : (details.current_step || 'processing...');
-        
-        extractionBar.update(progress, { step: step.toLowerCase() });
-
-        if (status === 'completed') {
-          extractionBar.update(100, { step: 'done' });
-          extractionBar.stop();
-          console.log(chalk.green('✔ graph extraction complete!'));
-          
-          const result = statusRes.data.result || {};
-          const nodesCount = result.graph_nodes || 0;
-          let linksCount = 0;
-          
-          if (result.graph_preview && result.graph_preview.nodes) {
-            linksCount = result.graph_preview.nodes.reduce((acc: number, node: any) => acc + (node.outbound_links?.length || 0), 0);
-          }
-
-          console.log(chalk.gray(`  └─ nodes:   ${chalk.white(nodesCount)}`));
-          console.log(chalk.gray(`  └─ links:   ${chalk.white(linksCount)}\n`));
-
-          projectId = statusRes.data.metadata?.project_id || statusRes.data.details?.project_id || statusRes.data.result?.project_id;
-          
-          if (!projectId) {
-            projectId = allocatedProjectId;
-          }
-          break;
-        } else if (status === 'failed') {
-          extractionBar.stop();
-          throw new Error('remote processing failed: ' + (statusRes.data.details?.error || 'unknown error'));
-        }
-      }
-
-
-      // graph only flow
-      if (options.graphOnly) {
-        spinner.start(`downloading graph.json...`);
-        const graphRes = await api.get(`project/${projectId}/graph`);
-        const outPath = path.resolve(process.cwd(), `${filename.replace('.pdf', '')}_graph.json`);
-        fs.writeFileSync(outPath, JSON.stringify(graphRes.data, null, 2), 'utf-8');
-        spinner.succeed(`saved graph to ${outPath}\n`);
-        return;
-      }
-
-      // obsidian export flow
-      spinner.start('triggering obsidian vault export...');
-      await api.post(`project/${projectId}/export/obsidian`);
-      spinner.succeed('obsidian export triggered.');
-
-      const exportBar = new cliProgress.SingleBar({
-        format: `${chalk.magenta('vault exploration')} |${chalk.magenta('{bar}')}| {percentage}% | {step}`,
-        barCompleteChar: '\u2588',
-        barIncompleteChar: '\u2591',
-        hideCursor: true
-      });
-
-      exportBar.start(100, 0, { step: 'preparing...' });
-
-      let downloadUrl = null;
-      while (true) {
-        await sleep(2000);
-        const exportStatusRes = await api.get(`project/${projectId}/export/status`);
-        const estatus = exportStatusRes.data.status;
-        const eprog = exportStatusRes.data.progress || 0;
-        const emsg = exportStatusRes.data.message || 'processing...';
-        
-        exportBar.update(eprog, { step: emsg.toLowerCase() });
-
-        if (estatus === 'complete' || estatus === 'completed') {
-          exportBar.update(100, { step: 'done' });
-          exportBar.stop();
-          console.log(chalk.green('✔ obsidian export ready.'));
-          downloadUrl = exportStatusRes.data.download_url;
-          break;
-        } else if (estatus === 'failed') {
-          exportBar.stop();
-          throw new Error('export generation failed.');
-        }
-      }
-
-      spinner.start('downloading vault zip...');
-      const dlRes = await api.get(`project/${projectId}/export/download`);
-      const signedUrl = dlRes.data.download_url;
-
-      const projectName = filename.replace('.pdf', '');
-      const targetZipPath = path.join(vaultPath, `${projectName}.zip`);
-      const extractDir = path.join(vaultPath, projectName);
-
-      const zipData = await axios.get(signedUrl, { responseType: 'arraybuffer' });
-      
-      if (!fs.existsSync(vaultPath)) {
-        fs.mkdirSync(vaultPath, { recursive: true });
-      }
-      
-      fs.writeFileSync(targetZipPath, Buffer.from(zipData.data));
-      spinner.succeed(`downloaded ${chalk.cyan(projectName + '.zip')}.`);
-
-      spinner.start(`extracting into ${chalk.cyan(projectName + '/')}...`);
-      
-      if (!fs.existsSync(extractDir)) {
-        fs.mkdirSync(extractDir, { recursive: true });
-      }
-
-      await extract(targetZipPath, { dir: extractDir });
-      
-      spinner.succeed(`extraction complete! knowledge graph ready at: ${chalk.cyan(extractDir)}\n`);
-      
+      await generate(api, { pdfPath: absolutePdfPath, filename, vaultPath, graphOnly: Boolean(options.graphOnly) });
     } catch (error: any) {
       console.error(chalk.red(`\n✖ error: ${error.message}`));
-      if (!process.env.BRAINLATTICE_SHELL) process.exit(1);
+      process.exitCode = 1;
     }
   });
+
+interface GenerateOptions {
+  pdfPath: string;
+  filename: string;
+  vaultPath: string;
+  graphOnly: boolean;
+}
+
+async function generate(api: ApiClient, { pdfPath, filename, vaultPath, graphOnly }: GenerateOptions): Promise<void> {
+  const projectName = filename.replace('.pdf', '');
+  const spinner = ora(`requesting upload slot for ${chalk.cyan(filename)}...`).start();
+  try {
+    const slot = await api.post('ingest/request-upload', { filename });
+    spinner.succeed('upload slot acquired.');
+
+    spinner.start(`uploading ${chalk.cyan(filename)}...`);
+    await uploadPdf(slot.upload_url, fs.readFileSync(pdfPath));
+    spinner.succeed('uploaded successfully.');
+
+    spinner.start('finalizing ingestion...');
+    const job = await api.post('ingest/finalize-upload', { project_id: slot.project_id, s3_key: slot.s3_key, filename });
+    spinner.succeed('ingestion finalized.');
+
+    await waitForExtraction(api, job.job_id);
+
+    if (graphOnly) {
+      spinner.start('downloading graph.json...');
+      const graph = await api.get(`project/${slot.project_id}/graph`);
+      const outPath = path.resolve(process.cwd(), `${projectName}_graph.json`);
+      fs.writeFileSync(outPath, JSON.stringify(graph, null, 2), 'utf-8');
+      spinner.succeed(`saved graph to ${outPath}\n`);
+      return;
+    }
+
+    await exportVault(api, slot.project_id, projectName, vaultPath);
+  } finally {
+    // a spinner left running keeps the process alive and draws over the next prompt
+    spinner.stop();
+  }
+}
+
+async function waitForExtraction(api: ApiClient, jobId: string): Promise<void> {
+  const bar = new cliProgress.SingleBar({
+    format: `${chalk.blue('graph extraction')} |${chalk.cyan('{bar}')}| {percentage}% | {step}`,
+    barCompleteChar: '\u2588',
+    barIncompleteChar: '\u2591',
+    hideCursor: true
+  });
+  bar.start(100, 0, { step: 'initializing...' });
+
+  try {
+    while (true) {
+      await sleep(POLL_INTERVAL_MS);
+      const { status, progress, metadata, result } = await api.get(`ingest/status/${jobId}`);
+      bar.update(progress || 0, { step: (metadata?.message || 'processing...').toLowerCase() });
+
+      if (status === 'failed') throw new Error(`remote processing failed: ${result?.error || 'unknown error'}`);
+      if (status === 'completed') {
+        bar.update(100, { step: 'done' });
+        bar.stop();
+        printGraphSummary(result);
+        return;
+      }
+    }
+  } finally {
+    bar.stop();
+  }
+}
+
+function printGraphSummary(result: any): void {
+  const nodes: any[] = result?.graph_preview?.nodes ?? [];
+  const linksCount = nodes.reduce((total, node) => total + (node.outbound_links?.length ?? 0), 0);
+
+  console.log(chalk.green('✔ graph extraction complete!'));
+  console.log(chalk.gray(`  └─ nodes:   ${chalk.white(result?.graph_nodes ?? 0)}`));
+  console.log(chalk.gray(`  └─ links:   ${chalk.white(linksCount)}\n`));
+}
