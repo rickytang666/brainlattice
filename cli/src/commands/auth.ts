@@ -1,5 +1,6 @@
 import { Command } from 'commander';
 import http from 'node:http';
+import { randomUUID } from 'node:crypto';
 import open from 'open';
 import chalk from 'chalk';
 import ora from 'ora';
@@ -17,6 +18,8 @@ export const authCommand = new Command('login')
       
       const server = http.createServer();
       const port = 4135;
+      // any web page can call the callback while we wait, so only a reply carrying this value is trusted
+      const state = randomUUID();
       const spinner = ora('waiting for authentication...').start();
       let timeout: NodeJS.Timeout;
 
@@ -37,12 +40,13 @@ export const authCommand = new Command('login')
 
       timeout = setTimeout(() => {
         spinner.warn('login timed out after 5 minutes.');
+        process.exitCode = 1;
         cleanup();
         process.off('SIGINT', sigintHandler);
       }, 5 * 60 * 1000);
 
       server.listen(port, '127.0.0.1', () => {
-        const callbackUrl = `http://127.0.0.1:${port}/callback`;
+        const callbackUrl = `http://127.0.0.1:${port}/callback?state=${state}`;
         const fullAuthUrl = `${AUTH_URL}?redirect_uri=${encodeURIComponent(callbackUrl)}`;
         
         console.log(chalk.gray(`opening browser to ${fullAuthUrl}...`));
@@ -62,6 +66,15 @@ export const authCommand = new Command('login')
         }
 
         const url = new URL(req.url, `http://127.0.0.1:${port}`);
+        if (url.searchParams.get('state') !== state) {
+          res.writeHead(400, { 'Access-Control-Allow-Origin': '*' });
+          res.end('Unknown login request');
+          // the web page can't see this rejection and tells the user the login worked
+          spinner.warn('ignored a login from an older tab, use the newest one.');
+          spinner.start('waiting for authentication...');
+          return;
+        }
+
         const userId = url.searchParams.get('user_id');
         const token = url.searchParams.get('token');
 
@@ -69,6 +82,7 @@ export const authCommand = new Command('login')
           res.writeHead(400, { 'Access-Control-Allow-Origin': '*' });
           res.end('Missing user_id');
           console.log(chalk.red('\n✖ authentication failed.'));
+          process.exitCode = 1;
           process.off('SIGINT', sigintHandler);
           cleanup();
           return;
@@ -93,6 +107,7 @@ export const authCommand = new Command('login')
         if (e.code === 'EADDRINUSE') {
           spinner.stop();
           console.error(chalk.red(`\n✖ error: port ${port} is already in use. is another login currently running?`));
+          process.exitCode = 1;
           process.off('SIGINT', sigintHandler);
           cleanup();
         }
@@ -122,6 +137,7 @@ export const whoamiCommand = new Command('whoami')
     } catch (err: any) {
       spinner.fail('failed to fetch user info.');
       console.error(chalk.red(`\n✖ error: ${err.message}\n`));
+      process.exitCode = 1;
     }
   });
 
