@@ -71,7 +71,7 @@ async def trigger_obsidian_export(
 
 
 def _release_quietly(db: Session, project_id: str, hold_token: str):
-    # an unreleased hold only lapses after the dispatch deadline, blocking re-export until then
+    # an unreleased hold only lapses after HOLD_SECONDS, blocking re-export until then
     try:
         export_hold.release(db, project_id, hold_token)
     except Exception:

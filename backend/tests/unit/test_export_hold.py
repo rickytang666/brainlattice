@@ -1,9 +1,15 @@
 """at most one export chain runs per project: a second trigger or a duplicate task delivery
 generates no notes while another dispatch holds the project."""
 import asyncio
+import os
+import threading
+import time
+import uuid
 
 import pytest
 from fastapi import BackgroundTasks, HTTPException
+from sqlalchemy import create_engine, text
+from sqlalchemy.orm import Session
 
 from core.dependencies import UserContext
 from db import models
@@ -229,3 +235,159 @@ class TestHoldLifecycle:
         assert harness.hold.token == token
         retried = delivery(token)
         assert asyncio.run(retried.process())["export_status"] == "assembly_completed"
+
+
+def wait_until(condition, seconds=2.0):
+    give_up_at = time.monotonic() + seconds
+    while not condition():
+        assert time.monotonic() < give_up_at, "condition never became true"
+        time.sleep(0.002)
+
+
+def renewing_threads():
+    return [t for t in threading.enumerate() if getattr(t, "_target", None) is export_hold._keep_renewing]
+
+
+def test_a_live_dispatch_can_miss_renewals_without_losing_its_hold():
+    assert export_hold.RENEW_SECONDS * 3 < export_hold.HOLD_SECONDS
+
+
+class TestRenewal:
+    @pytest.fixture(autouse=True)
+    def fast_renewal(self, monkeypatch):
+        monkeypatch.setattr(export_hold, "RENEW_SECONDS", 0.005)
+
+    def test_running_dispatch_outlives_the_hold_length(self, harness):
+        harness(CONCEPTS[:1], {})
+        hold = harness.hold
+        token = hold.acquire(None, str(PROJECT_ID))
+        running = delivery(token)
+        started = time.monotonic()
+
+        async def slow_note(*args, **kwargs):
+            for _ in range(3):
+                hold.now += export_hold.HOLD_SECONDS - 1
+                seen = hold.renewals
+                while hold.renewals <= seen + 1:
+                    assert time.monotonic() < started + 2, "the hold was never renewed"
+                    await asyncio.sleep(0.002)
+                assert hold.acquire(None, str(PROJECT_ID)) is None
+            return "# note"
+
+        running.note_service.generate_note = slow_note
+        assert asyncio.run(running.process())["export_status"] == "assembly_completed"
+        assert hold.token is None
+
+    def test_renews_while_vault_assembly_blocks_the_event_loop(self, harness):
+        harness(CONCEPTS[:1], {})
+        running = delivery(harness.hold.acquire(None, str(PROJECT_ID)))
+
+        async def blocking_assembly(db, note_failures):
+            seen = harness.hold.renewals
+            wait_until(lambda: harness.hold.renewals > seen + 1)
+            return {}
+
+        running._assemble_vault = blocking_assembly
+        assert asyncio.run(running.process())["export_status"] == "assembly_completed"
+
+    def test_killed_dispatch_frees_the_project_within_two_minutes(self, route):
+        trigger, _, hold, orchestrator = route
+        trigger()
+        claimed = hold.acquire(None, str(PROJECT_ID), hold.token)
+        renewing = export_hold.start_renewing(str(PROJECT_ID), claimed)
+        wait_until(lambda: hold.renewals > 0)
+        # a killed process takes its renewing thread with it
+        renewing.set()
+        wait_until(lambda: not renewing_threads())
+
+        hold.now += 119
+        assert trigger()["already_running"] is True
+        hold.now += 2
+        assert trigger()["already_running"] is False
+        assert len(orchestrator.triggers) == 2
+
+    def test_renewal_stops_once_a_retry_took_the_hold_over(self, harness):
+        hold = harness.hold
+        token = hold.acquire(None, str(PROJECT_ID))
+        claimed = hold.acquire(None, str(PROJECT_ID), token)
+        export_hold.start_renewing(str(PROJECT_ID), claimed)
+        wait_until(lambda: hold.renewals > 0)
+
+        taken = hold.acquire(None, str(PROJECT_ID), token, attempt=1)
+        until = hold.until
+        wait_until(lambda: not renewing_threads())
+        assert (hold.token, hold.until) == (taken, until)
+
+    def test_failed_renewal_is_tried_again(self, harness, monkeypatch):
+        hold = harness.hold
+        claimed = hold.acquire(None, str(PROJECT_ID))
+        failures = [RuntimeError("database unreachable")] * 2
+
+        def flaky(*args):
+            if failures:
+                raise failures.pop()
+            return hold.renew(*args)
+
+        monkeypatch.setattr(export_hold, "renew", flaky)
+        renewing = export_hold.start_renewing(str(PROJECT_ID), claimed)
+        wait_until(lambda: hold.renewals > 0)
+        renewing.set()
+
+    def test_hung_dispatch_stops_renewing_at_the_queue_deadline(self, harness, monkeypatch):
+        monkeypatch.setattr(export_hold, "DISPATCH_DEADLINE_SECONDS", 0.5)
+        export_hold.start_renewing(str(PROJECT_ID), harness.hold.acquire(None, str(PROJECT_ID)))
+        wait_until(lambda: harness.hold.renewals > 0)
+        wait_until(lambda: not renewing_threads())
+
+    def test_dispatch_stops_renewing_when_it_ends(self, harness):
+        harness(CONCEPTS[:1], {})
+        asyncio.run(delivery(harness.hold.acquire(None, str(PROJECT_ID))).process())
+        wait_until(lambda: not renewing_threads())
+
+
+# runs against a real postgres only when one is provided (ci sets it)
+TEST_DB = os.environ.get("MIGRATE_TEST_DATABASE_URL")
+
+
+@pytest.mark.skipif(not TEST_DB, reason="MIGRATE_TEST_DATABASE_URL not set")
+class TestAgainstPostgres:
+    @pytest.fixture
+    def db(self):
+        schema = f"hold_test_{uuid.uuid4().hex[:8]}"
+        engine = create_engine(TEST_DB, connect_args={"options": f"-csearch_path={schema}"})
+        with engine.begin() as conn:
+            conn.execute(text(f"create schema {schema}"))
+        models.Project.__table__.create(engine)
+        with Session(engine) as session:
+            session.add(models.Project(id=PROJECT_ID, title="bio"))
+            session.commit()
+            yield session
+        with engine.begin() as conn:
+            conn.execute(text(f"drop schema {schema} cascade"))
+        engine.dispose()
+
+    @staticmethod
+    def hold_row(db):
+        return db.query(models.Project.export_hold_token, models.Project.export_hold_until).one()
+
+    def test_renewal_extends_only_a_hold_still_owned(self, db):
+        token = export_hold.acquire(db, PROJECT_ID)
+        claimed = export_hold.acquire(db, PROJECT_ID, token)
+        before = self.hold_row(db)
+        db.rollback()
+
+        assert export_hold.renew(db, PROJECT_ID, claimed) is True
+        assert self.hold_row(db).export_hold_until > before.export_hold_until
+
+        taken = export_hold.acquire(db, PROJECT_ID, token, attempt=1)
+        after_takeover = self.hold_row(db)
+        assert after_takeover.export_hold_token == taken
+        assert export_hold.renew(db, PROJECT_ID, claimed) is False
+        assert self.hold_row(db) == after_takeover
+
+    def test_a_released_hold_is_not_renewed_back(self, db):
+        token = export_hold.acquire(db, PROJECT_ID)
+        export_hold.release(db, PROJECT_ID, token)
+
+        assert export_hold.renew(db, PROJECT_ID, token) is False
+        assert tuple(self.hold_row(db)) == (None, None)

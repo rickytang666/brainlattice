@@ -19,7 +19,7 @@ jobs:
       run:
         working-directory: backend
     services:
-      # throwaway db for the migration runner tests; nothing else touches a database
+      # throwaway db for the migration runner and export hold tests; nothing else touches a database
       postgres:
         image: postgres:17
         env:

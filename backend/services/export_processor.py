@@ -97,6 +97,7 @@ class ExportProcessor:
         self._notes_started = 0
         self._hold = None
         start = time.perf_counter()
+        renewing = None
         db = SessionLocal()
         try:
             project = db.query(models.Project).filter(models.Project.id == self.project_id).first()
@@ -107,6 +108,7 @@ class ExportProcessor:
             if self._hold is None:
                 logger.warning(f"another export dispatch holds project {self.project_id}; skipping this one")
                 return {"export_status": "skipped", "reason": "another export dispatch is running"}
+            renewing = export_hold.start_renewing(self.project_id, self._hold)
 
             export_meta = (project.project_metadata or {}).get("export") or {}
             note_failures = dict(export_meta.get("note_failures") or {})
@@ -149,6 +151,8 @@ class ExportProcessor:
             self._release_hold(db)
             return {"export_status": "failed", "error": describe_error(e)}
         finally:
+            if renewing:
+                renewing.set()
             db.close()
 
     def _release_hold(self, db: Session, to: Optional[str] = None):
