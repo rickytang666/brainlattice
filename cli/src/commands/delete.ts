@@ -19,22 +19,30 @@ export const deleteCommand = new Command('delete')
     try {
       const api = createApiClient();
       const res = await api.get('projects/list');
-      const projects = res.data || [];
-      
-      // match by title (case insensitive)
-      const project = projects.find((p: any) => 
-        p.title.toLowerCase() === identifier.toLowerCase()
-      );
+      const projects: any[] = res.data || [];
 
-      if (!project) {
+      const wantedTitle = identifier.toLowerCase();
+      const matchById = projects.find((p) => p.id === identifier);
+      const matches = matchById ? [matchById] : projects.filter((p) => p.title?.toLowerCase() === wantedTitle);
+
+      if (matches.length === 0) {
         spinner.fail(chalk.red(`could not find project matching "${identifier}"`));
+        process.exitCode = 1;
+        return;
+      }
+      if (matches.length > 1) {
+        spinner.fail(chalk.red(`${matches.length} projects are named "${identifier}". run delete again with one of these ids:`));
+        matches.forEach((p) => console.log(`  ${p.id}  ${chalk.gray(`created ${p.created_at}`)}`));
+        process.exitCode = 1;
         return;
       }
 
+      const [project] = matches;
+      const name = project.title || project.id;
       spinner.stop();
 
       const shouldDelete = await confirm({
-        message: `are you sure you want to delete "${chalk.bold(project.title)}"? this cannot be undone.`,
+        message: `are you sure you want to delete "${chalk.bold(name)}"? this cannot be undone.`,
         default: false,
       });
 
@@ -43,14 +51,19 @@ export const deleteCommand = new Command('delete')
         return;
       }
 
-      spinner.start(`deleting "${project.title}"...`);
+      spinner.start(`deleting "${name}"...`);
       await api.delete(`project/${project.id}`);
-      spinner.succeed(chalk.green(`successfully deleted "${project.title}".`));
+      spinner.succeed(chalk.green(`successfully deleted "${name}".`));
 
     } catch (err: any) {
+      if (err.name === 'ExitPromptError') {
+        console.log(chalk.gray('deletion cancelled.'));
+        return;
+      }
       if (spinner.isSpinning) {
         spinner.fail('failed to delete project.');
       }
       // error is already logged by api client interceptor
+      process.exitCode = 1;
     }
   });
