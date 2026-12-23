@@ -1,4 +1,7 @@
 """a per-project export hold, so at most one export dispatch generates notes at a time."""
+import logging
+import threading
+import time
 import uuid
 from datetime import timedelta
 from typing import Optional
@@ -7,10 +10,15 @@ from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from db import models
+from db.session import SessionLocal
 from services.queue_service import DISPATCH_DEADLINE_SECONDS
 
-# a chain whose dispatch died blocks a new trigger at most this long, by when the queue has given up on it
-HOLD_SECONDS = DISPATCH_DEADLINE_SECONDS
+logger = logging.getLogger(__name__)
+
+# a chain whose dispatch died blocks a new trigger at most this long
+HOLD_SECONDS = 120
+# leaves room for a few failed renewals before a live dispatch loses its hold
+RENEW_SECONDS = 30
 
 Project = models.Project
 
@@ -56,3 +64,27 @@ def hand_off(db: Session, project_id: str, held: str, to: Optional[str] = None) 
 
 def release(db: Session, project_id: str, held: str) -> bool:
     return _set(db, project_id, Project.export_hold_token == held, None)
+
+
+def renew(db: Session, project_id: str, held: str) -> bool:
+    return _set(db, project_id, Project.export_hold_token == held, held)
+
+
+def start_renewing(project_id: str, held: str) -> threading.Event:
+    """renews `held` in the background until the returned event is set or another dispatch has the hold"""
+    stopped = threading.Event()
+    # a thread, since vault assembly blocks the event loop; daemon, so it never outlives the process
+    threading.Thread(target=_keep_renewing, args=(project_id, held, stopped), daemon=True).start()
+    return stopped
+
+
+def _keep_renewing(project_id: str, held: str, stopped: threading.Event):
+    # a hung dispatch must not hold its project forever, and the queue gives up on it at this point
+    give_up_at = time.monotonic() + DISPATCH_DEADLINE_SECONDS
+    while not stopped.wait(RENEW_SECONDS) and time.monotonic() < give_up_at:
+        try:
+            with SessionLocal() as db:
+                if not renew(db, project_id, held):
+                    return
+        except Exception:
+            logger.exception(f"could not renew the export hold on project {project_id}")

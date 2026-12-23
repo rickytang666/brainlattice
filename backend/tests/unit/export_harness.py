@@ -1,5 +1,6 @@
 """fakes for driving ExportProcessor without a database, model, or storage."""
 import asyncio
+import contextlib
 import time
 import uuid
 
@@ -119,6 +120,7 @@ class FakeHold:
         self.until = None
         self.now = time.monotonic()
         self._issued = 0
+        self.renewals = 0
 
     def _lapsed(self):
         return self.until is None or self.until < self.now
@@ -147,9 +149,17 @@ class FakeHold:
         self.token = self.until = None
         return True
 
+    def renew(self, db, project_id, held):
+        if held != self.token:
+            return False
+        self.until = self.now + export_hold.HOLD_SECONDS
+        self.renewals += 1
+        return True
+
     def install(self, monkeypatch):
-        for name in ("acquire", "hand_off", "release"):
+        for name in ("acquire", "hand_off", "release", "renew"):
             monkeypatch.setattr(export_hold, name, getattr(self, name))
+        monkeypatch.setattr(export_hold, "SessionLocal", contextlib.nullcontext)
         return self
 
 
