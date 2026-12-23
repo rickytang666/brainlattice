@@ -1,9 +1,8 @@
+import { readLLMKey } from "./llmKey";
+
 export const API_BASE = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000/api";
 
 export const SESSION_ID_KEY = "brainlattice_session_id";
-export const GEMINI_KEY_STORAGE = "brainlattice_gemini_key";
-export const OPENAI_KEY_STORAGE = "brainlattice_openai_key";
-export const OPENROUTER_KEY_STORAGE = "brainlattice_openrouter_key";
 export const SPOTLIGHT_DISMISSED_KEY = "bl_spotlight_dismissed";
 export const CLI_COPY_COUNTED_KEY = "bl_cli_copy_counted";
 
@@ -28,10 +27,6 @@ async function getClerkToken(): Promise<string | null> {
 }
 
 export async function apiFetch(input: RequestInfo | URL, init?: RequestInit, clerkUserId?: string | null): Promise<Response> {
-  const apiKey = localStorage.getItem(GEMINI_KEY_STORAGE) || "";
-  const openAiKey = localStorage.getItem(OPENAI_KEY_STORAGE) || "";
-  const openRouterKey = localStorage.getItem(OPENROUTER_KEY_STORAGE) || "";
-
   const headers = new Headers(init?.headers);
 
   // the backend ignores X-User-Id when a token is present; signed-out users send the uuid
@@ -44,14 +39,10 @@ export async function apiFetch(input: RequestInfo | URL, init?: RequestInit, cle
     headers.set("X-User-Id", getSessionId());
   }
 
-  if (apiKey) {
-    headers.set("X-Gemini-API-Key", apiKey);
-  }
-  if (openAiKey) {
-    headers.set("X-OpenAI-API-Key", openAiKey);
-  }
-  if (openRouterKey) {
-    headers.set("X-OpenRouter-API-Key", openRouterKey);
+  const llmKey = readLLMKey();
+  if (llmKey) {
+    headers.set("X-LLM-Provider", llmKey.provider);
+    headers.set("X-LLM-API-Key", llmKey.apiKey);
   }
 
   return fetch(input, {

@@ -24,6 +24,15 @@ function claimCopyCount(): boolean {
   return true;
 }
 
+// an error whose message is written for the user, unlike a failed fetch
+class UploadError extends Error {}
+
+async function uploadError(res: Response): Promise<UploadError> {
+  const data = await res.json().catch(() => null);
+  // validation errors carry a list instead of a message
+  return new UploadError(typeof data?.detail === "string" ? data.detail : "upload failed: server error");
+}
+
 interface Project {
   id: string;
   title: string;
@@ -159,7 +168,7 @@ export default function LandingPage() {
         userId,
       );
 
-      if (!requestRes.ok) throw new Error("failed to request upload slot");
+      if (!requestRes.ok) throw await uploadError(requestRes);
       const { upload_url, s3_key, project_id } = await requestRes.json();
 
       // direct upload to r2 (bypasses lambda 6mb limit)
@@ -187,29 +196,17 @@ export default function LandingPage() {
         userId,
       );
 
-      if (res.ok) {
-        fetchProjects();
-      } else {
-        // remove temporary project if it failed
-        setProjects((prev) => prev.filter((p) => p.id !== tempId));
-        const data = await res.json().catch(() => ({}));
-        if (
-          res.status === 401 ||
-          res.status === 403 ||
-          (data?.detail && data.detail.includes("API key"))
-        ) {
-          alert(
-            "API key is required. Please click the Settings icon and enter your key.",
-          );
-        } else {
-          alert(`Upload failed: ${data?.detail || "Server error"}`);
-        }
-      }
+      if (!res.ok) throw await uploadError(res);
+      fetchProjects();
     } catch (err) {
       console.error(err);
       // remove temporary project if it failed
       setProjects((prev) => prev.filter((p) => p.id !== tempId));
-      alert("network error. could not connect to the processing engine.");
+      alert(
+        err instanceof UploadError
+          ? err.message
+          : "network error. could not connect to the processing engine.",
+      );
     } finally {
       setUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = "";

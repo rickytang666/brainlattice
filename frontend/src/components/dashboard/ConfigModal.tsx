@@ -1,42 +1,36 @@
-import { useState, useEffect } from "react";
-import { X, Key, Eye, EyeOff } from "lucide-react";
-import {
-  GEMINI_KEY_STORAGE,
-  OPENAI_KEY_STORAGE,
-  OPENROUTER_KEY_STORAGE,
-} from "../../config";
+import { useId, useState } from "react";
+import { X, Key, Eye, EyeOff, TriangleAlert } from "lucide-react";
+import { ProviderSelect } from "./ProviderSelect";
+import { cleanKey, keyMismatch, providerInfo, readLLMKey, saveLLMKey } from "../../llmKey";
 
-interface ConfigModalProps {
-  isOpen: boolean;
+interface ConfigFormProps {
   onClose: () => void;
   onConfigSaved?: () => void;
 }
 
-export default function ConfigModal({ isOpen, onClose, onConfigSaved }: ConfigModalProps) {
-  const [apiKey, setApiKey] = useState("");
-  const [openAIKey, setOpenAIKey] = useState("");
-  const [openRouterKey, setOpenRouterKey] = useState("");
-  const [showGemini, setShowGemini] = useState(false);
-  const [showOpenRouter, setShowOpenRouter] = useState(false);
-  const [showOpenAI, setShowOpenAI] = useState(false);
+interface ConfigModalProps extends ConfigFormProps {
+  isOpen: boolean;
+}
 
-  useEffect(() => {
-    if (!isOpen) return;
-    // defer state update to avoid synchronous cascading renders during mount
-    const timeoutId = setTimeout(() => {
-      setApiKey(localStorage.getItem(GEMINI_KEY_STORAGE) || "");
-      setOpenAIKey(localStorage.getItem(OPENAI_KEY_STORAGE) || "");
-      setOpenRouterKey(localStorage.getItem(OPENROUTER_KEY_STORAGE) || "");
-    }, 0);
-    return () => clearTimeout(timeoutId);
-  }, [isOpen]);
+export default function ConfigModal({ isOpen, ...formProps }: ConfigModalProps) {
+  // mounting on open makes the form start from what is saved, dropping unsaved edits
+  return isOpen ? <ConfigForm {...formProps} /> : null;
+}
 
-  if (!isOpen) return null;
+function ConfigForm({ onClose, onConfigSaved }: ConfigFormProps) {
+  const id = useId();
+  const [saved] = useState(readLLMKey);
+  const [provider, setProvider] = useState(saved?.provider ?? null);
+  const [apiKey, setApiKey] = useState(saved?.apiKey ?? "");
+  const [showKey, setShowKey] = useState(false);
+
+  const info = provider && providerInfo(provider);
+  const warning = provider && keyMismatch(provider, apiKey);
+  const needsProvider = !provider && apiKey !== "";
 
   const handleSave = () => {
-    localStorage.setItem(GEMINI_KEY_STORAGE, apiKey.trim());
-    localStorage.setItem(OPENAI_KEY_STORAGE, openAIKey.trim());
-    localStorage.setItem(OPENROUTER_KEY_STORAGE, openRouterKey.trim());
+    if (needsProvider) return;
+    saveLLMKey(provider, apiKey);
     onConfigSaved?.();
     onClose();
   };
@@ -58,16 +52,32 @@ export default function ConfigModal({ isOpen, onClose, onConfigSaved }: ConfigMo
           </button>
         </div>
         <div className="p-6">
-          <label className="flex items-center justify-between text-sm font-medium text-foreground mb-2">
-            <span>Google Gemini API Key</span>
-            <span className="text-xs text-muted-foreground">Required</span>
-          </label>
-          <div className="relative mb-4">
+          <span id={`${id}-provider`} className="block text-sm font-medium text-foreground mb-2">
+            Provider
+          </span>
+          <ProviderSelect value={provider} onChange={setProvider} labelId={`${id}-provider`} />
+          <div className="flex items-center justify-between text-sm font-medium text-foreground mb-2 mt-4">
+            <label htmlFor={`${id}-key`}>API key</label>
+            {info && (
+              <a
+                href={info.keysUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-xs font-normal text-primary hover:underline"
+              >
+                Get a key
+              </a>
+            )}
+          </div>
+          <div className="relative">
             <input
-              type={showGemini ? "text" : "password"}
+              id={`${id}-key`}
+              type={showKey ? "text" : "password"}
               value={apiKey}
-              onChange={(e) => setApiKey(e.target.value)}
-              placeholder="AIzaSy..."
+              onChange={(e) => setApiKey(cleanKey(e.target.value))}
+              placeholder={info?.placeholder}
+              autoComplete="off"
+              aria-describedby={`${id}-hint`}
               className="w-full bg-background border border-border rounded-lg px-3 py-2 pr-10 text-sm text-foreground focus:outline-none focus:border-primary transition-colors font-mono"
               onKeyDown={(e) => {
                 if (e.key === "Enter") handleSave();
@@ -76,81 +86,26 @@ export default function ConfigModal({ isOpen, onClose, onConfigSaved }: ConfigMo
             />
             <button
               type="button"
-              onClick={() => setShowGemini((v) => !v)}
+              onClick={() => setShowKey((v) => !v)}
               className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-muted-foreground hover:text-foreground transition-colors"
-              title={showGemini ? "Hide" : "Show"}
+              title={showKey ? "Hide" : "Show"}
             >
-              {showGemini ? (
-                <EyeOff className="w-4 h-4" />
-              ) : (
-                <Eye className="w-4 h-4" />
-              )}
+              {showKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
             </button>
           </div>
-          <label className="flex items-center justify-between text-sm font-medium text-foreground mb-2 mt-2">
-            <span>OpenRouter API Key</span>
-            <span className="text-xs text-muted-foreground">Required</span>
-          </label>
-          <div className="relative mb-4">
-            <input
-              type={showOpenRouter ? "text" : "password"}
-              value={openRouterKey}
-              onChange={(e) => setOpenRouterKey(e.target.value)}
-              placeholder="sk-or-..."
-              className="w-full bg-background border border-border rounded-lg px-3 py-2 pr-10 text-sm text-foreground focus:outline-none focus:border-primary transition-colors font-mono"
-              onKeyDown={(e) => {
-                if (e.key === "Enter") handleSave();
-                if (e.key === "Escape") onClose();
-              }}
-            />
-            <button
-              type="button"
-              onClick={() => setShowOpenRouter((v) => !v)}
-              className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-muted-foreground hover:text-foreground transition-colors"
-              title={showOpenRouter ? "Hide" : "Show"}
-            >
-              {showOpenRouter ? (
-                <EyeOff className="w-4 h-4" />
-              ) : (
-                <Eye className="w-4 h-4" />
-              )}
-            </button>
+          <div id={`${id}-hint`} role="status" className="text-xs leading-relaxed">
+            {(warning || needsProvider) && (
+              <p className="flex gap-1.5 mt-2 text-foreground">
+                <TriangleAlert className="w-3.5 h-3.5 mt-0.5 shrink-0 text-amber-500" />
+                {needsProvider ? "Choose the provider this key is from." : warning}
+              </p>
+            )}
           </div>
-          <label className="flex items-center justify-between text-sm font-medium text-foreground mb-2 mt-2">
-            <span>OpenAI API Key</span>
-            <span className="text-xs text-muted-foreground">Optional</span>
-          </label>
-          <div className="relative mb-4">
-            <input
-              type={showOpenAI ? "text" : "password"}
-              value={openAIKey}
-              onChange={(e) => setOpenAIKey(e.target.value)}
-              placeholder="sk-proj-..."
-              className="w-full bg-background border border-border rounded-lg px-3 py-2 pr-10 text-sm text-foreground focus:outline-none focus:border-primary transition-colors font-mono"
-              onKeyDown={(e) => {
-                if (e.key === "Enter") handleSave();
-                if (e.key === "Escape") onClose();
-              }}
-            />
-            <button
-              type="button"
-              onClick={() => setShowOpenAI((v) => !v)}
-              className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-muted-foreground hover:text-foreground transition-colors"
-              title={showOpenAI ? "Hide" : "Show"}
-            >
-              {showOpenAI ? (
-                <EyeOff className="w-4 h-4" />
-              ) : (
-                <Eye className="w-4 h-4" />
-              )}
-            </button>
-          </div>
-          <p className="text-xs text-muted-foreground mb-6 leading-relaxed">
-            Your API keys are stored locally in your browser and are only sent
-            to the server for document ingestion. Gemini and OpenRouter are
-            required; OpenAI is optional for embeddings.{" "}
+          <p className="text-xs text-muted-foreground mt-4 mb-6 leading-relaxed">
+            Your API key is stored in your browser and sent to our server with
+            your requests. It is never saved there.{" "}
             <span className="text-amber-500/80 font-medium tracking-wide">
-              Clearing your browser cache will remove these keys and your
+              Clearing your browser cache will remove this key and your
               anonymous project history.
             </span>
           </p>
@@ -163,7 +118,8 @@ export default function ConfigModal({ isOpen, onClose, onConfigSaved }: ConfigMo
             </button>
             <button
               onClick={handleSave}
-              className="px-4 py-2 bg-primary hover:bg-primary/80 text-primary-foreground rounded-lg text-sm font-bold transition-colors shadow-lg shadow-primary/20"
+              disabled={needsProvider}
+              className="px-4 py-2 bg-primary hover:bg-primary/80 disabled:opacity-50 disabled:pointer-events-none text-primary-foreground rounded-lg text-sm font-bold transition-colors shadow-lg shadow-primary/20"
             >
               Save Key
             </button>
