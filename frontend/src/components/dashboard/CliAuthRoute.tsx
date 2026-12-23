@@ -4,6 +4,7 @@ import { useSearchParams } from "react-router-dom";
 import { Loader2, XCircle } from "lucide-react";
 import { clsx } from 'clsx';
 import { twMerge } from 'tailwind-merge';
+import { parseCliCallback } from "../../cliCallback";
 
 function cn(...inputs: (string | undefined | null | false)[]) {
   return twMerge(clsx(inputs));
@@ -29,6 +30,13 @@ export default function CliAuthRoute() {
         return;
       }
 
+      const callbackUrl = parseCliCallback(redirectUri);
+      if (!callbackUrl) {
+        setStatus("error");
+        setErrorMessage("this link didn't come from the brainlattice cli. run 'brainlattice login' and use the page it opens.");
+        return;
+      }
+
       try {
         // clerk's default token lives 60s, too short to store; the cli template extends it
         const token = await getToken({ template: CLI_JWT_TEMPLATE }).catch(() => null);
@@ -38,7 +46,6 @@ export default function CliAuthRoute() {
           );
         }
         
-        const callbackUrl = new URL(redirectUri);
         callbackUrl.searchParams.set("user_id", user.id);
         callbackUrl.searchParams.set("token", token);
 
