@@ -39,16 +39,23 @@ export async function apiFetch(input: RequestInfo | URL, init?: RequestInit, cle
     headers.set("X-User-Id", getSessionId());
   }
 
+  return fetch(input, {
+    ...init,
+    headers
+  });
+}
+
+// only for routes that check or may use the key, so it isn't exposed on any other
+export async function apiFetchWithLLMKey(input: RequestInfo | URL, init?: RequestInit, clerkUserId?: string | null): Promise<Response> {
+  const headers = new Headers(init?.headers);
+
   const llmKey = readLLMKey();
   if (llmKey) {
     headers.set("X-LLM-Provider", llmKey.provider);
     headers.set("X-LLM-API-Key", llmKey.apiKey);
   }
 
-  return fetch(input, {
-    ...init,
-    headers
-  });
+  return apiFetch(input, { ...init, headers }, clerkUserId);
 }
 
 export function shouldShowSpotlight(): boolean {

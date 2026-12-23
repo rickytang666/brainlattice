@@ -21,7 +21,7 @@ import {
 } from "@tabler/icons-react";
 import { useSafeAuth } from "../../hooks/useSafeAuth";
 import "katex/dist/katex.min.css";
-import { API_BASE, apiFetch } from "../../config";
+import { API_BASE, apiFetchWithLLMKey } from "../../config";
 
 interface NoteSidebarProps {
   projectId: string;
@@ -82,7 +82,7 @@ export default function NoteSidebar({
       ? `${API_BASE}/project/${projectId}/node/${enc}/note?regenerate=true`
       : `${API_BASE}/project/${projectId}/node/${enc}/note`;
 
-    apiFetch(url, undefined, userId)
+    apiFetchWithLLMKey(url, undefined, userId)
       .then((res) => {
         if (!res.ok) throw new Error("failed to load note");
         return res.json();
@@ -103,7 +103,7 @@ export default function NoteSidebar({
     console.log(`[Interaction] fetch_note: ${conceptId}`);
     let ignore = false;
 
-    apiFetch(
+    apiFetchWithLLMKey(
       `${API_BASE}/project/${projectId}/node/${encodeURIComponent(conceptId)}/note`,
       undefined,
       userId,

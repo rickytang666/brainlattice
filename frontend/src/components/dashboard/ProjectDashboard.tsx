@@ -16,7 +16,7 @@ import { ObsidianLogo } from "../Logo";
 import { useSafeAuth } from "../../hooks/useSafeAuth";
 import { ProjectCommandPalette } from "./ProjectCommandPalette";
 
-import { API_BASE, apiFetch } from "../../config";
+import { API_BASE, apiFetch, apiFetchWithLLMKey } from "../../config";
 
 
 interface Project {
@@ -90,7 +90,7 @@ export default function ProjectDashboard() {
     }));
 
     try {
-      const res = await apiFetch(
+      const res = await apiFetchWithLLMKey(
         `${API_BASE}/project/${projectIdFromUrl}/export/obsidian`,
         { method: "POST" },
         userId
