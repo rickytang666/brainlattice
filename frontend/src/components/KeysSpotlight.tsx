@@ -11,21 +11,22 @@ export function KeysSpotlight({ targetSelector, onDismiss }: KeysSpotlightProps)
   const [rect, setRect] = useState<DOMRect | null>(null);
 
   useEffect(() => {
-    const measure = () => {
-      const el = document.querySelector(targetSelector);
-      if (el) {
-        setRect(el.getBoundingClientRect());
-      }
-    };
+    const target = document.querySelector(targetSelector);
+    if (!target) return;
+    const measure = () => setRect(target.getBoundingClientRect());
 
+    // the sign in button loads late and pushes the target sideways, which only its parent's size reveals
+    const observer = new ResizeObserver(measure);
     // wait to ensure all initial UI animations (like Navbar sliding in) complete
-    const tId = window.setTimeout(measure, 1200);
-    
-    // also re-measure on resize
-    window.addEventListener("resize", measure);
-    
+    const tId = window.setTimeout(() => {
+      measure();
+      observer.observe(target.parentElement ?? target);
+      window.addEventListener("resize", measure);
+    }, 1200);
+
     return () => {
       window.clearTimeout(tId);
+      observer.disconnect();
       window.removeEventListener("resize", measure);
     };
   }, [targetSelector]);
@@ -94,7 +95,7 @@ export function KeysSpotlight({ targetSelector, onDismiss }: KeysSpotlightProps)
         {/* content */}
         <div className="bg-card border-2 border-primary/50 rounded-xl shadow-2xl p-4 w-[280px]">
           <p className="text-xs leading-relaxed mb-4">
-            You'll need to provide your own API keys from <a href="https://aistudio.google.com" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline font-medium">Google AI</a> and <a href="https://openrouter.ai/settings/keys" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline font-medium">OpenRouter</a> to start processing documents.
+            You'll need an API key to start processing documents. Bring one from Anthropic, OpenAI, Gemini or OpenRouter.
           </p>
           <div className="flex justify-end gap-2">
             <button
@@ -107,7 +108,7 @@ export function KeysSpotlight({ targetSelector, onDismiss }: KeysSpotlightProps)
               onClick={handleClickThrough}
               className="text-xs font-medium bg-primary text-primary-foreground hover:brightness-110 px-3 py-1.5 rounded-md transition-colors shadow-sm"
             >
-              Add Keys
+              Add key
             </button>
           </div>
         </div>
