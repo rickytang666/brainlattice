@@ -1,6 +1,6 @@
 import { useUser, useAuth, SignIn } from "@clerk/clerk-react";
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useLocation, useSearchParams } from "react-router-dom";
 import { Loader2, XCircle } from "lucide-react";
 import { clsx } from 'clsx';
 import { twMerge } from 'tailwind-merge';
@@ -15,6 +15,7 @@ const CLI_JWT_TEMPLATE = "cli";
 export default function CliAuthRoute() {
   const { user, isLoaded } = useUser();
   const { getToken } = useAuth();
+  const { pathname, search } = useLocation();
   const [searchParams] = useSearchParams();
   const redirectUri = searchParams.get("redirect_uri");
   
@@ -50,8 +51,11 @@ export default function CliAuthRoute() {
         callbackUrl.searchParams.set("token", token);
 
         // ping the cli in the background
-        await fetch(callbackUrl.toString(), { mode: 'no-cors' });
-        
+        const res = await fetch(callbackUrl.toString());
+        if (!res.ok) {
+          throw new Error("your terminal didn't accept this login. close this tab and use the newest one that 'brainlattice login' opened.");
+        }
+
         setStatus("success");
       } catch (e: unknown) {
         setStatus("error");
@@ -72,6 +76,8 @@ export default function CliAuthRoute() {
 
   // if user is not logged in, show the clerk sign in box 
   if (!user) {
+    // clerk goes to the home page by default, and then the cli never hears back
+    const thisPage = pathname + search;
     return (
       <div className="flex flex-col h-screen w-full items-center justify-center bg-background p-4 animate-in fade-in duration-500">
         <div className="mb-10 text-center space-y-3">
@@ -81,7 +87,7 @@ export default function CliAuthRoute() {
             please sign in to your account to authorize the command line interface.
           </p>
         </div>
-        <SignIn routing="hash" />
+        <SignIn routing="hash" withSignUp forceRedirectUrl={thisPage} signUpForceRedirectUrl={thisPage} />
       </div>
     );
   }
