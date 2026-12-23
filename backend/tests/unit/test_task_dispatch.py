@@ -184,26 +184,16 @@ class TestSelfEnqueue:
 
 
 class TestQueuedTaskKeys:
-    @pytest.mark.parametrize(
-        "fields,expected",
-        [
-            ({"llm_provider": "openai", "llm_api_key": "k"}, LLMKey("openai", "k")),
-            # queued by a build that sent one key per provider
-            ({"gemini_key": "g", "openai_key": None, "openrouter_key": "r"}, LLMKey("openrouter", "r")),
-            ({"gemini_key": "g", "openai_key": None, "openrouter_key": None}, LLMKey("gemini", "g")),
-        ],
-        ids=["new", "old-both", "old-gemini"],
-    )
     @pytest.mark.parametrize("action", ["ingest", "prepare_export"])
-    def test_worker_route_reads_new_and_old_payloads(self, exports, monkeypatch, action, fields, expected):
+    def test_worker_route_reads_the_provider_and_key(self, exports, monkeypatch, action):
         ingests = Recorder()
         monkeypatch.setattr(ingestion_processor, "IngestionProcessor", ingests)
-        task = worker.WorkerTask(action=action, job_id="j", file_key="f", project_id="p", **fields)
+        task = worker.WorkerTask(action=action, job_id="j", file_key="f", project_id="p", llm_provider="openai", llm_api_key="k")
 
         result = asyncio.run(worker.run_task(task, authorized=True, retry_count=None))
 
         assert result["status"] == "completed"
-        assert [run["llm"] for run in ingests.runs + exports.runs] == [expected]
+        assert [run["llm"] for run in ingests.runs + exports.runs] == [LLMKey("openai", "k")]
 
 
 class TestEntryPoints:

@@ -10,13 +10,7 @@ logger = logging.getLogger(__name__)
 
 async def run_task(payload: Dict[str, Any], retry_pending: bool = False, attempt: int = 0) -> Optional[Dict[str, Any]]:
     action = payload.get("action", "ingest")
-    llm = read_llm_key(
-        payload.get("llm_provider"),
-        payload.get("llm_api_key"),
-        # tasks queued by older builds carry these instead
-        gemini_key=payload.get("gemini_key"),
-        openrouter_key=payload.get("openrouter_key"),
-    )
+    llm = read_llm_key(payload.get("llm_provider"), payload.get("llm_api_key"))
     if action == "ingest":
         from services.ingestion_processor import IngestionProcessor
 

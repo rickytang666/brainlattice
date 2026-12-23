@@ -2,7 +2,8 @@
 import uuid
 
 import pytest
-from fastapi import HTTPException
+from fastapi import Depends, FastAPI, HTTPException
+from fastapi.testclient import TestClient
 
 from core.auth import is_anonymous_id
 from core.dependencies import get_user_context
@@ -20,8 +21,6 @@ def resolve(**overrides):
         "x_user_id": None,
         "x_llm_provider": None,
         "x_llm_key": None,
-        "x_gemini_key": None,
-        "x_openrouter_key": None,
     }
     kwargs.update(overrides)
     return get_user_context(**kwargs)
@@ -76,21 +75,11 @@ class TestLLMKeyHeaders:
         assert exc.value.status_code == 400
         assert "secret-key" not in exc.value.detail
 
-    @pytest.mark.parametrize(
-        "old,expected",
-        [
-            ({"x_gemini_key": "g", "x_openrouter_key": "r"}, LLMKey("openrouter", "r")),
-            ({"x_openrouter_key": "r"}, LLMKey("openrouter", "r")),
-            ({"x_gemini_key": "g"}, LLMKey("gemini", "g")),
-        ],
-        ids=["both", "openrouter", "gemini"],
-    )
-    def test_old_headers_still_work(self, old, expected):
-        assert resolve(x_user_id=ANON, **old).llm == expected
-
-    def test_new_headers_win_over_old_ones(self):
-        ctx = resolve(x_user_id=ANON, x_llm_provider="anthropic", x_llm_key="k", x_openrouter_key="r")
-        assert ctx.llm == LLMKey("anthropic", "k")
+    def test_one_header_per_provider_is_no_longer_read(self):
+        app = FastAPI()
+        app.get("/")(lambda user=Depends(get_user_context): {"has_key": user.llm is not None})
+        old = {"X-Gemini-API-Key": "g", "X-OpenAI-API-Key": "o", "X-OpenRouter-API-Key": "r"}
+        assert TestClient(app).get("/", headers={"X-User-Id": ANON, **old}).json() == {"has_key": False}
 
     def test_key_is_not_in_the_repr(self):
         assert "secret-key" not in repr(resolve(x_user_id=ANON, x_llm_provider="openai", x_llm_key="secret-key"))

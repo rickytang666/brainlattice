@@ -3,6 +3,7 @@ import chalk from "chalk";
 import ora from "ora";
 import { getConfig } from "../utils/config.js";
 import { createApiClient } from "../utils/client.js";
+import { providerInfo, readLLMKey } from "../utils/llmKey.js";
 
 export const statusCommand = new Command("status")
   .description(
@@ -10,6 +11,7 @@ export const statusCommand = new Command("status")
   )
   .action(async () => {
     const config = getConfig();
+    const llm = readLLMKey(config);
     const api = createApiClient();
 
     // check local config
@@ -19,13 +21,7 @@ export const statusCommand = new Command("status")
       `- session: ${config.session_token ? chalk.green("logged in") : chalk.yellow("anonymous")}`,
     );
     console.log(
-      `- gemini_key: ${config.gemini_key ? chalk.green("configured") : chalk.red("missing")}`,
-    );
-    console.log(
-      `- openrouter_key: ${config.openrouter_key ? chalk.green("configured") : chalk.red("missing")}`,
-    );
-    console.log(
-      `- openai_key: ${config.openai_key ? chalk.green("configured") : chalk.gray("optional")}`,
+      `- api_key: ${llm ? chalk.green(`configured (${providerInfo(llm.provider).label})`) : chalk.red("missing")}`,
     );
     console.log(
       `- default_vault: ${chalk.cyan(config.default_vault || "not set")}`,
@@ -46,10 +42,10 @@ export const statusCommand = new Command("status")
         ),
       );
 
-      if (!config.gemini_key || !config.openrouter_key) {
+      if (!llm) {
         console.log(
           chalk.yellow(
-            "\nwarning: gemini_key and openrouter_key are required for `gen`; gemini_key is also required for `export`. run `brainlattice config`.",
+            "\nwarning: an api key is required for `gen` and `export`. run `brainlattice config`.",
           ),
         );
       } else {

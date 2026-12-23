@@ -9,6 +9,7 @@ import axios from 'axios';
 import cliProgress from 'cli-progress';
 import { createApiClient } from '../utils/client.js';
 import { getConfig } from '../utils/config.js';
+import { requireLLMKey } from '../utils/llmKey.js';
 import os from 'node:os';
 
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
@@ -24,12 +25,7 @@ export const genCommand = new Command('gen')
       console.log(chalk.bold.blue('\nbrainlattice generate\n'));
 
       const config = getConfig();
-      if (!config.gemini_key) {
-        throw new Error('missing gemini_key. please run `brainlattice config`');
-      }
-      if (!config.openrouter_key) {
-        throw new Error('missing openrouter_key. please run `brainlattice config`');
-      }
+      requireLLMKey(config);
 
       const absolutePdfPath = path.resolve(pdfPath.replace('~', os.homedir()));
       if (!fs.existsSync(absolutePdfPath)) {

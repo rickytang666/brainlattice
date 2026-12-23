@@ -14,7 +14,7 @@ logger = logging.getLogger(__name__)
 # a clerk id must be proven by a signed token, never self-asserted
 CLERK_ID_PREFIX = "user_"
 
-# byok credentials: never written to job state, never returned by an endpoint
+# byok credentials, never stored or returned; jobs from older builds may still hold the last three
 BYOK_FIELDS = ("llm_api_key", "gemini_key", "openai_key", "openrouter_key")
 
 _jwk_client: Optional[PyJWKClient] = None

@@ -4,6 +4,9 @@ import fs from 'node:fs';
 import { randomUUID } from 'node:crypto';
 
 export interface CliConfig {
+  llm_provider?: string;
+  llm_api_key?: string;
+  // written by older versions; `config` drops them once a new key is saved
   gemini_key?: string;
   openai_key?: string;
   openrouter_key?: string;
