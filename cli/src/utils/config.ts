@@ -17,11 +17,22 @@ export interface CliConfig {
 
 const CONFIG_DIR = path.join(os.homedir(), '.brainlattice');
 const CONFIG_FILE = path.join(CONFIG_DIR, 'config.json');
+// it holds the api key and the login token
+const OWNER_ONLY = 0o600;
 
 // getConfig must write through this, not saveConfig: saveConfig reads via getConfig, so they'd recurse
 function writeConfig(config: CliConfig): void {
   fs.mkdirSync(CONFIG_DIR, { recursive: true });
-  fs.writeFileSync(CONFIG_FILE, JSON.stringify(config, null, 2), 'utf-8');
+  fs.writeFileSync(CONFIG_FILE, JSON.stringify(config, null, 2), { encoding: 'utf-8', mode: OWNER_ONLY });
+}
+
+// older versions created the file readable by every account on the machine
+function restrictExistingConfig(): void {
+  try {
+    fs.chmodSync(CONFIG_FILE, OWNER_ONLY);
+  } catch {
+    // a file owned by someone else is still usable, just not ours to restrict
+  }
 }
 
 export function getConfig(): CliConfig {
@@ -33,6 +44,7 @@ export function getConfig(): CliConfig {
     writeConfig(config);
     return config;
   }
+  restrictExistingConfig();
   try {
     const data = fs.readFileSync(CONFIG_FILE, 'utf-8');
     const parsed = JSON.parse(data) as CliConfig;
