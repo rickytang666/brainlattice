@@ -23,9 +23,8 @@ BASE_URL = "http://localhost:8000/api"
 
 def run_test(
     pdf_path: str,
-    gemini_key: str = None,
-    openai_key: str = None,
-    openrouter_key: str = None,
+    provider: str = None,
+    api_key: str = None,
     output_file: str = None,
 ):
     path = Path(pdf_path)
@@ -33,25 +32,18 @@ def run_test(
         print(f"error: could not find {pdf_path}")
         sys.exit(1)
 
-    if not gemini_key:
-        print("error: GEMINI_API_KEY required. set in .env or pass --gemini-key")
-        sys.exit(1)
-    if not openrouter_key:
-        print("error: OPENROUTER_API_KEY required. set in .env or pass --openrouter-key")
+    if not provider or not api_key:
+        print("error: LLM_PROVIDER and LLM_API_KEY required. set them in .env or pass --provider and --key")
         sys.exit(1)
 
     print(f"uploading {path.name} to local backend...")
     
     headers = {
-        "X-User-Id": "local-test-user"
+        "X-User-Id": "local-test-user",
+        "X-LLM-Provider": provider,
+        "X-LLM-API-Key": api_key,
     }
-    if gemini_key:
-        headers["X-Gemini-API-Key"] = gemini_key
-    if openai_key:
-        headers["X-OpenAI-API-Key"] = openai_key
-    if openrouter_key:
-        headers["X-OpenRouter-API-Key"] = openrouter_key
-        
+
     with open(path, "rb") as f:
         files = {"file": (path.name, f, "application/pdf")}
         try:
@@ -76,7 +68,7 @@ def run_test(
     # poll the status endpoint
     while True:
         try:
-            status_res = requests.get(f"{BASE_URL}/ingest/status/{job_id}")
+            status_res = requests.get(f"{BASE_URL}/ingest/status/{job_id}", headers=headers)
             status_res.raise_for_status()
             status_data = status_res.json()
             
@@ -150,10 +142,9 @@ if __name__ == "__main__":
     import argparse
     parser = argparse.ArgumentParser(description="Test local PDF ingestion pipeline.")
     parser.add_argument("--file", required=True, help="Path to PDF file to test.")
-    parser.add_argument("--gemini-key", default=os.getenv("GEMINI_API_KEY"), help="Gemini API key")
-    parser.add_argument("--openai-key", default=os.getenv("OPENAI_API_KEY"), help="OpenAI API key")
-    parser.add_argument("--openrouter-key", default=os.getenv("OPENROUTER_API_KEY"), help="OpenRouter API key (required)")
+    parser.add_argument("--provider", default=os.getenv("LLM_PROVIDER"), help="anthropic, openai, gemini or openrouter")
+    parser.add_argument("--key", default=os.getenv("LLM_API_KEY"), help="API key for that provider")
     parser.add_argument("--output", default="output_graph.json", help="Save graph JSON to file (default: output_graph.json)")
     args = parser.parse_args()
 
-    run_test(args.file, args.gemini_key, args.openai_key, args.openrouter_key, args.output)
+    run_test(args.file, args.provider, args.key, args.output)

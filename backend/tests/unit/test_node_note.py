@@ -3,6 +3,7 @@ import asyncio
 from types import SimpleNamespace
 
 from core.dependencies import UserContext
+from core.llm_key import LLMKey
 from db import models
 from routers import project
 from services.llm import note_service
@@ -44,8 +45,8 @@ class FakeDb:
 class FakeNoteService:
     calls = []
 
-    def __init__(self, gemini_key):
-        pass
+    def __init__(self, llm):
+        FakeNoteService.calls.append(("init", llm))
 
     def prepare_contexts(self, project_id, concept_ids):
         FakeNoteService.calls.append(("prepare", project_id, concept_ids))
@@ -60,11 +61,13 @@ def test_note_is_generated_from_the_concepts_rag_context(monkeypatch):
     FakeNoteService.calls = []
     monkeypatch.setattr(note_service, "NodeNoteService", FakeNoteService)
     db = FakeDb()
-    context = UserContext(user_id="u", is_anonymous=False, gemini_key="g")
+    llm = LLMKey("openai", "k")
+    context = UserContext(user_id="u", is_anonymous=False, llm=llm)
 
     result = asyncio.run(project.get_node_note(PROJECT_ID, "stroma", regenerate=True, db=db, context=context))
 
     assert FakeNoteService.calls == [
+        ("init", llm),
         ("prepare", PROJECT_ID, ["stroma"]),
         ("generate", "stroma", "chloroplast chunk", {"stroma", "thylakoid"}, ["thylakoid"]),
     ]

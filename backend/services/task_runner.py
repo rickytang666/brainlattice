@@ -2,6 +2,7 @@
 import logging
 from typing import Any, Dict, Optional
 
+from core.llm_key import read_llm_key
 from services.job_service import get_job_service
 
 logger = logging.getLogger(__name__)
@@ -9,15 +10,20 @@ logger = logging.getLogger(__name__)
 
 async def run_task(payload: Dict[str, Any], retry_pending: bool = False, attempt: int = 0) -> Optional[Dict[str, Any]]:
     action = payload.get("action", "ingest")
+    llm = read_llm_key(
+        payload.get("llm_provider"),
+        payload.get("llm_api_key"),
+        # tasks queued by older builds carry these instead
+        gemini_key=payload.get("gemini_key"),
+        openrouter_key=payload.get("openrouter_key"),
+    )
     if action == "ingest":
         from services.ingestion_processor import IngestionProcessor
 
         processor = IngestionProcessor(
             job_id=payload.get("job_id"),
             file_key=payload.get("file_key"),
-            gemini_key=payload.get("gemini_key"),
-            openai_key=payload.get("openai_key"),
-            openrouter_key=payload.get("openrouter_key"),
+            llm=llm,
             user_id=payload.get("user_id"),
             retry_pending=retry_pending,
         )
@@ -29,9 +35,7 @@ async def run_task(payload: Dict[str, Any], retry_pending: bool = False, attempt
         processor = ExportProcessor(
             project_id=payload.get("project_id"),
             user_id=payload.get("user_id"),
-            gemini_key=payload.get("gemini_key"),
-            openai_key=payload.get("openai_key"),
-            openrouter_key=payload.get("openrouter_key"),
+            llm=llm,
             retry_pending=retry_pending,
             hold_token=payload.get("export_token"),
             attempt=attempt,

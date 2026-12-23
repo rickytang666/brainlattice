@@ -1,5 +1,6 @@
 from services.embedding_service import EmbeddingService
-from services.llm.model_resolver import NOTE_MODEL, text_agent
+from core.llm_key import LLMKey
+from services.llm.model_resolver import text_agent
 from services.llm.prompt_service import get_prompt_service
 from services.llm.utils import repair_note_markdown
 from db.session import SessionLocal
@@ -38,10 +39,8 @@ class NodeNoteService:
     student-focused: essential content, formulas from chunks when possible.
     """
 
-    def __init__(self, gemini_key: str):
-        if not gemini_key:
-            raise ValueError("gemini_key is required for NodeNoteService. Strict BYOK is enabled.")
-        self.agent = text_agent(NOTE_MODEL, gemini_key)
+    def __init__(self, llm: LLMKey):
+        self.agent = text_agent(llm)
         self.embedder = EmbeddingService()
         self.prompts = get_prompt_service()
         # seconds summed across notes; concurrent notes overlap, so these can exceed wall-clock

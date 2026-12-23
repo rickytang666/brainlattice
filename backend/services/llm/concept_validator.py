@@ -8,7 +8,8 @@ from typing import List, Set
 
 from tenacity import retry, wait_exponential, stop_after_attempt
 
-from services.llm.model_resolver import CONCEPT_VALIDATION_MODEL, text_agent
+from core.llm_key import LLMKey
+from services.llm.model_resolver import text_agent
 from services.llm.prompt_service import get_prompt_service
 
 logger = logging.getLogger(__name__)
@@ -17,13 +18,10 @@ logger = logging.getLogger(__name__)
 class ConceptValidator:
     """
     identifies invalid concept ids via llm.
-    uses a capable model for reliable classification.
     """
 
-    def __init__(self, openrouter_key: str):
-        if not openrouter_key:
-            raise ValueError("OpenRouter API key required for ConceptValidator.")
-        self._agent = text_agent(CONCEPT_VALIDATION_MODEL, openrouter_key)
+    def __init__(self, llm: LLMKey):
+        self._agent = text_agent(llm)
         self.prompts = get_prompt_service()
 
     @retry(wait=wait_exponential(multiplier=1, max=10), stop=stop_after_attempt(3))

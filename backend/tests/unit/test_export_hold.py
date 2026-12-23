@@ -3,11 +3,11 @@ generates no notes while another dispatch holds the project."""
 import asyncio
 
 import pytest
-from fastapi import BackgroundTasks
+from fastapi import BackgroundTasks, HTTPException
 
 from core.dependencies import UserContext
 from db import models
-from export_harness import PROJECT_ID, FakeDB, FakeHold, FakeNotes, export_meta, harness, timeout  # noqa: F401
+from export_harness import LLM, PROJECT_ID, FakeDB, FakeHold, FakeNotes, export_meta, harness, timeout  # noqa: F401
 from routers import export
 from services import export_hold, export_processor, task_orchestrator
 from services.export_processor import NOTE_CONCURRENCY, ExportProcessor
@@ -17,7 +17,7 @@ CONCEPTS = [f"concept {i:03d}" for i in range(NOTE_CONCURRENCY * 2 + 5)]
 
 
 def ctx():
-    return UserContext(user_id=USER, is_anonymous=False, gemini_key="g", openrouter_key="r")
+    return UserContext(user_id=USER, is_anonymous=False, llm=LLM)
 
 
 class FakeOrchestrator:
@@ -42,9 +42,9 @@ def route(monkeypatch):
     orchestrator = FakeOrchestrator()
     monkeypatch.setattr(task_orchestrator, "TaskOrchestrator", orchestrator)
 
-    def trigger():
+    def trigger(context=None):
         return asyncio.run(export.trigger_obsidian_export(
-            str(PROJECT_ID), BackgroundTasks(), db=FakeDB(project, []), context=ctx()
+            str(PROJECT_ID), BackgroundTasks(), db=FakeDB(project, []), context=context or ctx()
         ))
 
     return trigger, project, hold, orchestrator
@@ -91,6 +91,18 @@ class TestTrigger:
         assert trigger()["already_running"] is False
         assert len(orchestrator.triggers) == 2
 
+    def test_trigger_without_a_key_is_400_and_leaves_the_project_untouched(self, route):
+        trigger, project, hold, orchestrator = route
+
+        with pytest.raises(HTTPException) as exc:
+            trigger(UserContext(user_id=USER, is_anonymous=False))
+
+        assert exc.value.status_code == 400
+        assert "api key is required" in exc.value.detail
+        assert hold.token is None
+        assert project.project_metadata == {}
+        assert orchestrator.triggers == []
+
     def test_failed_dispatch_releases_the_hold(self, route, monkeypatch):
         trigger, _, hold, _ = route
         monkeypatch.setattr(task_orchestrator, "TaskOrchestrator", FakeOrchestrator(error=RuntimeError("queue down")))
@@ -104,7 +116,7 @@ class TestTrigger:
 def delivery(hold_token, delay=0.0, attempt=0):
     """another delivery of an export task for the harness project, sharing its database and hold"""
     processor = ExportProcessor(
-        project_id=str(PROJECT_ID), user_id=USER, gemini_key="test-key", hold_token=hold_token, attempt=attempt
+        project_id=str(PROJECT_ID), user_id=USER, llm=LLM, hold_token=hold_token, attempt=attempt
     )
     processor.note_service = FakeNotes({}, delay=delay)
     processor.enqueued = []

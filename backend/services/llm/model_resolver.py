@@ -1,14 +1,34 @@
 """every llm model id lives here as a pydantic ai `provider:model` string; resolve_model turns one into a client"""
+from dataclasses import dataclass
+
 from pydantic_ai import Agent
 from pydantic_ai.models import Model, infer_model
+from pydantic_ai.models.openrouter import OpenRouterModelSettings
 from pydantic_ai.providers import Provider
 from pydantic_ai.settings import ModelSettings
 
-SEED_EXTRACTION_MODEL = "openrouter:meta-llama/llama-3.1-8b-instruct"
-CHUNK_EXTRACTION_MODEL = "openrouter:google/gemma-3-27b-it"
-CONCEPT_VALIDATION_MODEL = "openrouter:meta-llama/llama-4-scout"
-ORPHAN_LINK_MODEL = "openrouter:meta-llama/llama-3.1-8b-instruct"
-NOTE_MODEL = "google:gemini-2.5-flash-lite"
+from core.llm_key import LLMKey
+
+
+@dataclass(frozen=True)
+class DefaultModel:
+    model_id: str
+    settings: ModelSettings
+
+
+# these models think by default, which is slower and billed as output; no temperature, since not all accept one
+_NO_THINKING = ModelSettings(thinking=False)
+
+# every llm step uses its provider's one model
+DEFAULT_MODELS = {
+    "anthropic": DefaultModel("anthropic:claude-haiku-5-5", _NO_THINKING),
+    "openai": DefaultModel("openai:gpt-6-luna", _NO_THINKING),
+    "gemini": DefaultModel("google:gemini-3.5-flash-lite", _NO_THINKING),
+    # this one can't stop thinking: thinking=False sends effort "none", which openrouter rejects for it
+    "openrouter": DefaultModel(
+        "openrouter:meta/muse-ember-1.1", OpenRouterModelSettings(openrouter_reasoning={"effort": "minimal"})
+    ),
+}
 
 # "openai:" is the responses api; "openai-chat:" is chat completions
 SUPPORTED_PROVIDERS = ("anthropic", "google", "openai", "openai-chat", "openrouter")
@@ -42,7 +62,8 @@ def resolve_model(model_id: str, api_key: str) -> Model:
     return infer_model(model_id, provider_factory=lambda name: _provider(name, api_key))
 
 
-def text_agent(model_id: str, api_key: str) -> Agent[None, str]:
+def text_agent(llm: LLMKey) -> Agent[None, str]:
     """a plain prompt-in, text-out agent; callers parse the text themselves"""
+    default = DEFAULT_MODELS[llm.provider]
     # retries=0: an empty reply would otherwise trigger a second billed call with an extra "return text" message
-    return Agent(resolve_model(model_id, api_key), model_settings=ModelSettings(temperature=0.0), retries=0)
+    return Agent(resolve_model(default.model_id, llm.api_key), model_settings=default.settings, retries=0)

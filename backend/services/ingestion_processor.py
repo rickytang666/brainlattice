@@ -4,9 +4,10 @@ import json
 import asyncio
 import logging
 import time
-from typing import Dict, Any, List, Tuple
+from typing import Dict, Any, List, Optional, Tuple
 
 from core.errors import RETRYING_MESSAGE, describe_error, is_transient
+from core.llm_key import LLMKey, require_llm_key
 
 from services.storage_service import get_storage_service
 from services.pdf_service import PDFService
@@ -47,9 +48,7 @@ class IngestionProcessor:
         self,
         job_id: str,
         file_key: str,
-        gemini_key: str = None,
-        openai_key: str = None,
-        openrouter_key: str = None,
+        llm: Optional[LLMKey] = None,
         user_id: str = None,
         retry_pending: bool = False,
     ):
@@ -57,9 +56,7 @@ class IngestionProcessor:
         # true when the queue will redeliver this job after a transient failure
         self.retry_pending = retry_pending
         self.file_key = file_key
-        self.gemini_key = gemini_key
-        self.openai_key = openai_key
-        self.openrouter_key = openrouter_key
+        self.llm = llm
         self.user_id = user_id
         
         self.storage = get_storage_service()
@@ -86,7 +83,6 @@ class IngestionProcessor:
             self.jobs.update_progress(self.job_id, "processing", 20)
             await asyncio.sleep(0.1) # yield to event loop
             
-            # check if we have keys from constructor or fallback to metadata
             job_info = self.jobs.get_job(self.job_id)
             metadata = job_info.get("metadata", {})
             if metadata.get("message"):
@@ -96,17 +92,9 @@ class IngestionProcessor:
             project_id = metadata.get("project_id")
             filename = metadata.get("filename", "unknown.pdf")
             
-            # keys come only from the queue payload; they are never persisted.
-            gemini_key = self.gemini_key
-            openrouter_key = self.openrouter_key
+            # the key comes only from the queue payload; it is never persisted.
+            llm = require_llm_key(self.llm)
             user_id = self.user_id or metadata.get("user_id")
-            
-            if not gemini_key:
-                raise ValueError(f"No Gemini API key found for job {self.job_id}. Strict BYOK is enabled.")
-            if not openrouter_key:
-                raise ValueError(
-                    f"No OpenRouter API key found for job {self.job_id}. Strict BYOK is enabled."
-                )
 
             self.embedder = EmbeddingService()
 
@@ -175,11 +163,7 @@ class IngestionProcessor:
                 graph_data = [GraphData(**g) for g in cached_extraction]
                 extraction_stats = {k: metadata.get(k, 0) for k in EXTRACTION_STAT_KEYS}
             else:
-                graph_data, extraction_stats = await self._run_graph_extraction(
-                    markdown_content,
-                    gemini_key=gemini_key,
-                    openrouter_key=openrouter_key,
-                )
+                graph_data, extraction_stats = await self._run_graph_extraction(markdown_content, llm)
                 # stats live in metadata so a retry that reuses the cache still reports them
                 self.jobs.update_metadata(self.job_id, extraction_stats)
                 # cache the results for potential retries
@@ -198,7 +182,7 @@ class IngestionProcessor:
             filter_start = time.time()
             date_invalid = get_date_like_ids(resolved_graph)
             remaining_ids = [n.id for n in resolved_graph.nodes if n.id not in date_invalid]
-            validator = ConceptValidator(openrouter_key=openrouter_key)
+            validator = ConceptValidator(llm)
             llm_invalid = await validator.get_invalid_concepts(remaining_ids)
             all_invalid = date_invalid | llm_invalid
             filtered_graph = filter_invalid_nodes(resolved_graph, all_invalid)
@@ -210,7 +194,7 @@ class IngestionProcessor:
 
             # fix degree-0 nodes
             logger.info("fixing degree-0 nodes...")
-            orphan_svc = OrphanLinkService(openrouter_key=openrouter_key)
+            orphan_svc = OrphanLinkService(llm)
             connected_graph = await orphan_svc.fix_degree_zero_nodes(connected_graph)
 
             graph_dump = connected_graph.model_dump()
@@ -304,8 +288,7 @@ class IngestionProcessor:
     async def _run_graph_extraction(
         self,
         text: str,
-        gemini_key: str = None,
-        openrouter_key: str = None,
+        llm: LLMKey,
     ) -> Tuple[List[Any], Dict[str, int]]:
         """runs per-chunk extraction (step 1 seed + step 2 map). returns graphs and chunk counts."""
 
@@ -316,7 +299,7 @@ class IngestionProcessor:
             logger.info("extracting global seed from headers...")
             seed_start = time.time()
             try:
-                seed_extractor = SeedExtractor(openrouter_key=openrouter_key)
+                seed_extractor = SeedExtractor(llm)
                 seed_ids = await seed_extractor.extract_seed_from_headers(header_text)
                 if hasattr(self, "timings"):
                     self.timings["global_seed"] = time.time() - seed_start
@@ -328,8 +311,8 @@ class IngestionProcessor:
         extraction_chunks = create_extraction_chunks(text, chunk_size=8000, overlap=200)
         logger.info(f"extracting graph from {len(extraction_chunks)} chunks...")
 
-        chunk_extractor = ChunkExtractor(openrouter_key=openrouter_key)
-        sem = asyncio.Semaphore(5)  # limit concurrent OpenRouter calls
+        chunk_extractor = ChunkExtractor(llm)
+        sem = asyncio.Semaphore(5)  # limit concurrent provider calls
 
         failures: List[Exception] = []
 

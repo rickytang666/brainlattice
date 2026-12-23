@@ -1,20 +1,32 @@
 """
-chunkextractor: extract graphdata (nodes/edges) from a text chunk using openrouter.
+chunkextractor: extract graphdata (nodes/edges) from a text chunk.
 per-chunk extraction with seed list for cross-chunk linking.
 """
+import asyncio
 import json
 import logging
+import time
 from typing import List, Optional
-
-from tenacity import retry, wait_exponential, stop_after_attempt
 
 from pydantic import ValidationError
 from schemas.graph import GraphData
-from services.llm.model_resolver import CHUNK_EXTRACTION_MODEL, text_agent
+from core.errors import rate_limit
+from core.llm_key import LLMKey
+from services.llm.model_resolver import text_agent
 from services.llm.prompt_service import get_prompt_service
 from services.llm.utils import strip_code_fence
 
 logger = logging.getLogger(__name__)
+
+MAX_ATTEMPTS = 3
+# no rate-limit wait ends after this, so a job stays well inside cloud tasks' 1800s deadline and isn't redelivered
+RATE_LIMIT_BUDGET_SECONDS = 600.0
+# pause when the provider gives no retry-after
+RATE_LIMIT_DEFAULT_PAUSE_SECONDS = 15.0
+# a reset time already in the past reads as 0, which would retry in a tight loop
+RATE_LIMIT_MIN_PAUSE_SECONDS = 1.0
+# per-minute limits clear within a minute
+RATE_LIMIT_MAX_PAUSE_SECONDS = 60.0
 
 
 class ExtractionParseError(ValueError):
@@ -23,18 +35,13 @@ class ExtractionParseError(ValueError):
 
 class ChunkExtractor:
     """
-    extracts raw nodes/edges from a text chunk using openrouter (cheap model).
-    requires openrouter api key (byok). uses seed list for cross-chunk link consistency.
+    extracts raw nodes/edges from a text chunk. uses seed list for cross-chunk link consistency.
     """
 
-    def __init__(self, openrouter_key: str):
-        if not openrouter_key:
-            raise ValueError(
-                "OpenRouter API key is required for ChunkExtractor. "
-                "Add it via config (web app or CLI)."
-            )
-        self._agent = text_agent(CHUNK_EXTRACTION_MODEL, openrouter_key)
+    def __init__(self, llm: LLMKey):
+        self._agent = text_agent(llm)
         self.prompts = get_prompt_service()
+        self._rate_limit_deadline = time.monotonic() + RATE_LIMIT_BUDGET_SECONDS
 
     async def extract_from_chunk(
         self,
@@ -57,10 +64,29 @@ class ChunkExtractor:
         raw = await self._call_model(prompt)
         return self._parse_graph_data(raw)
 
-    @retry(wait=wait_exponential(multiplier=1, max=10), stop=stop_after_attempt(3))
     async def _call_model(self, prompt: str) -> str:
-        result = await self._agent.run(prompt)
-        return result.output.strip()
+        failures = 0
+        while True:
+            try:
+                result = await self._agent.run(prompt)
+                return result.output.strip()
+            except Exception as e:
+                limit = rate_limit(e)
+                if limit is None:
+                    failures += 1
+                    if failures >= MAX_ATTEMPTS:
+                        raise
+                    pause = 2.0 ** (failures - 1)
+                elif limit.exhausted:
+                    raise
+                else:
+                    # waiting out a per-minute limit is not a failed attempt
+                    pause = RATE_LIMIT_DEFAULT_PAUSE_SECONDS if limit.retry_after is None else limit.retry_after
+                    pause = min(max(pause, RATE_LIMIT_MIN_PAUSE_SECONDS), RATE_LIMIT_MAX_PAUSE_SECONDS)
+                    if time.monotonic() + pause > self._rate_limit_deadline:
+                        raise
+                    logger.warning(f"rate limited during chunk extraction; retrying in {pause:.1f}s")
+            await asyncio.sleep(pause)
 
     def _parse_graph_data(self, raw: str) -> GraphData:
         """parse json to graphdata, handling common wrapper patterns."""

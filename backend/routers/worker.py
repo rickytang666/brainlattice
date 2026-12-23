@@ -20,8 +20,10 @@ class WorkerTask(BaseModel):
     file_key: Optional[str] = None
     project_id: Optional[str] = None
     user_id: Optional[str] = None
+    llm_provider: Optional[str] = None
+    llm_api_key: Optional[str] = None
+    # tasks queued by older builds carry these instead
     gemini_key: Optional[str] = None
-    openai_key: Optional[str] = None
     openrouter_key: Optional[str] = None
     export_token: Optional[str] = None
 

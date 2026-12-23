@@ -2,6 +2,7 @@
 import asyncio
 
 import httpx
+import httpx2
 import openai
 import pydantic
 import pytest
@@ -55,6 +56,8 @@ TRANSIENT = {
     "gemini 500": genai_errors.ServerError(500, {"error": {"message": "internal"}}),
     "gemini 429": genai_errors.ClientError(429, {"error": {"message": "quota"}}),
     "httpx read timeout": httpx.ReadTimeout("slow", request=REQUEST),
+    "gemini dropped connection": httpx2.RemoteProtocolError("server disconnected"),
+    "gemini read timeout": httpx2.ReadTimeout("slow"),
     "asyncio timeout": asyncio.TimeoutError(),
     "retried timeout": wrapped_in_tenacity(openai.APITimeoutError(request=REQUEST)),
     "wrapped 502": wrapped_in_plain_exception(status_error(openai.InternalServerError, 502)),

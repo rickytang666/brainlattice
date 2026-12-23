@@ -6,6 +6,7 @@ from sqlalchemy.orm.attributes import flag_modified
 from db.session import get_db
 from db import models
 from core.dependencies import get_user_context, UserContext
+from core.llm_key import require_llm_key
 from services import export_hold
 
 logger = logging.getLogger(__name__)
@@ -28,6 +29,7 @@ async def trigger_obsidian_export(
         if not project:
             raise HTTPException(status_code=404, detail="project not found")
 
+        llm = require_llm_key(context.llm)
         hold_token = export_hold.acquire(db, project_id)
         if hold_token is None:
             # a double click or a second client: report the running export instead of starting another chain
@@ -55,9 +57,7 @@ async def trigger_obsidian_export(
         await orchestrator.trigger_export(
             project_id=project_id,
             user_id=context.user_id,
-            gemini_key=context.gemini_key,
-            openai_key=context.openai_key,
-            openrouter_key=context.openrouter_key,
+            llm=llm,
             background_tasks=background_tasks,
             hold_token=hold_token,
         )

@@ -15,7 +15,7 @@ logger = logging.getLogger(__name__)
 CLERK_ID_PREFIX = "user_"
 
 # byok credentials: never written to job state, never returned by an endpoint
-BYOK_FIELDS = ("gemini_key", "openai_key", "openrouter_key")
+BYOK_FIELDS = ("llm_api_key", "gemini_key", "openai_key", "openrouter_key")
 
 _jwk_client: Optional[PyJWKClient] = None
 _JWKS_PATH = "/.well-known/jwks.json"

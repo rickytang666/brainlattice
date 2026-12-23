@@ -112,8 +112,8 @@ _For full setup details, see the specific READMEs in `/frontend` and `/backend`.
 Create a `.env` in `backend/` with your API keys and DB URL ([Neon PostgreSQL](https://neon.tech/) required, make sure to enable pooled connections):
 
 ```bash
-GEMINI_API_KEY=your_gemini_key_here
-OPENROUTER_API_KEY=your_openrouter_key_here
+LLM_PROVIDER=openrouter
+LLM_API_KEY=your_api_key_here
 DATABASE_URL=your_db_url_here
 ```
 
