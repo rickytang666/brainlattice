@@ -9,6 +9,7 @@ from sqlalchemy.orm.attributes import flag_modified
 from db.session import SessionLocal
 from db import models
 from core.errors import RETRYING_MESSAGE, UserFacingError, describe_error, is_transient, provider_status, rate_limit
+from core.llm_key import LLMKey, require_llm_key
 from services import export_hold
 from services.embedding_service import EmbeddingService
 from services.llm.note_service import NodeNoteService
@@ -18,7 +19,7 @@ logger = logging.getLogger(__name__)
 # each attempt already includes the note service's own retries
 MAX_NOTE_ATTEMPTS = 2
 LEGACY_FAILED_NOTE_PREFIX = "failed to generate note for "
-# ~32 requests in flight stays far below gemini paid-tier rate limits
+# ~32 requests in flight stays far below paid-tier rate limits; lower tiers get 429s, which pause every note
 NOTE_CONCURRENCY = 32
 # bounds the upfront embedding and retrieval a round does before its notes start
 NOTE_ROUND_SIZE = 200
@@ -65,9 +66,7 @@ class ExportProcessor:
         self, 
         project_id: str, 
         user_id: str, 
-        gemini_key: str, 
-        openai_key: Optional[str] = None,
-        openrouter_key: Optional[str] = None,
+        llm: Optional[LLMKey],
         retry_pending: bool = False,
         hold_token: Optional[str] = None,
         attempt: int = 0,
@@ -81,10 +80,8 @@ class ExportProcessor:
         self.attempt = attempt
         self._hold: Optional[str] = None
         self.user_id = user_id
-        self.gemini_key = gemini_key
-        self.openai_key = openai_key
-        self.openrouter_key = openrouter_key
-        self.note_service = NodeNoteService(gemini_key=gemini_key)
+        self.llm = require_llm_key(llm)
+        self.note_service = NodeNoteService(self.llm)
         # seconds per phase of the latest process() call
         self.timings: Dict[str, float] = {}
         self._notes_started = 0
@@ -399,9 +396,7 @@ class ExportProcessor:
         await orchestrator.trigger_export(
             project_id=self.project_id,
             user_id=self.user_id,
-            gemini_key=self.gemini_key,
-            openai_key=self.openai_key,
-            openrouter_key=self.openrouter_key,
+            llm=self.llm,
             hold_token=hold_token,
         )
 

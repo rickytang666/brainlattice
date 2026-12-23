@@ -14,6 +14,7 @@ from sqlalchemy.exc import DataError
 
 from core.dependencies import UserContext
 from core.errors import UserFacingError, to_http_error
+from core.llm_key import LLMKey
 from db import models
 from routers import export, ingest, project
 from services import task_orchestrator
@@ -49,7 +50,7 @@ def json_error():
 
 
 def ctx():
-    return UserContext(user_id=USER, is_anonymous=False, gemini_key="g", openrouter_key="r")
+    return UserContext(user_id=USER, is_anonymous=False, llm=LLMKey("openrouter", "k"))
 
 
 class TestMapping:
@@ -76,9 +77,9 @@ class TestMapping:
         assert to_http_error(openai.APITimeoutError(request=REQUEST), "x").status_code == 503
 
     def test_our_value_error_is_400(self):
-        err = to_http_error(ValueError("gemini_key is required"), "note generation")
+        err = to_http_error(ValueError("an api key is required"), "note generation")
         assert err.status_code == 400
-        assert "gemini_key is required" in err.detail
+        assert "an api key is required" in err.detail
 
     @pytest.mark.parametrize("make_error", [pydantic_error, json_error], ids=["pydantic", "json"])
     def test_value_error_subclass_text_not_echoed(self, make_error):
@@ -160,7 +161,7 @@ class TestRoutes:
 
     def test_rejected_provider_key_on_note_is_400(self, monkeypatch):
         class RejectingNotes:
-            def __init__(self, **kwargs):
+            def __init__(self, llm):
                 pass
 
             def prepare_contexts(self, project_id, concept_ids):

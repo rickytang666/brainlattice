@@ -7,6 +7,7 @@ from fastapi import HTTPException
 
 from core.auth import BYOK_FIELDS
 from core.dependencies import UserContext
+from core.llm_key import LLMKey
 from routers import ingest, project
 from schemas.project import ProjectTransferRequest
 from services import task_orchestrator
@@ -15,7 +16,8 @@ from services import task_orchestrator
 OWNER = "user_owner"
 OTHER = "user_other"
 ANON = str(uuid.uuid4())
-LEGACY_KEYS = {"gemini_key": "g", "openai_key": "o", "openrouter_key": "r"}
+LLM = LLMKey("anthropic", "new-key")
+STORED_KEYS = {"llm_api_key": "l", "gemini_key": "g", "openai_key": "o", "openrouter_key": "r"}
 
 
 class FakeJobs:
@@ -48,10 +50,18 @@ def ctx(user_id, anonymous=False, **keys):
 @pytest.fixture
 def jobs(monkeypatch):
     fake = FakeJobs(
-        {"job_1": {"id": "job_1", "status": "failed", "metadata": {"user_id": OWNER, "s3_key": "k", **LEGACY_KEYS}}}
+        {"job_1": {"id": "job_1", "status": "failed", "metadata": {"user_id": OWNER, "s3_key": "k", **STORED_KEYS}}}
     )
     monkeypatch.setattr(ingest, "get_job_service", lambda: fake)
     return fake
+
+
+@pytest.fixture(autouse=True)
+def accept_any_key(monkeypatch):
+    async def check(llm):
+        return llm
+
+    monkeypatch.setattr(ingest, "check_llm_key", check)
 
 
 class TestJobStatus:
@@ -89,12 +99,12 @@ class TestJobRetry:
         monkeypatch.setattr(task_orchestrator, "get_queue_service", lambda: queue)
         monkeypatch.setattr(task_orchestrator.settings, "WORKER_PUBLIC_URL", "https://worker.invalid")
 
-        caller = ctx(OWNER, gemini_key="g2", openrouter_key="r2")
-        asyncio.run(ingest.retry_ingest("job_1", background_tasks=None, context=caller))
+        response = asyncio.run(ingest.retry_ingest("job_1", background_tasks=None, context=ctx(OWNER, llm=LLM)))
 
         assert not set(BYOK_FIELDS) & set(jobs.jobs["job_1"]["metadata"])
-        assert queue.payloads[0]["gemini_key"] == "g2"
-        assert queue.payloads[0]["openrouter_key"] == "r2"
+        assert LLM.api_key not in str(jobs.jobs) + str(response)
+        assert queue.payloads[0]["llm_provider"] == "anthropic"
+        assert queue.payloads[0]["llm_api_key"] == LLM.api_key
 
 
 class FakeQuery:
@@ -201,12 +211,14 @@ class TestFinalizeUpload:
         request = ingest.FinalizeUploadRequest(project_id=str(uuid.uuid4()), s3_key="k", filename="f.pdf")
         return asyncio.run(ingest.finalize_upload(background_tasks=None, request=request, context=caller))
 
-    def test_owner_can_finalize(self, orchestrator, monkeypatch):
-        result = self.finalize(monkeypatch, Project(OWNER), ctx(OWNER))
-        assert result
+    def test_owner_can_finalize(self, orchestrator, jobs, monkeypatch):
+        owned = Project(OWNER)
+        result = self.finalize(monkeypatch, owned, ctx(OWNER, llm=LLM))
+        assert result["job_id"] in jobs.jobs
+        assert LLM.api_key not in str(jobs.jobs) + str(owned.project_metadata) + str(result)
 
     @pytest.mark.parametrize("project", [Project(OTHER), None], ids=["other-user", "missing"])
     def test_non_owner_gets_404(self, orchestrator, monkeypatch, project):
         with pytest.raises(HTTPException) as exc:
-            self.finalize(monkeypatch, project, ctx(OWNER))
+            self.finalize(monkeypatch, project, ctx(OWNER, llm=LLM))
         assert exc.value.status_code == 404

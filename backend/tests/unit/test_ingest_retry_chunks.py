@@ -7,6 +7,7 @@ import openai
 import pytest
 
 import core.logger  # noqa: F401  registers logger.success, which the pipeline calls
+from core.llm_key import LLMKey
 from db import models
 from schemas.graph import GraphData
 from services import ingestion_processor
@@ -126,7 +127,7 @@ class FakeConnector:
 
 
 class FakeValidator:
-    def __init__(self, openrouter_key=None):
+    def __init__(self, llm):
         pass
 
     async def get_invalid_concepts(self, ids):
@@ -134,7 +135,7 @@ class FakeValidator:
 
 
 class FakeOrphans:
-    def __init__(self, openrouter_key=None):
+    def __init__(self, llm):
         pass
 
     async def fix_degree_zero_nodes(self, graph):
@@ -166,7 +167,7 @@ def pipeline(monkeypatch):
     monkeypatch.setattr(ingestion_processor, "GraphPersistenceService", FakePersistence)
 
     def run(extraction_error=None):
-        async def extract(self, text, gemini_key=None, openrouter_key=None):
+        async def extract(self, text, llm):
             if extraction_error:
                 raise extraction_error
             return [], {"extraction_chunks": 1, "failed_chunks": 0}
@@ -175,8 +176,7 @@ def pipeline(monkeypatch):
         processor = ingestion_processor.IngestionProcessor(
             job_id=f"job-{uuid.uuid4()}",
             file_key=FILE_KEY,
-            gemini_key="test-key",
-            openrouter_key="test-key",
+            llm=LLMKey("anthropic", "test-key"),
             retry_pending=True,
         )
         return asyncio.run(processor.process())

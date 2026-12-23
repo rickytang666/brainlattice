@@ -1,6 +1,6 @@
 # brainlattice backend
 
-fastapi-based extraction engine. ingests pdfs, extracts unified knowledge graphs via per-chunk OpenRouter extraction, and stores the topological structures.
+fastapi-based extraction engine. ingests pdfs, extracts unified knowledge graphs via per-chunk LLM extraction, and stores the topological structures.
 
 ## local development
 
@@ -10,7 +10,7 @@ fastapi-based extraction engine. ingests pdfs, extracts unified knowledge graphs
   - **Local development:** Use a managed postgres database like [Neon](https://neon.tech) or a local Postgres instance. Create a database, configure `pgvector`, and set your connection string.
     - `DATABASE_URL=postgres://user:password@host/neondb?sslmode=require`
 
-**note:** no AI API keys are required in the backend environment _for the web app_. the frontend web app strictly uses keys provided by the client in the request headers (BYOK). **however**, if you want to run the local test script (`test_local_pipeline.py`), you must provide `GEMINI_API_KEY` and `OPENROUTER_API_KEY` in `backend/.env`.
+**note:** no AI API keys are required in the backend environment _for the web app_. the frontend web app strictly uses keys provided by the client in the request headers (BYOK). **however**, if you want to run the local test script (`test_local_pipeline.py`), you must provide `LLM_PROVIDER` (`anthropic`, `openai`, `gemini` or `openrouter`) and `LLM_API_KEY` in `backend/.env`.
 
 chunks are embedded on the server with `BAAI/bge-small-en-v1.5` through `fastembed`, so embeddings need no key. the first local run downloads the model (~70 MB) to fastembed's cache; the docker image ships with it.
 
@@ -100,7 +100,7 @@ it authenticates with workload identity federation (no key file) and reads:
 ## internal pipeline tracking
 
 1. **api (`ingest.py`)**: takes pdf -> dumps to storage -> enqueues async job.
-2. **processing (`ingestion_processor.py`)**: chunks + embeds -> extracts seed from headers (OpenRouter) -> per-chunk extraction (OpenRouter) -> entity resolution -> concept validation filter -> connects orphan components -> orphan link completion -> persists to postgres.
+2. **processing (`ingestion_processor.py`)**: chunks + embeds -> extracts seed from headers -> per-chunk extraction -> entity resolution -> concept validation filter -> connects orphan components -> orphan link completion -> persists to postgres.
 3. **persistence (`persistence_service.py`)**: commits nodes/links to postgres.
 4. **dead-letter sweeper (`internal.py`)**: manually sweep and kill stuck processing jobs by sending a POST request to `/api/internal/sweep-jobs` with header `x-internal-key: <INTERNAL_SECRET_KEY>`.
 
@@ -108,6 +108,6 @@ it authenticates with workload identity federation (no key file) and reads:
 
 - `main.py`: fastapi root
 - `core/config.py`: env var validation
-- `services/llm/`: seed extraction, chunk extraction (OpenRouter), concept validation, orphan link completion, note generation (Gemini).
-- `services/llm/model_resolver.py`: every llm model id as a Pydantic AI `provider:model` string; change one there to switch that step's model.
+- `services/llm/`: seed extraction, chunk extraction, concept validation, orphan link completion, note generation, all on the provider and key the request brings.
+- `services/llm/model_resolver.py`: every llm model id as a Pydantic AI `provider:model` string; each provider has one, used for every step.
 - `services/`: contains decoupled components (storage, job tracking, queueing) and the core processor logic.

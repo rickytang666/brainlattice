@@ -7,11 +7,13 @@ from fastapi import BackgroundTasks
 
 import core.logger  # noqa: F401 (installs logger.success, which the orchestrator calls)
 from export_harness import harness  # noqa: F401 (harness is a fixture)
+from core.llm_key import LLMKey
+from routers import worker
 from services import export_processor, ingestion_processor, task_orchestrator, task_runner
 from services.export_processor import ExportProcessor
 from services.task_orchestrator import TaskOrchestrator
 
-KEYS = {"gemini_key": "g", "openai_key": None, "openrouter_key": "r"}
+LLM = LLMKey("anthropic", "k")
 
 
 class FakeQueue:
@@ -89,7 +91,7 @@ def exports(monkeypatch):
 
 
 def trigger_export(orchestrator, background_tasks=None):
-    return orchestrator.trigger_export(project_id="p1", user_id="u", background_tasks=background_tasks, **KEYS)
+    return orchestrator.trigger_export(project_id="p1", user_id="u", background_tasks=background_tasks, llm=LLM)
 
 
 async def drain_local_tasks():
@@ -106,7 +108,8 @@ class TestQueue:
 
         assert msg_id == "task_1"
         assert queue.payloads == [
-            {"action": "prepare_export", "project_id": "p1", "user_id": "u", "export_token": None, **KEYS}
+            {"action": "prepare_export", "project_id": "p1", "user_id": "u", "export_token": None,
+             "llm_provider": "anthropic", "llm_api_key": "k"}
         ]
         assert background.tasks == []
         assert exports.runs == []
@@ -122,7 +125,7 @@ class TestLocalFallback:
 
         asyncio.run(background())
         assert exports.runs == [
-            {"project_id": "p1", "user_id": "u", "retry_pending": False, "hold_token": None, "attempt": 0, **KEYS}
+            {"project_id": "p1", "user_id": "u", "retry_pending": False, "hold_token": None, "attempt": 0, "llm": LLM}
         ]
 
     def test_without_a_request_the_task_runs_on_the_loop(self, configure, exports):
@@ -150,7 +153,7 @@ class TestLocalFallback:
         background = BackgroundTasks()
         orchestrator = configure(None)
 
-        asyncio.run(orchestrator.retry_ingestion("job_1", background_tasks=background, user_id="u", **KEYS))
+        asyncio.run(orchestrator.retry_ingestion("job_1", background_tasks=background, user_id="u", llm=LLM))
         asyncio.run(background())
 
         assert jobs.jobs["job_1"]["status"] == "failed"
@@ -173,13 +176,34 @@ class TestSelfEnqueue:
         assert recorder.runs == [{
             "project_id": processor.project_id,
             "user_id": "u",
-            "gemini_key": "test-key",
-            "openai_key": None,
-            "openrouter_key": None,
+            "llm": processor.llm,
             "retry_pending": False,
             "hold_token": "next-token",
             "attempt": 0,
         }]
+
+
+class TestQueuedTaskKeys:
+    @pytest.mark.parametrize(
+        "fields,expected",
+        [
+            ({"llm_provider": "openai", "llm_api_key": "k"}, LLMKey("openai", "k")),
+            # queued by a build that sent one key per provider
+            ({"gemini_key": "g", "openai_key": None, "openrouter_key": "r"}, LLMKey("openrouter", "r")),
+            ({"gemini_key": "g", "openai_key": None, "openrouter_key": None}, LLMKey("gemini", "g")),
+        ],
+        ids=["new", "old-both", "old-gemini"],
+    )
+    @pytest.mark.parametrize("action", ["ingest", "prepare_export"])
+    def test_worker_route_reads_new_and_old_payloads(self, exports, monkeypatch, action, fields, expected):
+        ingests = Recorder()
+        monkeypatch.setattr(ingestion_processor, "IngestionProcessor", ingests)
+        task = worker.WorkerTask(action=action, job_id="j", file_key="f", project_id="p", **fields)
+
+        result = asyncio.run(worker.run_task(task, authorized=True, retry_count=None))
+
+        assert result["status"] == "completed"
+        assert [run["llm"] for run in ingests.runs + exports.runs] == [expected]
 
 
 class TestEntryPoints:
@@ -192,14 +216,14 @@ class TestEntryPoints:
     def test_ingest_paths_share_one_payload_shape(self, configure, dispatched):
         orchestrator = configure(FakeQueue())
 
-        asyncio.run(orchestrator.init_ingestion("a.pdf", b"%PDF", project_id="p1", user_id="u", **KEYS))
-        asyncio.run(orchestrator.retry_ingestion("job_1", user_id="u", **KEYS))
+        asyncio.run(orchestrator.init_ingestion("a.pdf", b"%PDF", project_id="p1", user_id="u", llm=LLM))
+        asyncio.run(orchestrator.retry_ingestion("job_1", user_id="u", llm=LLM))
 
         assert [p["action"] for p in dispatched] == ["ingest", "ingest"]
         assert dispatched[0].keys() == dispatched[1].keys()
         assert dispatched[1]["job_id"] == "job_1"
         assert dispatched[1]["file_key"] == "uploads/a.pdf"
-        assert all(p["gemini_key"] == "g" and p["user_id"] == "u" for p in dispatched)
+        assert all((p["llm_provider"], p["llm_api_key"]) == ("anthropic", "k") and p["user_id"] == "u" for p in dispatched)
 
     def test_export_dispatched_once(self, configure, dispatched):
         asyncio.run(trigger_export(configure(FakeQueue())))

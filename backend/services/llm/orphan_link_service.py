@@ -1,5 +1,5 @@
 """
-orphanlinkservice: fix degree-0 nodes by suggesting related concepts via cheap openrouter model.
+orphanlinkservice: fix degree-0 nodes by suggesting related concepts via llm.
 """
 import json
 import logging
@@ -8,7 +8,8 @@ from typing import Dict, List, Set
 from tenacity import retry, wait_exponential, stop_after_attempt
 
 from schemas.graph import GraphData
-from services.llm.model_resolver import ORPHAN_LINK_MODEL, text_agent
+from core.llm_key import LLMKey
+from services.llm.model_resolver import text_agent
 from services.llm.prompt_service import get_prompt_service
 
 logger = logging.getLogger(__name__)
@@ -16,17 +17,15 @@ logger = logging.getLogger(__name__)
 
 class OrphanLinkService:
     """
-    suggests outbound + inbound links for degree-0 nodes using cheap openrouter model.
+    suggests outbound + inbound links for degree-0 nodes.
     only runs for nodes with 0 outbound and 0 inbound links.
     no rag — uses canonical list only.
     """
 
     MAX_LINKS_PER_DIRECTION = 5
 
-    def __init__(self, openrouter_key: str):
-        if not openrouter_key:
-            raise ValueError("OpenRouter API key required for OrphanLinkService.")
-        self._agent = text_agent(ORPHAN_LINK_MODEL, openrouter_key)
+    def __init__(self, llm: LLMKey):
+        self._agent = text_agent(llm)
         self.prompts = get_prompt_service()
 
     async def fix_degree_zero_nodes(self, graph_data: GraphData) -> GraphData:

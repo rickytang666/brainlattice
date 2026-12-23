@@ -4,18 +4,20 @@ import asyncio
 
 import pytest
 
+from core.llm_key import LLMKey
 from schemas.graph import GraphData
 from services import ingestion_processor
 from services.llm.chunk_extractor import ChunkExtractor, ExtractionParseError
 from services.llm.seed_extractor import SeedExtractor
 from services.llm.utils import strip_code_fence
 
+LLM = LLMKey("openrouter", "test-key")
 GRAPH_JSON = '{"nodes": [{"id": "stroma", "outbound_links": ["thylakoid"]}]}'
 
 
 @pytest.fixture
 def chunk_extractor():
-    return ChunkExtractor(openrouter_key="test-key")
+    return ChunkExtractor(LLM)
 
 
 class TestStripCodeFence:
@@ -50,7 +52,7 @@ class TestChunkExtractorParsing:
 
 class TestSeedExtractorParsing:
     def test_unclosed_fence_parses(self):
-        seeds = SeedExtractor(openrouter_key="test-key")._parse_json_array('```json\n["stroma", "grana"]')
+        seeds = SeedExtractor(LLM)._parse_json_array('```json\n["stroma", "grana"]')
         assert seeds == ["stroma", "grana"]
 
 
@@ -79,7 +81,7 @@ class FakeChunk:
 
 def run_extraction(monkeypatch, chunk_texts, fail_on):
     class FakeExtractor:
-        def __init__(self, openrouter_key):
+        def __init__(self, llm):
             pass
 
         async def extract_from_chunk(self, text, seed_list=None):
@@ -92,7 +94,7 @@ def run_extraction(monkeypatch, chunk_texts, fail_on):
         ingestion_processor, "create_extraction_chunks", lambda *a, **kw: [FakeChunk(t) for t in chunk_texts]
     )
     processor = object.__new__(ingestion_processor.IngestionProcessor)
-    return asyncio.run(processor._run_graph_extraction("no headers here", openrouter_key="k"))
+    return asyncio.run(processor._run_graph_extraction("no headers here", LLM))
 
 
 class TestFailedChunksCounted:

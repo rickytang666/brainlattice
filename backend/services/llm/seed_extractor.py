@@ -1,6 +1,5 @@
 """
 SeedExtractor: extract canonical concept IDs from document headers.
-Uses OpenRouter (cheap model). OpenRouter key is REQUIRED (no fallback).
 """
 import json
 import logging
@@ -8,7 +7,8 @@ from typing import List
 
 from tenacity import retry, wait_exponential, stop_after_attempt
 
-from services.llm.model_resolver import SEED_EXTRACTION_MODEL, text_agent
+from core.llm_key import LLMKey
+from services.llm.model_resolver import text_agent
 from services.llm.prompt_service import get_prompt_service
 from services.llm.utils import strip_code_fence
 
@@ -18,16 +18,10 @@ logger = logging.getLogger(__name__)
 class SeedExtractor:
     """
     extracts a canonical concept id list from document headers (h1/h2/h3).
-    requires openrouter api key (byok). no fallback.
     """
 
-    def __init__(self, openrouter_key: str):
-        if not openrouter_key:
-            raise ValueError(
-                "OpenRouter API key is required for SeedExtractor. "
-                "There is no fallback. Add it via config (web app or CLI)."
-            )
-        self._agent = text_agent(SEED_EXTRACTION_MODEL, openrouter_key)
+    def __init__(self, llm: LLMKey):
+        self._agent = text_agent(llm)
         self.prompts = get_prompt_service()
 
     async def extract_seed_from_headers(self, header_text: str) -> List[str]:

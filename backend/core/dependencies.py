@@ -12,6 +12,8 @@ from core.auth import (
     is_anonymous_id,
     verify_clerk_token,
 )
+from core.errors import UserFacingError
+from core.llm_key import LLMKey, read_llm_key
 
 logger = logging.getLogger(__name__)
 
@@ -19,9 +21,7 @@ logger = logging.getLogger(__name__)
 class UserContext(BaseModel):
     user_id: str
     is_anonymous: bool = True
-    gemini_key: Optional[str] = None
-    openai_key: Optional[str] = None
-    openrouter_key: Optional[str] = None
+    llm: Optional[LLMKey] = None
 
 
 def _bearer_token(authorization: Optional[str]) -> Optional[str]:
@@ -43,8 +43,9 @@ def _unverified_sub(token: str) -> Optional[str]:
 def get_user_context(
     authorization: Optional[str] = Header(None, alias="Authorization"),
     x_user_id: Optional[str] = Header(None, alias="X-User-Id"),
+    x_llm_provider: Optional[str] = Header(None, alias="X-LLM-Provider"),
+    x_llm_key: Optional[str] = Header(None, alias="X-LLM-API-Key"),
     x_gemini_key: Optional[str] = Header(None, alias="X-Gemini-API-Key"),
-    x_openai_key: Optional[str] = Header(None, alias="X-OpenAI-API-Key"),
     x_openrouter_key: Optional[str] = Header(None, alias="X-OpenRouter-API-Key"),
 ) -> UserContext:
     """resolve the caller's identity.
@@ -52,11 +53,10 @@ def get_user_context(
     a verified token's `sub` wins and X-User-Id is ignored; without a token only a
     uuid is accepted, so a clerk id is never assertable by header alone.
     """
-    byok_keys = {
-        "gemini_key": x_gemini_key,
-        "openai_key": x_openai_key,
-        "openrouter_key": x_openrouter_key,
-    }
+    try:
+        llm = read_llm_key(x_llm_provider, x_llm_key, gemini_key=x_gemini_key, openrouter_key=x_openrouter_key)
+    except UserFacingError as e:
+        raise HTTPException(status_code=400, detail=str(e))
 
     token = _bearer_token(authorization)
     if token and not clerk_configured():
@@ -68,20 +68,20 @@ def get_user_context(
         except InvalidToken as e:
             logger.warning(f"rejected bearer token: {e}")
             raise HTTPException(status_code=401, detail="invalid or expired session")
-        return UserContext(user_id=claims["sub"], is_anonymous=False, **byok_keys)
+        return UserContext(user_id=claims["sub"], is_anonymous=False, llm=llm)
 
     if not x_user_id:
         raise HTTPException(status_code=401, detail="missing credentials")
 
     if is_anonymous_id(x_user_id):
-        return UserContext(user_id=x_user_id, is_anonymous=True, **byok_keys)
+        return UserContext(user_id=x_user_id, is_anonymous=True, llm=llm)
 
     # non-uuid id with no token: tolerated only when clerk is unconfigured (local dev)
     if not clerk_configured():
         logger.warning(
             f"clerk not configured; accepting unverified user id '{x_user_id}'"
         )
-        return UserContext(user_id=x_user_id, is_anonymous=True, **byok_keys)
+        return UserContext(user_id=x_user_id, is_anonymous=True, llm=llm)
 
     is_impersonation_attempt = x_user_id.startswith(CLERK_ID_PREFIX)
     raise HTTPException(

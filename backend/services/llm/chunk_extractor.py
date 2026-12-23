@@ -1,5 +1,5 @@
 """
-chunkextractor: extract graphdata (nodes/edges) from a text chunk using openrouter.
+chunkextractor: extract graphdata (nodes/edges) from a text chunk.
 per-chunk extraction with seed list for cross-chunk linking.
 """
 import json
@@ -10,7 +10,8 @@ from tenacity import retry, wait_exponential, stop_after_attempt
 
 from pydantic import ValidationError
 from schemas.graph import GraphData
-from services.llm.model_resolver import CHUNK_EXTRACTION_MODEL, text_agent
+from core.llm_key import LLMKey
+from services.llm.model_resolver import text_agent
 from services.llm.prompt_service import get_prompt_service
 from services.llm.utils import strip_code_fence
 
@@ -23,17 +24,11 @@ class ExtractionParseError(ValueError):
 
 class ChunkExtractor:
     """
-    extracts raw nodes/edges from a text chunk using openrouter (cheap model).
-    requires openrouter api key (byok). uses seed list for cross-chunk link consistency.
+    extracts raw nodes/edges from a text chunk. uses seed list for cross-chunk link consistency.
     """
 
-    def __init__(self, openrouter_key: str):
-        if not openrouter_key:
-            raise ValueError(
-                "OpenRouter API key is required for ChunkExtractor. "
-                "Add it via config (web app or CLI)."
-            )
-        self._agent = text_agent(CHUNK_EXTRACTION_MODEL, openrouter_key)
+    def __init__(self, llm: LLMKey):
+        self._agent = text_agent(llm)
         self.prompts = get_prompt_service()
 
     async def extract_from_chunk(

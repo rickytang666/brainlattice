@@ -6,6 +6,7 @@ from fastapi import HTTPException
 
 from core.auth import is_anonymous_id
 from core.dependencies import get_user_context
+from core.llm_key import LLMKey
 
 
 ANON = str(uuid.uuid4())
@@ -17,8 +18,9 @@ def resolve(**overrides):
     kwargs = {
         "authorization": None,
         "x_user_id": None,
+        "x_llm_provider": None,
+        "x_llm_key": None,
         "x_gemini_key": None,
-        "x_openai_key": None,
         "x_openrouter_key": None,
     }
     kwargs.update(overrides)
@@ -48,14 +50,50 @@ class TestAnonymousCallers:
             resolve()
         assert exc.value.status_code == 401
 
-    def test_byok_keys_pass_through(self):
-        ctx = resolve(
-            x_user_id=ANON,
-            x_gemini_key="g",
-            x_openai_key="o",
-            x_openrouter_key="r",
-        )
-        assert (ctx.gemini_key, ctx.openai_key, ctx.openrouter_key) == ("g", "o", "r")
+
+class TestLLMKeyHeaders:
+    @pytest.mark.parametrize("provider", ["anthropic", "openai", "gemini", "openrouter"])
+    def test_provider_and_key_pass_through(self, provider):
+        assert resolve(x_user_id=ANON, x_llm_provider=provider, x_llm_key="k").llm == LLMKey(provider, "k")
+
+    def test_no_key_headers_means_no_key(self):
+        assert resolve(x_user_id=ANON).llm is None
+
+    def test_a_provider_picked_without_a_key_yet_is_not_an_error(self):
+        assert resolve(x_user_id=ANON, x_llm_provider="openai").llm is None
+
+    @pytest.mark.parametrize("key", ["k", None])
+    def test_unknown_provider_is_400_naming_the_supported_ones(self, key):
+        with pytest.raises(HTTPException) as exc:
+            resolve(x_user_id=ANON, x_llm_provider="mistral", x_llm_key=key)
+        assert exc.value.status_code == 400
+        for name in ("anthropic", "openai", "gemini", "openrouter"):
+            assert name in exc.value.detail
+
+    def test_key_without_a_provider_is_400_and_not_echoed(self):
+        with pytest.raises(HTTPException) as exc:
+            resolve(x_user_id=ANON, x_llm_key="secret-key")
+        assert exc.value.status_code == 400
+        assert "secret-key" not in exc.value.detail
+
+    @pytest.mark.parametrize(
+        "old,expected",
+        [
+            ({"x_gemini_key": "g", "x_openrouter_key": "r"}, LLMKey("openrouter", "r")),
+            ({"x_openrouter_key": "r"}, LLMKey("openrouter", "r")),
+            ({"x_gemini_key": "g"}, LLMKey("gemini", "g")),
+        ],
+        ids=["both", "openrouter", "gemini"],
+    )
+    def test_old_headers_still_work(self, old, expected):
+        assert resolve(x_user_id=ANON, **old).llm == expected
+
+    def test_new_headers_win_over_old_ones(self):
+        ctx = resolve(x_user_id=ANON, x_llm_provider="anthropic", x_llm_key="k", x_openrouter_key="r")
+        assert ctx.llm == LLMKey("anthropic", "k")
+
+    def test_key_is_not_in_the_repr(self):
+        assert "secret-key" not in repr(resolve(x_user_id=ANON, x_llm_provider="openai", x_llm_key="secret-key"))
 
 
 class TestImpersonation:

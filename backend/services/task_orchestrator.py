@@ -9,6 +9,7 @@ from services.job_service import get_job_service
 from services.queue_service import get_queue_service
 from core.auth import BYOK_FIELDS
 from core.config import get_settings
+from core.llm_key import LLMKey
 
 settings = get_settings()
 logger = logging.getLogger(__name__)
@@ -21,15 +22,13 @@ class ProjectNotFound(Exception):
 _local_tasks: Set[asyncio.Task] = set()
 
 
-def _ingest_payload(job_id, file_key, user_id, gemini_key, openai_key, openrouter_key) -> Dict[str, Any]:
+def _ingest_payload(job_id, file_key, user_id, llm: LLMKey) -> Dict[str, Any]:
     return {
         "job_id": job_id,
         "file_key": file_key,
         "action": "ingest",
-        "gemini_key": gemini_key,
-        "openai_key": openai_key,
-        "openrouter_key": openrouter_key,
         "user_id": user_id,
+        **llm.payload_fields(),
     }
 
 
@@ -119,10 +118,8 @@ class TaskOrchestrator:
         project_id: str,
         s3_key: str,
         filename: str,
+        llm: LLMKey,
         user_id: Optional[str] = None,
-        gemini_key: Optional[str] = None,
-        openai_key: Optional[str] = None,
-        openrouter_key: Optional[str] = None,
         background_tasks: Optional[Any] = None
     ) -> Dict[str, Any]:
         """
@@ -161,7 +158,7 @@ class TaskOrchestrator:
         )
         
         msg_id = self._dispatch(
-            _ingest_payload(job_id, s3_key, user_id, gemini_key, openai_key, openrouter_key),
+            _ingest_payload(job_id, s3_key, user_id, llm),
             background_tasks,
         )
         
@@ -176,12 +173,10 @@ class TaskOrchestrator:
         self, 
         filename: str, 
         content: bytes, 
+        llm: LLMKey,
         project_id: Optional[str] = None, 
         background_tasks: Optional[Any] = None,
         user_id: Optional[str] = None,
-        gemini_key: Optional[str] = None,
-        openai_key: Optional[str] = None,
-        openrouter_key: Optional[str] = None
     ) -> Dict[str, Any]:
         """
         initializes ingestion process for a new file
@@ -237,7 +232,7 @@ class TaskOrchestrator:
             )
             
             msg_id = self._dispatch(
-                _ingest_payload(job_id, s3_key, user_id, gemini_key, openai_key, openrouter_key),
+                _ingest_payload(job_id, s3_key, user_id, llm),
                 background_tasks,
             )
             
@@ -255,11 +250,9 @@ class TaskOrchestrator:
     async def retry_ingestion(
         self, 
         job_id: str, 
+        llm: LLMKey,
         background_tasks: Optional[Any] = None,
         user_id: Optional[str] = None,
-        gemini_key: Optional[str] = None,
-        openai_key: Optional[str] = None,
-        openrouter_key: Optional[str] = None
     ) -> Dict[str, Any]:
         """
         re-triggers ingestion for an existing job ID
@@ -277,12 +270,6 @@ class TaskOrchestrator:
             if not s3_key:
                 raise ValueError(f"missing s3_key in job {job_id} metadata")
 
-            # keys are never persisted, so a retry must carry fresh ones.
-            if not gemini_key or not openrouter_key:
-                raise ValueError(
-                    "api keys are required to retry a job. they are not stored server-side."
-                )
-
             if user_id:
                 metadata["user_id"] = user_id
             # scrub keys left by jobs created before they stopped being stored
@@ -295,9 +282,7 @@ class TaskOrchestrator:
             self.jobs.update_progress(job_id, "pending", 0)
             
             msg_id = self._dispatch(
-                _ingest_payload(
-                    job_id, s3_key, metadata.get("user_id"), gemini_key, openai_key, openrouter_key
-                ),
+                _ingest_payload(job_id, s3_key, metadata.get("user_id"), llm),
                 background_tasks,
             )
             
@@ -316,9 +301,7 @@ class TaskOrchestrator:
         self, 
         project_id: str, 
         user_id: str,
-        gemini_key: str,
-        openai_key: str = None,
-        openrouter_key: str = None,
+        llm: LLMKey,
         background_tasks: Optional[Any] = None,
         hold_token: Optional[str] = None,
     ) -> str:
@@ -330,9 +313,7 @@ class TaskOrchestrator:
                 "action": "prepare_export",
                 "project_id": project_id,
                 "user_id": user_id,
-                "gemini_key": gemini_key,
-                "openai_key": openai_key,
-                "openrouter_key": openrouter_key,
+                **llm.payload_fields(),
                 # the export hold this step may claim; see services.export_hold
                 "export_token": hold_token,
             }

@@ -3,6 +3,7 @@ from core.errors import to_http_error
 from core.auth import BYOK_FIELDS
 from core.dependencies import get_user_context, UserContext
 from services.job_service import get_job_service
+from services.llm.key_check import check_llm_key
 
 from core.config import get_settings
 from schemas.ingest import RequestUploadRequest, FinalizeUploadRequest
@@ -17,6 +18,8 @@ async def request_upload(
 ):
     """Phase 1: Get presigned URL for direct upload to R2"""
     try:
+        # before the project row exists, so a bad key leaves nothing behind
+        await check_llm_key(context.llm)
         from services.task_orchestrator import TaskOrchestrator
         orchestrator = TaskOrchestrator()
         result = await orchestrator.request_ingestion(
@@ -37,6 +40,7 @@ async def finalize_upload(
     from services.task_orchestrator import ProjectNotFound, TaskOrchestrator
 
     try:
+        llm = await check_llm_key(context.llm)
         orchestrator = TaskOrchestrator()
         result = await orchestrator.finalize_ingestion(
             project_id=request.project_id,
@@ -44,9 +48,7 @@ async def finalize_upload(
             filename=request.filename,
             background_tasks=background_tasks,
             user_id=context.user_id,
-            gemini_key=context.gemini_key,
-            openai_key=context.openai_key,
-            openrouter_key=context.openrouter_key
+            llm=llm
         )
         return result
     except ProjectNotFound:
@@ -75,15 +77,14 @@ async def upload_file(
                 status_code=400, 
                 detail="file too large. please split pdfs over 25mb to prevent processing timeouts."
             )
-            
+
+        llm = await check_llm_key(context.llm)
         result = await orchestrator.init_ingestion(
             file.filename, 
             content, 
             background_tasks=background_tasks,
             user_id=context.user_id,
-            gemini_key=context.gemini_key,
-            openai_key=context.openai_key,
-            openrouter_key=context.openrouter_key
+            llm=llm
         )
         
         return result
@@ -121,15 +122,14 @@ async def retry_ingest(
     # retry rewrites the job's user_id to the caller, so it must check ownership first
     _get_owned_job(job_id, context.user_id)
     try:
+        llm = await check_llm_key(context.llm)
         from services.task_orchestrator import TaskOrchestrator
         orchestrator = TaskOrchestrator()
         result = await orchestrator.retry_ingestion(
             job_id, 
             background_tasks=background_tasks,
             user_id=context.user_id,
-            gemini_key=context.gemini_key,
-            openai_key=context.openai_key,
-            openrouter_key=context.openrouter_key
+            llm=llm
         )
         return result
     except ValueError as e:

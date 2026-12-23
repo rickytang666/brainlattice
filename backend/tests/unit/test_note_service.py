@@ -5,6 +5,7 @@ from pydantic_ai import Agent
 from pydantic_ai.messages import ModelResponse, TextPart
 from pydantic_ai.models.function import FunctionModel
 
+from core.llm_key import LLMKey
 from services.llm import note_service
 from services.llm.note_service import NO_CONTEXT, NodeNoteService
 
@@ -41,7 +42,7 @@ class FakeSession:
 
 
 def service(monkeypatch, rows=(), note_text=""):
-    svc = NodeNoteService(gemini_key="test-key")
+    svc = NodeNoteService(LLMKey("gemini", "test-key"))
     svc.embedder = FakeEmbedder()
     svc.agent = Agent(FunctionModel(lambda messages, info: ModelResponse(parts=[TextPart(note_text)])))
     session = FakeSession(list(rows))
