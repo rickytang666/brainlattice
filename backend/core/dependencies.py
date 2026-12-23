@@ -45,8 +45,6 @@ def get_user_context(
     x_user_id: Optional[str] = Header(None, alias="X-User-Id"),
     x_llm_provider: Optional[str] = Header(None, alias="X-LLM-Provider"),
     x_llm_key: Optional[str] = Header(None, alias="X-LLM-API-Key"),
-    x_gemini_key: Optional[str] = Header(None, alias="X-Gemini-API-Key"),
-    x_openrouter_key: Optional[str] = Header(None, alias="X-OpenRouter-API-Key"),
 ) -> UserContext:
     """resolve the caller's identity.
 
@@ -54,7 +52,7 @@ def get_user_context(
     uuid is accepted, so a clerk id is never assertable by header alone.
     """
     try:
-        llm = read_llm_key(x_llm_provider, x_llm_key, gemini_key=x_gemini_key, openrouter_key=x_openrouter_key)
+        llm = read_llm_key(x_llm_provider, x_llm_key)
     except UserFacingError as e:
         raise HTTPException(status_code=400, detail=str(e))
 
