@@ -13,15 +13,19 @@ export function KeysSpotlight({ targetSelector, onDismiss }: KeysSpotlightProps)
   useEffect(() => {
     const target = document.querySelector(targetSelector);
     if (!target) return;
-    const measure = () => setRect(target.getBoundingClientRect());
+    let settled = false;
+    const measure = () => {
+      if (settled) setRect(target.getBoundingClientRect());
+    };
 
     // the sign in button loads late and pushes the target sideways, which only its parent's size reveals
     const observer = new ResizeObserver(measure);
+    observer.observe(target.parentElement ?? target);
+    window.addEventListener("resize", measure);
     // wait to ensure all initial UI animations (like Navbar sliding in) complete
     const tId = window.setTimeout(() => {
+      settled = true;
       measure();
-      observer.observe(target.parentElement ?? target);
-      window.addEventListener("resize", measure);
     }, 1200);
 
     return () => {
