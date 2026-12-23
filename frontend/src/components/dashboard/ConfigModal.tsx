@@ -102,8 +102,9 @@ function ConfigForm({ onClose, onConfigSaved }: ConfigFormProps) {
             )}
           </div>
           <p className="text-xs text-muted-foreground mt-4 mb-6 leading-relaxed">
-            Your API key is stored in your browser and sent to our server with
-            your requests. It is never saved there.{" "}
+            Your API key is stored in your browser and sent to our server only
+            when you upload a PDF, open a note or export. It is kept there
+            only while a job runs.{" "}
             <span className="text-amber-500/80 font-medium tracking-wide">
               Clearing your browser cache will remove this key and your
               anonymous project history.

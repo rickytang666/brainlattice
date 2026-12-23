@@ -37,7 +37,7 @@ BrainLattice reads the PDF and does all of it automatically: extracts concepts, 
 - **Source-grounded Notes**: Every note is synthesized from actual source chunks—more relevant and no hallucinations.
 - **Concept Hierarchy**: Ancestors (prerequisites) and descendants for every node.
 - **CLI Workflow**: `brainlattice` -> `config` -> `gen path/to/pdf` — done.
-- **BYOK**: API keys stay in-memory. Never stored.
+- **BYOK**: Our server keeps your API key only while a job runs, never in the database.
 
 ## Tech Stack
 

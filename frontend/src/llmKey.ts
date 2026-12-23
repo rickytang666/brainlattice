@@ -57,7 +57,7 @@ export function providerInfo(id: Provider): ProviderInfo {
   return PROVIDERS.find((p) => p.id === id)!;
 }
 
-// pasted keys can carry invisible characters, and Headers.set throws on non-latin ones, failing every request
+// pasted keys can carry invisible characters, and Headers.set throws on non-latin ones, failing every request that carries the key
 export function cleanKey(value: string | null): string {
   return (value ?? "").replace(/[^\x21-\x7e]/g, "");
 }

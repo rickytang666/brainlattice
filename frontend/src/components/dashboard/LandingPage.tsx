@@ -10,7 +10,7 @@ import {
   IconCheck,
 } from "@tabler/icons-react";
 import { useSafeAuth } from "../../hooks/useSafeAuth";
-import { API_BASE, CLI_COPY_COUNTED_KEY, apiFetch } from "../../config";
+import { API_BASE, CLI_COPY_COUNTED_KEY, apiFetch, apiFetchWithLLMKey } from "../../config";
 import { ObsidianLogo } from "../Logo";
 
 // a localStorage failure (private mode, blocked storage) counts the copy rather than dropping it
@@ -158,7 +158,7 @@ export default function LandingPage() {
 
     try {
       // request pre-signed url and pre-allocate project
-      const requestRes = await apiFetch(
+      const requestRes = await apiFetchWithLLMKey(
         `${API_BASE}/ingest/request-upload`,
         {
           method: "POST",
@@ -182,7 +182,7 @@ export default function LandingPage() {
         throw new Error("failed to upload file to processing engine");
 
       // finalize and trigger worker
-      const res = await apiFetch(
+      const res = await apiFetchWithLLMKey(
         `${API_BASE}/ingest/finalize-upload`,
         {
           method: "POST",
