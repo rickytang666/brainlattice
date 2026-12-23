@@ -8,6 +8,7 @@ import axios from 'axios';
 import cliProgress from 'cli-progress';
 import { createApiClient, BACKEND_URL } from '../utils/client.js';
 import { getConfig } from '../utils/config.js';
+import { requireLLMKey } from '../utils/llmKey.js';
 import os from 'node:os';
 import { select } from '@inquirer/prompts';
 
@@ -32,9 +33,7 @@ export const exportCommand = new Command('export')
   .action(async (projectTitleArg, options) => {
     try {
       const config = getConfig();
-      if (!config.gemini_key) {
-        throw new Error('missing gemini_key. export requires it for note generation. run `brainlattice config`');
-      }
+      requireLLMKey(config);
 
       const vaultPathRaw = options.vault || config.default_vault;
       if (!vaultPathRaw) {

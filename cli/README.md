@@ -18,7 +18,7 @@ npm i -g brainlattice
 
 ## Quick Start
 
-Requires API keys from [Google AI](https://aistudio.google.com/), [OpenRouter](https://openrouter.ai/settings/keys), and optionally, [OpenAI](https://openai.com/index/openai-api-platform/).
+Requires one API key from [Anthropic](https://platform.claude.com/settings/keys), [OpenAI](https://platform.openai.com/api-keys), [Gemini](https://aistudio.google.com/apikey) or [OpenRouter](https://openrouter.ai/settings/keys).
 
 ```bash
 brainlattice
@@ -32,7 +32,7 @@ brainlattice
 | :------- | :------------------------------------------------------------------------------ |
 | `login`  | Authenticate your terminal via the BrainLattice dashboard.                      |
 | `whoami` | Display current authenticated user and project usage stats.                     |
-| `config` | Interactive setup for API keys (Gemini, OpenRouter) and default Obsidian vault. |
+| `config` | Interactive setup for your AI provider, API key and default Obsidian vault.     |
 | `list`   | List all your remote projects in a clean table view.                            |
 | `delete` | Delete a project (matches by exact title).                                      |
 | `info`   | Display info of this project and repository link.                               |

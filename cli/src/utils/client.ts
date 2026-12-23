@@ -1,5 +1,6 @@
 import axios, { AxiosInstance } from 'axios';
 import { getConfig } from './config.js';
+import { readLLMKey } from './llmKey.js';
 import chalk from 'chalk';
 
 // BRAINLATTICE_API_URL is read at runtime, so self-hosters can point the cli at their own backend
@@ -11,6 +12,7 @@ export const BACKEND_URL = rawUrl.endsWith('/') ? rawUrl : `${rawUrl}/`;
 
 export function createApiClient(): AxiosInstance {
   const config = getConfig();
+  const llm = readLLMKey(config);
 
   const client = axios.create({
     baseURL: BACKEND_URL,
@@ -32,15 +34,10 @@ export function createApiClient(): AxiosInstance {
         req.headers['Authorization'] = `Bearer ${config.session_token}`;
       }
 
-      // attach byok keys
-      if (config.gemini_key) {
-        req.headers['X-Gemini-API-Key'] = config.gemini_key;
-      }
-      if (config.openai_key) {
-        req.headers['X-OpenAI-API-Key'] = config.openai_key;
-      }
-      if (config.openrouter_key) {
-        req.headers['X-OpenRouter-API-Key'] = config.openrouter_key;
+      // attach byok key
+      if (llm) {
+        req.headers['X-LLM-Provider'] = llm.provider;
+        req.headers['X-LLM-API-Key'] = llm.apiKey;
       }
 
       return req;

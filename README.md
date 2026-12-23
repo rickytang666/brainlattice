@@ -49,7 +49,7 @@ BrainLattice reads the PDF and does all of it automatically: extracts concepts, 
 
 ## How to use
 
-Requires one API key from [Anthropic](https://platform.claude.com/settings/keys), [OpenAI](https://platform.openai.com/api-keys), [Gemini](https://aistudio.google.com/apikey) or [OpenRouter](https://openrouter.ai/settings/keys). The CLI still asks for a Gemini and an OpenRouter key.
+Requires one API key from [Anthropic](https://platform.claude.com/settings/keys), [OpenAI](https://platform.openai.com/api-keys), [Gemini](https://aistudio.google.com/apikey) or [OpenRouter](https://openrouter.ai/settings/keys).
 
 ### BrainLattice Web App
 
@@ -85,7 +85,7 @@ Optionally login (if you want projects to sync across devices).
 login
 ```
 
-Configure your vault & keys.
+Configure your vault, provider & key.
 
 ```bash
 config
