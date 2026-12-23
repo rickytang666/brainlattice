@@ -1,0 +1,85 @@
+import fs from 'node:fs';
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import type { Command } from 'commander';
+import { onTestFinished, vi } from 'vitest';
+
+export const USER_ID = '3f2b8c1e-1111-4222-8333-444455556666';
+export const KEY = { llm_provider: 'anthropic', llm_api_key: 'sk-ant-test' };
+
+export const configPath = () => path.join(os.homedir(), '.brainlattice', 'config.json');
+export const readConfig = () => JSON.parse(fs.readFileSync(configPath(), 'utf-8'));
+
+export function writeConfig(config: object, mode = 0o600): void {
+  fs.mkdirSync(path.dirname(configPath()), { recursive: true });
+  fs.writeFileSync(configPath(), JSON.stringify({ user_id: USER_ID, ...config }));
+  fs.chmodSync(configPath(), mode);
+}
+
+interface SentRequest {
+  method: string;
+  path: string;
+  headers: http.IncomingHttpHeaders;
+  body: Buffer;
+}
+
+export interface Reply {
+  status?: number;
+  body: unknown;
+}
+
+// an array is served in order, and its last entry repeats
+type Routes = Record<string, Reply | Reply[]>;
+
+export async function startApi(routes: Routes | ((baseUrl: string) => Routes)) {
+  const requests: SentRequest[] = [];
+  let table: Routes = {};
+  const server = http.createServer(async (req, res) => {
+    const chunks: Buffer[] = [];
+    for await (const chunk of req) chunks.push(chunk);
+    const route = `${req.method} ${req.url}`;
+    requests.push({ method: req.method!, path: req.url!, headers: req.headers, body: Buffer.concat(chunks) });
+
+    const entry = table[route];
+    const reply = Array.isArray(entry) ? (entry.length > 1 ? entry.shift()! : entry[0]) : entry;
+    const { status = 200, body } = reply ?? { status: 404, body: { detail: `no fake reply for ${route}` } };
+    res.writeHead(status);
+    res.end(body instanceof Uint8Array || typeof body === 'string' ? body : JSON.stringify(body));
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  onTestFinished(() => {
+    server.closeAllConnections();
+    server.close();
+  });
+
+  const baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  table = typeof routes === 'function' ? routes(baseUrl) : routes;
+  vi.stubEnv('BRAINLATTICE_API_URL', `${baseUrl}/api`);
+  return { requests, sent: () => requests.map((r) => `${r.method} ${r.path}`) };
+}
+
+export function captureOutput() {
+  const lines: string[] = [];
+  const record = (...args: unknown[]) => void lines.push(args.join(' '));
+  vi.spyOn(console, 'log').mockImplementation(record);
+  vi.spyOn(console, 'error').mockImplementation(record);
+  // ora writes its lines here
+  vi.spyOn(process.stderr, 'write').mockImplementation((text) => {
+    lines.push(String(text));
+    return true;
+  });
+  return () => lines.join('\n').replace(/\u001b\[[0-9;?]*[A-Za-z]/g, '');
+}
+
+export async function run(command: Command, ...args: string[]): Promise<void> {
+  await command.parseAsync(args, { from: 'user' });
+}
+
+export const project = (id: string, title: string, status = 'complete') => ({
+  id,
+  title,
+  status,
+  created_at: '2026-12-01T00:00:00Z',
+});
