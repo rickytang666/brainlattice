@@ -127,12 +127,12 @@ export const whoamiCommand = new Command('whoami')
     const spinner = ora('fetching user info...').start();
     try {
       const api = createApiClient();
-      const res = await api.get('whoami');
+      const user = await api.get('whoami');
       spinner.stop();
 
       console.log(chalk.bold.blue('\nbrainlattice user info\n'));
-      console.log(`${chalk.cyan('user id:')}    ${res.data.user_id}`);
-      console.log(`${chalk.cyan('projects:')}   ${res.data.project_count}`);
+      console.log(`${chalk.cyan('user id:')}    ${user.user_id}`);
+      console.log(`${chalk.cyan('projects:')}   ${user.project_count}`);
       console.log();
     } catch (err: any) {
       spinner.fail('failed to fetch user info.');

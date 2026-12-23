@@ -1,7 +1,5 @@
-import axios, { AxiosInstance } from 'axios';
 import { getConfig } from './config.js';
 import { readLLMKey } from './llmKey.js';
-import chalk from 'chalk';
 
 // BRAINLATTICE_API_URL is read at runtime, so self-hosters can point the cli at their own backend
 const rawUrl =
@@ -10,64 +8,59 @@ const rawUrl =
   'https://api.brainlattice.rickytang.dev/api';
 export const BACKEND_URL = rawUrl.endsWith('/') ? rawUrl : `${rawUrl}/`;
 
-export function createApiClient(): AxiosInstance {
+export interface ApiClient {
+  get(path: string): Promise<any>;
+  post(path: string, body?: unknown): Promise<any>;
+  delete(path: string): Promise<any>;
+}
+
+export function createApiClient(): ApiClient {
   const config = getConfig();
   const llm = readLLMKey(config);
 
-  const client = axios.create({
-    baseURL: BACKEND_URL,
-    headers: {
-      'Content-Type': 'application/json',
-    },
-  });
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (config.user_id) headers['X-User-Id'] = config.user_id;
+  if (config.session_token) headers['Authorization'] = `Bearer ${config.session_token}`;
+  if (llm) {
+    headers['X-LLM-Provider'] = llm.provider;
+    headers['X-LLM-API-Key'] = llm.apiKey;
+  }
 
-  // inject headers before every request
-  client.interceptors.request.use(
-    (req) => {
-      // attach user id
-      if (config.user_id) {
-        req.headers['X-User-Id'] = config.user_id;
-      }
-      
-      // attach session token
-      if (config.session_token) {
-        req.headers['Authorization'] = `Bearer ${config.session_token}`;
-      }
-
-      // attach byok key
-      if (llm) {
-        req.headers['X-LLM-Provider'] = llm.provider;
-        req.headers['X-LLM-API-Key'] = llm.apiKey;
-      }
-
-      return req;
-    },
-    (error) => Promise.reject(error)
-  );
-
-  // intercept errors for clean reporting
-  client.interceptors.response.use(
-    (res) => res,
-    (error) => {
-      if (error.response) {
-        const detail = error.response.data?.detail || error.message;
-        const fullUrl = error.config?.url ? `${error.config.baseURL}${error.config.url}` : 'unknown url';
-        
-        console.error(chalk.red(`\n✖ api error: ${detail}`));
-        console.error(chalk.gray(`  url: ${fullUrl}`));
-        console.error(chalk.gray(`  status: ${error.response.status}`));
-        
-        if (error.response.status === 401 || error.response.status === 403) {
-          console.error(chalk.gray('hint: your session may have expired. try running `brainlattice login` again.'));
-        }
-      } else {
-        const fullUrl = error.config?.url ? `${error.config.baseURL}${error.config.url}` : 'unknown url';
-        console.error(chalk.red(`\n✖ network error: could not connect to backend`));
-        console.error(chalk.gray(`  attempted: ${fullUrl}`));
-      }
-      return Promise.reject(error);
+  async function request(method: string, path: string, body?: unknown): Promise<any> {
+    let res: Response;
+    let text: string;
+    try {
+      res = await fetch(BACKEND_URL + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+      text = await res.text();
+    } catch {
+      throw new Error(`could not connect to the backend at ${BACKEND_URL}`);
     }
-  );
 
-  return client;
+    const data = parseJson(text);
+    if (!res.ok) throw new Error(describeFailure(res.status, data?.detail));
+    if (data === undefined) throw new Error('the backend sent a reply the cli could not read');
+    return data;
+  }
+
+  return {
+    get: (path) => request('GET', path),
+    post: (path, body) => request('POST', path, body),
+    delete: (path) => request('DELETE', path),
+  };
+}
+
+function parseJson(text: string): any {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+}
+
+function describeFailure(status: number, detail: unknown): string {
+  // validation errors carry a list of objects instead of a sentence
+  const reason = typeof detail === 'string' ? detail : detail ? JSON.stringify(detail) : 'request failed';
+  const isAuthFailure = status === 401 || status === 403;
+  const hint = isAuthFailure ? '\nyour session may have expired. try running `brainlattice login` again.' : '';
+  return `${reason} (http ${status})${hint}`;
 }

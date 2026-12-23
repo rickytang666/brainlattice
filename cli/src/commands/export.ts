@@ -3,16 +3,14 @@ import chalk from 'chalk';
 import ora from 'ora';
 import fs from 'node:fs';
 import path from 'node:path';
-import extract from 'extract-zip';
-import axios from 'axios';
 import cliProgress from 'cli-progress';
-import { createApiClient, BACKEND_URL } from '../utils/client.js';
+import { createApiClient } from '../utils/client.js';
 import { getConfig } from '../utils/config.js';
 import { requireLLMKey } from '../utils/llmKey.js';
+import { sleep } from '../utils/sleep.js';
+import { exportVault } from '../utils/vault.js';
 import os from 'node:os';
 import { select } from '@inquirer/prompts';
-
-const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 
 const sanitizeName = (name: string) => name.replace(/[^a-z0-9]/gi, '_').toLowerCase();
 
@@ -96,8 +94,7 @@ export const exportCommand = new Command('export')
       const projectsSpinner = ora('fetching projects...').start();
       let projects: any[] = [];
       try {
-        const res = await api.get('projects/list');
-        projects = res.data || [];
+        projects = await api.get('projects/list');
         projectsSpinner.stop();
       } catch (err: any) {
         projectsSpinner.fail('failed to fetch projects.');
@@ -151,73 +148,9 @@ export const exportCommand = new Command('export')
         projectName = selection.name;
       }
       
-      // trigger export
-      const spinner = ora('triggering obsidian vault export...').start();
-      await api.post(`project/${projectTitle}/export/obsidian`);
-      spinner.succeed('obsidian export triggered.');
-
-      // poll status
-      const exportBar = new cliProgress.SingleBar({
-        format: `${chalk.magenta('vault exploration')} |${chalk.magenta('{bar}')}| {percentage}% | {step}`,
-        barCompleteChar: '\u2588',
-        barIncompleteChar: '\u2591',
-        hideCursor: true
-      });
-      exportBar.start(100, 0, { step: 'preparing...' });
-
-      let downloadUrl = null;
-      while (true) {
-        await sleep(2000);
-        const statusRes = await api.get(`project/${projectTitle}/export/status`);
-        const status = statusRes.data.status;
-        const progress = statusRes.data.progress || 0;
-        const message = statusRes.data.message || 'processing...';
-        
-        exportBar.update(progress, { step: message.toLowerCase() });
-
-        if (status === 'complete' || status === 'completed') {
-          exportBar.update(100, { step: 'done' });
-          exportBar.stop();
-          console.log(chalk.green('✔ obsidian export ready.'));
-          downloadUrl = statusRes.data.download_url;
-          break;
-        } else if (status === 'failed') {
-          exportBar.stop();
-          throw new Error('export generation failed.');
-        }
-      }
-
-      // download & extract
-      spinner.start('downloading vault zip...');
-      const dlRes = await api.get(`project/${projectTitle}/export/download`);
-      const signedUrl = dlRes.data.download_url;
-
-      if (!signedUrl) {
-        throw new Error('failed to retrieve a valid download URL from the server.');
-      }
-
-      const zipData = await axios.get(signedUrl, { responseType: 'arraybuffer' });
-      
-      const targetZipPath = path.join(vaultPath, `${projectName}.zip`);
-      const extractDir = path.join(vaultPath, projectName);
-
-      if (!fs.existsSync(vaultPath)) {
-        fs.mkdirSync(vaultPath, { recursive: true });
-      }
-      
-      fs.writeFileSync(targetZipPath, Buffer.from(zipData.data));
-      spinner.succeed(`downloaded ${chalk.cyan(projectName + '.zip')}.`);
-
-      spinner.start(`extracting into ${chalk.cyan(projectName + '/')}...`);
-      if (!fs.existsSync(extractDir)) {
-        fs.mkdirSync(extractDir, { recursive: true });
-      }
-
-      await extract(targetZipPath, { dir: extractDir });
-      spinner.succeed(`extraction complete! knowledge graph ready at: ${chalk.cyan(extractDir)}\n`);
-
+      await exportVault(api, projectTitle, projectName, vaultPath);
     } catch (error: any) {
       console.error(chalk.red(`\n✖ error: ${error.message}`));
-      if (!process.env.BRAINLATTICE_SHELL) process.exit(1);
+      process.exitCode = 1;
     }
   });

@@ -16,10 +16,8 @@ export const listCommand = new Command('list')
     const spinner = ora('fetching projects...').start();
     try {
       const api = createApiClient();
-      const res = await api.get('projects/list');
+      const projects = await api.get('projects/list');
       spinner.stop();
-
-      const projects = res.data || [];
 
       if (projects.length === 0) {
         console.log(chalk.yellow('\nno projects found. use `brainlattice gen` to create one!\n'));
@@ -74,6 +72,7 @@ export const listCommand = new Command('list')
     } catch (err: any) {
       spinner.fail('failed to fetch projects.');
       console.error(chalk.red(`\n✖ error: ${err.message}\n`));
+      process.exitCode = 1;
     }
   });
 

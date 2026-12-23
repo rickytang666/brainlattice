@@ -30,9 +30,6 @@ export async function runShell(program: Command) {
   showBanner();
   console.log(chalk.gray('  type "exit" to quit, or "help" for commands\n'));
 
-  // keep track of whether we are running as a shell
-  process.env.BRAINLATTICE_SHELL = 'true';
-
   while (true) {
     try {
       const line = await input({

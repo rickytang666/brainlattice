@@ -18,8 +18,7 @@ export const deleteCommand = new Command('delete')
     const spinner = ora('searching for project...').start();
     try {
       const api = createApiClient();
-      const res = await api.get('projects/list');
-      const projects: any[] = res.data || [];
+      const projects: any[] = await api.get('projects/list');
 
       const wantedTitle = identifier.toLowerCase();
       const matchById = projects.find((p) => p.id === identifier);
@@ -60,10 +59,7 @@ export const deleteCommand = new Command('delete')
         console.log(chalk.gray('deletion cancelled.'));
         return;
       }
-      if (spinner.isSpinning) {
-        spinner.fail('failed to delete project.');
-      }
-      // error is already logged by api client interceptor
+      spinner.fail(`failed to delete project: ${err.message}`);
       process.exitCode = 1;
     }
   });

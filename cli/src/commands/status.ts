@@ -32,13 +32,13 @@ export const statusCommand = new Command("status")
     const spinner = ora("connecting to brainlattice backend...").start();
     try {
       const start = Date.now();
-      const res = await api.get("projects/list");
+      const projects = await api.get("projects/list");
       const latency = Date.now() - start;
 
       spinner.succeed(`connected to backend (${latency}ms)`);
       console.log(
         chalk.gray(
-          `\nyou have ${chalk.white(res.data.length)} remote projects available.`,
+          `\nyou have ${chalk.white(projects.length)} remote projects available.`,
         ),
       );
 
@@ -56,7 +56,8 @@ export const statusCommand = new Command("status")
         );
       }
     } catch (error: any) {
-      spinner.fail("could not connect to backend.");
+      spinner.fail(`backend check failed: ${error.message}`);
+      process.exitCode = 1;
     }
     console.log("");
   });
