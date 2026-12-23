@@ -49,12 +49,12 @@ BrainLattice reads the PDF and does all of it automatically: extracts concepts, 
 
 ## How to use
 
-Requires API keys from [Google AI](https://aistudio.google.com/), [OpenRouter](https://openrouter.ai/settings/keys), and optionally, [OpenAI](https://openai.com/index/openai-api-platform/).
+Requires one API key from [Anthropic](https://platform.claude.com/settings/keys), [OpenAI](https://platform.openai.com/api-keys), [Gemini](https://aistudio.google.com/apikey) or [OpenRouter](https://openrouter.ai/settings/keys). The CLI still asks for a Gemini and an OpenRouter key.
 
 ### BrainLattice Web App
 
 1. Open [BrainLattice web app](https://brainlattice.rickytang.dev).
-2. Fill in your API keys by clicking the settings icon in the top navigation bar.
+2. Pick your provider and add its API key by clicking the key icon in the top navigation bar.
 3. (Optional) You can sign up for an account to sync your projects across devices; otherwise it's local-only.
 4. Upload a PDF.
 5. Wait for the graph generation to complete.

@@ -7,10 +7,10 @@ import { Logo } from "../Logo";
 
 interface NavbarProps {
   onOpenConfig: () => void;
-  hasRequiredKeys: boolean;
+  hasKey: boolean;
 }
 
-export function Navbar({ onOpenConfig, hasRequiredKeys }: NavbarProps) {
+export function Navbar({ onOpenConfig, hasKey }: NavbarProps) {
   const location = useLocation();
   const isDashboard = location.pathname !== "/scratchpad";
   const isLanding = location.pathname === "/";
@@ -54,13 +54,13 @@ export function Navbar({ onOpenConfig, hasRequiredKeys }: NavbarProps) {
           data-spotlight="key-button"
           onClick={onOpenConfig}
           className={`p-1.5 rounded-md transition-all duration-500 ${
-            hasRequiredKeys 
+            hasKey 
               ? "text-muted-foreground hover:text-foreground" 
               : "text-amber-500 animate-pulse"
           }`}
-          title={hasRequiredKeys ? "api keys set" : "missing api keys (gemini + openrouter)"}
+          title={hasKey ? "api key set" : "missing api key"}
         >
-          {hasRequiredKeys ? (
+          {hasKey ? (
             <IconSettings className="w-5 h-5" />
           ) : (
             <IconKey className="w-5 h-5" />

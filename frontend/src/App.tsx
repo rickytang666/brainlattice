@@ -9,25 +9,24 @@ import CliAuthRoute from "./components/dashboard/CliAuthRoute";
 import { useAuthSync } from "./hooks/useAuthSync";
 import { Navbar } from "./components/layout/Navbar";
 import { Footer } from "./components/layout/Footer";
-import { GEMINI_KEY_STORAGE, OPENROUTER_KEY_STORAGE, shouldShowSpotlight } from "./config";
+import { shouldShowSpotlight } from "./config";
+import { readLLMKey } from "./llmKey";
 import { KeysSpotlight } from "./components/KeysSpotlight";
 
-function checkRequiredKeys() {
-  const g = localStorage.getItem(GEMINI_KEY_STORAGE);
-  const o = localStorage.getItem(OPENROUTER_KEY_STORAGE);
-  return !!g && !!o;
+function hasSavedKey() {
+  return readLLMKey() !== null;
 }
 
 function App() {
   useAuthSync();
   const [isConfigOpen, setIsConfigOpen] = useState(false);
-  const [hasRequiredKeys, setHasRequiredKeys] = useState(checkRequiredKeys);
-  const [showSpotlight, setShowSpotlight] = useState(() => !checkRequiredKeys() && shouldShowSpotlight());
+  const [hasKey, setHasKey] = useState(hasSavedKey);
+  const [showSpotlight, setShowSpotlight] = useState(() => !hasSavedKey() && shouldShowSpotlight());
   const location = useLocation();
   const isLanding = location.pathname === "/";
 
-  const refreshKeys = useCallback(() => {
-    setHasRequiredKeys(checkRequiredKeys());
+  const refreshKey = useCallback(() => {
+    setHasKey(hasSavedKey());
     setShowSpotlight(false);
   }, []);
 
@@ -35,7 +34,7 @@ function App() {
 
   return (
     <div className={`w-screen antialiased text-foreground bg-background flex flex-col ${isLanding ? "min-h-[100dvh]" : "h-[100dvh] overflow-hidden"}`}>
-      <ConfigModal isOpen={isConfigOpen} onClose={handleClose} onConfigSaved={refreshKeys} />
+      <ConfigModal isOpen={isConfigOpen} onClose={handleClose} onConfigSaved={refreshKey} />
       {showSpotlight && (
         <KeysSpotlight
           targetSelector="[data-spotlight='key-button']"
@@ -43,7 +42,7 @@ function App() {
         />
       )}
       
-      <Navbar onOpenConfig={() => setIsConfigOpen(true)} hasRequiredKeys={hasRequiredKeys} />
+      <Navbar onOpenConfig={() => setIsConfigOpen(true)} hasKey={hasKey} />
 
       <main className="flex-1 w-full relative">
         <Routes>
