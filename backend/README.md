@@ -1,113 +1,72 @@
-# brainlattice backend
+# BrainLattice backend
 
-fastapi-based extraction engine. ingests pdfs, extracts unified knowledge graphs via per-chunk LLM extraction, and stores the topological structures.
+A FastAPI service that turns PDFs into knowledge graphs and Obsidian vaults. To run it locally, follow the [self-hosting guide](../docs/self-hosting.md).
 
-## local development
+## How it works
 
-**mandatory keys** (`backend/.env`):
+1. **Upload**: the client uploads the PDF straight to R2, and the API queues a job. See `routers/ingest.py`.
+2. **Extraction**: the job parses and chunks the PDF, extracts concepts and links, cleans them up, and saves the graph to Postgres. See `services/ingestion_processor.py`.
+3. **Export**: a second job writes a note for each concept and saves the vault to R2 as a zip. See `services/export_processor.py`.
 
-- `DATABASE_URL`: required for persistence. The application heavily utilizes `pgvector` and `JSONB` for storing text embeddings and complex extraction logic. **SQLite is completely unsupported.**
-  - **Local development:** Use a managed postgres database like [Neon](https://neon.tech) or a local Postgres instance. Create a database, configure `pgvector`, and set your connection string.
-    - `DATABASE_URL=postgres://user:password@host/neondb?sslmode=require`
+Cloud Tasks sends each job to `/worker`. Without a queue, jobs run inside the backend process.
 
-**note:** no AI API keys are required in the backend environment _for the web app_. the frontend web app strictly uses keys provided by the client in the request headers (BYOK). **however**, if you want to run the local test script (`test_local_pipeline.py`), you must provide `LLM_PROVIDER` (`anthropic`, `openai`, `gemini` or `openrouter`) and `LLM_API_KEY` in `backend/.env`.
+AI steps use the provider and key sent with each request, so the server needs no key of its own. `services/llm/model_resolver.py` sets the model for each provider. Embeddings run on the server with `BAAI/bge-small-en-v1.5`.
 
-chunks are embedded on the server with `BAAI/bge-small-en-v1.5` through `fastembed`, so embeddings need no key. the first local run downloads the model (~70 MB) to fastembed's cache; the docker image ships with it.
+## Tests
 
-other keys (R2, Cloud Tasks) are optional for local dev. without a queue configured, jobs run as in-process background tasks.
-
-**run database migrations (if using postgres):**
+Plain `uv run pytest` can't import the app, so use:
 
 ```bash
-# applies new files in migrations/ in order and records them in schema_migrations
-# on a database that has never run migrations, pass --no-baseline so 001 to 009 run too
-uv run python scripts/migrate.py --no-baseline
-# preview without changing anything
-uv run python scripts/migrate.py --list-pending
+uv run python -m pytest tests
 ```
 
-without `--no-baseline`, the first run marks 001 to 009 as applied without running them, since prod got those by hand. `MIGRATION_DATABASE_URL` overrides `DATABASE_URL`; use a direct (non-pooled) connection string.
+## Scripts
 
-**run local server:**
+Run these from `backend/` with `uv run python`.
 
-```bash
-uv sync
-uv run uvicorn main:app --reload
-```
+| Script                           | Purpose                                             |
+| -------------------------------- | --------------------------------------------------- |
+| `scripts/migrate.py`             | Apply pending migrations in order                   |
+| `scripts/test_local_pipeline.py` | Send a PDF to a local backend and save the graph    |
+| `scripts/parse_pdf.py`           | Extract Markdown from a PDF, without an LLM         |
+| `scripts/reembed_chunks.py`      | Re-embed chunks written by an older embedding model |
+| `scripts/clear_gemini_caches.py` | Delete leftover Gemini context caches               |
 
-**run tests:**
+- `migrate.py` uses `MIGRATION_DATABASE_URL` if set, otherwise `DATABASE_URL`. Use a direct connection string, not a pooled one. Add `--list-pending` to preview.
+- `test_local_pipeline.py` needs `LLM_PROVIDER` (`anthropic`, `openai`, `gemini` or `openrouter`) and `LLM_API_KEY` in `backend/.env`.
 
-```bash
-# plain `uv run pytest` can't import `core`
-uv run python -m pytest tests/unit -v
-```
+## Deployment
 
-**run local pipeline (e2e):**
+The backend runs on Cloud Run from the `Dockerfile`, with Cloud Tasks as the job queue. Set these variables on the service:
 
-```bash
-# 1. start backend: uv run uvicorn main:app --reload
-# 2. run:
-uv run python scripts/test_local_pipeline.py --file path/to/doc.pdf
-```
+| Variable                                                                   | Value                                                                       |
+| -------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `DATABASE_URL`                                                             | Pooled Postgres connection string, starting with `postgresql://`            |
+| `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_S3_API_URL`   | R2 bucket and API token                                                     |
+| `CLERK_JWKS_URL`                                                           | Clerk's JWKS URL. The service won't start without it or `CLERK_ISSUER`      |
+| `CORS_ALLOW_ORIGINS`                                                       | Frontend origins, separated by commas                                       |
+| `GCP_PROJECT_ID`, `CLOUD_TASKS_QUEUE`, `CLOUD_TASKS_LOCATION`              | The job queue                                                               |
+| `WORKER_PUBLIC_URL`                                                        | Full URL of the `/worker` route                                             |
+| `CLOUD_TASKS_INVOKER_SA`                                                   | Service account the queue signs requests as. `/worker` rejects other callers |
+| `CLOUD_TASKS_MAX_ATTEMPTS`                                                 | Must match the queue's `--max-attempts`. Defaults to 3                      |
+| `INTERNAL_SECRET_KEY`                                                      | Optional. Turns on the cleanup route below                                  |
 
-**scripts:**
+The R2 bucket's CORS policy must allow `PUT` from the frontend's origin.
 
-| script                           | purpose                                  |
-| -------------------------------- | ---------------------------------------- |
-| `scripts/test_local_pipeline.py` | e2e: upload PDF → poll → save graph json |
-| `scripts/parse_pdf.py`           | extract markdown from PDF (debug, no LLM) |
-| `scripts/clear_gemini_caches.py` | delete lingering Gemini context caches   |
-| `scripts/migrate.py`             | apply pending migrations in order        |
-| `scripts/reembed_chunks.py`      | re-embed chunks written by an older embedding model |
+To mark projects stuck for over 30 minutes as failed, send a POST request to `/api/internal/sweep-jobs` with the key in an `x-internal-key` header.
 
-## production deployment
+### Automatic deploys
 
-the backend runs as a container (`Dockerfile`) on cloud run, with cloud tasks as the job queue.
+`.github/workflows/deploy.yml` runs on every merge to `main` that touches `backend/`:
 
-### 1. neon (postgres)
+1. Run the tests, then build and push the image.
+2. If there are new migrations, snapshot the Neon database and apply them.
+3. Deploy the new version without traffic and check `/health`.
+4. Send it all traffic, and roll back if the health check fails.
+5. Delete the snapshot and old images. A failed run keeps its snapshot, so you can restore it.
 
-- create a project on [neon.tech](https://neon.tech)
-- copy the pooled connection string
-- add to `.env` as `DATABASE_URL`
-- migrations run from CI on every deploy (`scripts/migrate.py`)
+It signs in to Google Cloud with workload identity federation, so there is no key file. Set these in the GitHub repo:
 
-### 2. cloudflare r2 (object storage)
-
-- create an r2 bucket on your cloudflare dashboard
-- generate an api token (with admin read/write)
-- add to `.env`:
-  - `R2_BUCKET` (bucket name)
-  - `R2_ACCOUNT_ID`
-  - `R2_ACCESS_KEY_ID`
-  - `R2_SECRET_ACCESS_KEY`
-  - `R2_S3_API_URL` (looks like `https://<account_id>.r2.cloudflarestorage.com`)
-
-### 3. google cloud tasks (job queue)
-
-- `GCP_PROJECT_ID`, `CLOUD_TASKS_QUEUE`, `CLOUD_TASKS_LOCATION`: the queue jobs are published to
-- `CLOUD_TASKS_INVOKER_SA`: the service account the queue signs oidc tokens as. `/worker` rejects every other caller, and returns 503 if a queue is configured without it
-- `WORKER_PUBLIC_URL`: the full url of the `/worker` route, also the token audience
-
-### 4. automatic deploys
-
-`.github/workflows/deploy.yml` runs on every merge to `main` that touches `backend/`: unit tests, image build and push, then, only if `scripts/migrate.py --list-pending` finds new files, a neon snapshot branch and the migrations. The new revision deploys with no traffic, passes `/health`, then takes all traffic; if the service check fails, traffic rolls back to the previous revision. After a healthy deploy it deletes the snapshot branch and every registry image except the one serving. A failed run keeps the snapshot branch for a restore and deletes its own unused image, so the serving image stays the registry's newest.
-
-it authenticates with workload identity federation (no key file) and reads:
-
-- variables: `GCP_WORKLOAD_IDENTITY_PROVIDER`, `GCP_DEPLOY_SERVICE_ACCOUNT`, `CLOUD_RUN_SERVICE`, `NEON_PROJECT_ID`, optional `GCP_PROJECT_ID`, `GCP_REGION`, `ARTIFACT_REPOSITORY`, `IMAGE_NAME`, `NEON_PARENT_BRANCH_ID`
-- secrets: `MIGRATION_DATABASE_URL` (direct, non-pooled), `NEON_API_KEY`
-
-## internal pipeline tracking
-
-1. **api (`ingest.py`)**: takes pdf -> dumps to storage -> enqueues async job.
-2. **processing (`ingestion_processor.py`)**: chunks + embeds -> extracts seed from headers -> per-chunk extraction -> entity resolution -> concept validation filter -> connects orphan components -> orphan link completion -> persists to postgres.
-3. **persistence (`persistence_service.py`)**: commits nodes/links to postgres.
-4. **dead-letter sweeper (`internal.py`)**: manually sweep and kill stuck processing jobs by sending a POST request to `/api/internal/sweep-jobs` with header `x-internal-key: <INTERNAL_SECRET_KEY>`.
-
-## codebase mapping
-
-- `main.py`: fastapi root
-- `core/config.py`: env var validation
-- `services/llm/`: seed extraction, chunk extraction, concept validation, orphan link completion, note generation, all on the provider and key the request brings.
-- `services/llm/model_resolver.py`: every llm model id as a Pydantic AI `provider:model` string; each provider has one, used for every step.
-- `services/`: contains decoupled components (storage, job tracking, queueing) and the core processor logic.
+- **Variables**: `GCP_WORKLOAD_IDENTITY_PROVIDER`, `GCP_DEPLOY_SERVICE_ACCOUNT`, `CLOUD_RUN_SERVICE`, `NEON_PROJECT_ID`
+- **Optional variables**: `GCP_PROJECT_ID`, `GCP_REGION`, `ARTIFACT_REPOSITORY`, `IMAGE_NAME`, `NEON_PARENT_BRANCH_ID`
+- **Secrets**: `MIGRATION_DATABASE_URL`, `NEON_API_KEY`
