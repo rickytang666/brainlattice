@@ -2,14 +2,45 @@
 
 Run BrainLattice on your own machine. You don't need a Google Cloud project or a sign-in service.
 
-## What you need
+You need an API key from Anthropic, OpenAI, Gemini or OpenRouter.
+
+There are two ways to run it. Docker is the quickest. Use the manual setup to work on the code, or to use your own database and storage.
+
+## With Docker
+
+Install [Docker](https://docs.docker.com/get-started/get-docker/), then run this from the repo root:
+
+```bash
+docker compose up
+```
+
+The first run takes a few minutes, because it builds the app and downloads the embedding model. It needs about 4 GB of disk space, and ports 5173, 8000 and 9000 must be free.
+
+Open `http://localhost:5173`, click the key icon, add your API key and upload a PDF.
+
+Your projects and files are kept when you stop it. To delete them too:
+
+```bash
+docker compose down --volumes
+```
+
+After pulling new code, rebuild. New migrations run on their own:
+
+```bash
+docker compose up --build
+```
+
+Only your own machine can reach it, and it has no sign-in. To add accounts, use the manual setup.
+
+## Manual setup
+
+You need:
 
 - [uv](https://docs.astral.sh/uv/), Node.js 24 and [pnpm](https://pnpm.io)
 - Postgres with [pgvector](https://github.com/pgvector/pgvector)
 - A [Cloudflare R2](https://developers.cloudflare.com/r2/) bucket, which stores the PDFs and finished vaults
-- An API key from Anthropic, OpenAI, Gemini or OpenRouter
 
-## 1. Set up the database
+### 1. Set up the database
 
 Create a free [Neon](https://neon.tech) project, or run Postgres in Docker:
 
@@ -17,7 +48,7 @@ Create a free [Neon](https://neon.tech) project, or run Postgres in Docker:
 docker run -d --name brainlattice-db -e POSTGRES_PASSWORD=postgres -p 5432:5432 pgvector/pgvector:pg17
 ```
 
-## 2. Set up storage
+### 2. Set up storage
 
 Create an R2 bucket, and an R2 API token that can read and write its objects.
 
@@ -33,7 +64,7 @@ The browser uploads PDFs straight to the bucket, so add this CORS policy in the 
 ]
 ```
 
-## 3. Start the backend
+### 3. Start the backend
 
 Create `backend/.env`:
 
@@ -65,7 +96,7 @@ uv run uvicorn main:app --reload
 
 The first PDF takes longer, because the backend downloads a 70 MB embedding model.
 
-## 4. Start the frontend
+### 4. Start the frontend
 
 In a second terminal:
 
@@ -79,7 +110,7 @@ Open `http://localhost:5173`, click the key icon, add your API key and upload a 
 
 If your backend isn't at `http://localhost:8000/api`, set `VITE_API_BASE_URL` in `frontend/.env`.
 
-## Updating
+### Updating
 
 After pulling new code, run `uv sync` and `uv run python scripts/migrate.py` in `backend/`, and `pnpm install` in `frontend/`.
 
