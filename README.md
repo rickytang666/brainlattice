@@ -34,18 +34,18 @@ BrainLattice reads the PDF and does all of it automatically: extracts concepts, 
 
 - **Obsidian Vaults**: Auto-generated notes with `[[backlinks]]` ready to open in Obsidian.
 - **WebGL Knowledge Graph**: Interactive, searchable force graph. See the whole textbook in one canvas.
-- **Source-grounded Notes**: Every note is synthesized from actual source chunks—more relevant and no hallucinations.
+- **Source-grounded Notes**: Every note is written from the matching passages in your PDF.
 - **Concept Hierarchy**: Ancestors (prerequisites) and descendants for every node.
-- **CLI Workflow**: `brainlattice` -> `config` -> `gen path/to/pdf` — done.
+- **CLI Workflow**: `brainlattice` -> `config` -> `gen path/to/pdf`, done.
 - **BYOK**: Our server keeps your API key only while a job runs, never in the database.
 
 ## Tech Stack
 
-- **Frontend**: React + Vite + Force Graph (WebGL)
-- **Backend**: FastAPI
-- **Database**: Neon PostgreSQL
-- **Infra**: AWS Lambda, Cloudflare R2, Upstash Redis, Upstash QStash
-- **CLI**: Node.js (Commander.js)
+- **Frontend**: React, Vite, Tailwind
+- **Backend**: FastAPI, Pydantic AI
+- **Database**: Neon Postgres
+- **Infra**: Google Cloud Run, Cloudflare R2
+- **CLI**: Node.js
 
 ## How to use
 
@@ -63,81 +63,34 @@ Requires one API key from [Anthropic](https://platform.claude.com/settings/keys)
 
 ### BrainLattice CLI
 
-#### Installation
+Install it, then start an interactive session:
 
 ```bash
 npm i -g brainlattice
-```
-
-#### Start
-
-This will open an interactive session.
-
-```bash
 brainlattice
 ```
 
-#### Core Usage
-
-Optionally login (if you want projects to sync across devices).
-
-```bash
-login
-```
-
-Configure your vault, provider & key.
+Set your provider, API key and vault:
 
 ```bash
 config
 ```
 
-Generate a vault from a local pdf.
+Generate a vault from a PDF:
 
 ```bash
 gen path/to/pdf
 ```
 
-_For more details, see the [CLI Documentation](cli/README.md) or enter `help` in the interactive session._
+To sync projects across devices, run `login` first. See the [CLI documentation](cli/README.md) for every command.
 
 ## Architecture
 
 ![Architecture](assets/arch.png)
 
-## Local dev
+## Self-hosting
 
-_For full setup details, see the specific READMEs in `/frontend` and `/backend`._
-
-### 1. Configure Keys
-
-Create a `.env` in `backend/` with your API keys and DB URL ([Neon PostgreSQL](https://neon.tech/) required, make sure to enable pooled connections):
-
-```bash
-LLM_PROVIDER=openrouter
-LLM_API_KEY=your_api_key_here
-DATABASE_URL=your_db_url_here
-```
-
-### 2. Start Backend
-
-```bash
-cd backend
-uv sync
-uv run uvicorn main:app --reload
-```
-
-### 3. Start Frontend
-
-```bash
-cd frontend
-pnpm install
-pnpm dev
-```
-
-The app will be live at `http://localhost:5173`.
-
-## More Info on Local Development/Self-Hosting
-
-Consult the `README.md` files inside the `frontend/` and `backend/` folders for detailed instructions.
+To run BrainLattice on your own machine, follow the [self-hosting guide](docs/self-hosting.md). For deployment and how the pipeline works, see the [backend README](backend/README.md).
 
 ## Contributions
 
