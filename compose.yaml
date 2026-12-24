@@ -1,0 +1,64 @@
+# ports are bound to 127.0.0.1 because the backend trusts any user ID when Clerk isn't set up
+name: brainlattice
+
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      # over TCP, since the first-run setup server only listens on the socket
+      test: pg_isready -h 127.0.0.1 -U postgres
+      interval: 2s
+      retries: 30
+
+  storage:
+    image: versity/versitygw:v1.12.0
+    # each folder under /data is a bucket
+    entrypoint: sh -c "mkdir -p /data/brainlattice && exec versitygw --port :9000 posix /data"
+    environment:
+      ROOT_ACCESS_KEY: &storage_key brainlattice
+      ROOT_SECRET_KEY: &storage_secret brainlattice
+      VGW_REGION: auto
+      VGW_CORS_ALLOW_ORIGIN: http://localhost:5173
+      VGW_HEALTH: /health
+    volumes:
+      - storage:/data
+    ports:
+      - 127.0.0.1:9000:9000
+      # the backend's port, published here because it shares this network
+      - 127.0.0.1:8000:8000
+    healthcheck:
+      test: wget -qO /dev/null http://127.0.0.1:9000/health
+      interval: 2s
+      retries: 30
+
+  backend:
+    build: backend
+    command: sh -c "python scripts/migrate.py --no-baseline && exec uvicorn main:app --host 0.0.0.0 --port 8000"
+    # signed links only work on the host they were signed for, so localhost:9000 must reach storage from here too
+    network_mode: service:storage
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@db:5432/postgres
+      R2_S3_API_URL: http://localhost:9000
+      R2_BUCKET: brainlattice
+      R2_ACCESS_KEY_ID: *storage_key
+      R2_SECRET_ACCESS_KEY: *storage_secret
+    depends_on:
+      db:
+        condition: service_healthy
+      storage:
+        condition: service_healthy
+
+  frontend:
+    build: frontend
+    ports:
+      - 127.0.0.1:5173:5173
+    depends_on:
+      - backend
+
+volumes:
+  db:
+  storage:
