@@ -66,6 +66,16 @@ describe('gen', () => {
     expect(JSON.parse(finalize.body.toString())).toEqual({ project_id: 'p1', s3_key: 'key', filename: 'doc.pdf' });
   });
 
+  it('sends the api key only to start the upload, extraction and export', async () => {
+    const api = await startBackend();
+    await gen();
+    expect(api.sentWithKey()).toEqual([
+      'POST /api/ingest/request-upload',
+      'POST /api/ingest/finalize-upload',
+      'POST /api/project/p1/export/obsidian',
+    ]);
+  });
+
   it('never sends the api key or login token to storage', async () => {
     writeConfig({ ...KEY, default_vault: vault(), session_token: 'token' });
     const api = await startBackend();
@@ -85,6 +95,7 @@ describe('gen', () => {
     const saved = fs.readFileSync(path.join(os.homedir(), 'doc_graph.json'), 'utf-8');
     expect(JSON.parse(saved)).toEqual({ nodes: [{ id: 'a' }] });
     expect(api.sent()).not.toContain('POST /api/project/p1/export/obsidian');
+    expect(api.sentWithKey()).not.toContain('GET /api/project/p1/graph');
   });
 
   it.each([

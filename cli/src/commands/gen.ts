@@ -128,7 +128,7 @@ async function generate(api: ApiClient, { pdfPath, filename, vaultPath, graphOnl
   const projectName = filename.replace('.pdf', '');
   const spinner = ora(`requesting upload slot for ${chalk.cyan(filename)}...`).start();
   try {
-    const slot = await api.post('ingest/request-upload', { filename });
+    const slot = await api.postWithLLMKey('ingest/request-upload', { filename });
     spinner.succeed('upload slot acquired.');
 
     spinner.start(`uploading ${chalk.cyan(filename)}...`);
@@ -136,7 +136,7 @@ async function generate(api: ApiClient, { pdfPath, filename, vaultPath, graphOnl
     spinner.succeed('uploaded successfully.');
 
     spinner.start('finalizing ingestion...');
-    const job = await api.post('ingest/finalize-upload', { project_id: slot.project_id, s3_key: slot.s3_key, filename });
+    const job = await api.postWithLLMKey('ingest/finalize-upload', { project_id: slot.project_id, s3_key: slot.s3_key, filename });
     spinner.succeed('ingestion finalized.');
 
     await waitForExtraction(api, job.job_id);

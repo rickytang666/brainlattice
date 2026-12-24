@@ -57,7 +57,12 @@ export async function startApi(routes: Routes | ((baseUrl: string) => Routes)) {
   const baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   table = typeof routes === 'function' ? routes(baseUrl) : routes;
   vi.stubEnv('BRAINLATTICE_API_URL', `${baseUrl}/api`);
-  return { requests, sent: () => requests.map((r) => `${r.method} ${r.path}`) };
+  const names = (sent: SentRequest[]) => sent.map((r) => `${r.method} ${r.path}`);
+  return {
+    requests,
+    sent: () => names(requests),
+    sentWithKey: () => names(requests.filter(({ headers }) => headers['x-llm-provider'] || headers['x-llm-api-key'])),
+  };
 }
 
 export function captureOutput() {

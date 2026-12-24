@@ -14,7 +14,7 @@ const POLL_INTERVAL_MS = 2000;
 export async function exportVault(api: ApiClient, projectId: string, projectName: string, vaultPath: string): Promise<void> {
   const spinner = ora('triggering obsidian vault export...').start();
   try {
-    const trigger = await api.post(`project/${projectId}/export/obsidian`);
+    const trigger = await api.postWithLLMKey(`project/${projectId}/export/obsidian`);
     spinner.succeed(trigger.already_running ? 'an export is already running, waiting for it.' : 'obsidian export triggered.');
 
     await waitForExport(api, projectId);
