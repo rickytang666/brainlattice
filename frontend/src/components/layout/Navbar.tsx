@@ -1,5 +1,5 @@
 import { NavLink, useLocation } from "react-router-dom";
-import { SignInButton, UserButton, SignedIn, SignedOut } from "@clerk/clerk-react";
+import { Show, SignInButton, UserButton } from "@clerk/react";
 import { IconSettings, IconStar, IconKey } from "@tabler/icons-react";
 import { FaGithub } from "react-icons/fa";
 import { ThemeToggle } from "../ThemeToggle";
@@ -79,16 +79,16 @@ export function Navbar({ onOpenConfig, hasKey }: NavbarProps) {
 
         {import.meta.env.VITE_CLERK_PUBLISHABLE_KEY && (
           <div className="flex items-center border-l border-border/50 pl-2 ml-1 sm:pl-4 sm:ml-2">
-            <SignedOut>
+            <Show when="signed-out">
               <SignInButton mode="modal">
                 <button className="px-4 py-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground border border-border/50 hover:border-border hover:bg-muted/30 rounded-full transition-all tracking-wide">
                   Sign In
                 </button>
               </SignInButton>
-            </SignedOut>
-            <SignedIn>
+            </Show>
+            <Show when="signed-in">
               <UserButton appearance={{ elements: { avatarBox: "w-7 h-7 rounded border border-border/50 hover:border-primary/50 transition-colors" } }} />
-            </SignedIn>
+            </Show>
           </div>
         )}
       </div>

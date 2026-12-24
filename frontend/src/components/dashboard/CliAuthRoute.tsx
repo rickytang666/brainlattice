@@ -1,4 +1,4 @@
-import { useUser, useAuth, SignIn } from "@clerk/clerk-react";
+import { useUser, useAuth, SignIn } from "@clerk/react";
 import { useEffect, useState } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
 import { Loader2, XCircle } from "lucide-react";
