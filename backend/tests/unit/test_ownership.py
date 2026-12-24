@@ -217,6 +217,15 @@ class TestFinalizeUpload:
         assert result["job_id"] in jobs.jobs
         assert LLM.api_key not in str(jobs.jobs) + str(owned.project_metadata) + str(result)
 
+    def test_a_key_from_another_upload_is_rejected(self, orchestrator, jobs, monkeypatch):
+        owned = Project(OWNER)
+        owned.project_metadata = {"s3_key": "uploads/mine.pdf"}
+        before = set(jobs.jobs)
+        with pytest.raises(HTTPException) as exc:
+            self.finalize(monkeypatch, owned, ctx(OWNER, llm=LLM))
+        assert exc.value.status_code == 400
+        assert set(jobs.jobs) == before
+
     @pytest.mark.parametrize("project", [Project(OTHER), None], ids=["other-user", "missing"])
     def test_non_owner_gets_404(self, orchestrator, monkeypatch, project):
         with pytest.raises(HTTPException) as exc:

@@ -27,10 +27,14 @@ function claimCopyCount(): boolean {
 // an error whose message is written for the user, unlike a failed fetch
 class UploadError extends Error {}
 
-async function uploadError(res: Response): Promise<UploadError> {
+async function failureReason(res: Response, fallback: string): Promise<string> {
   const data = await res.json().catch(() => null);
   // validation errors carry a list instead of a message
-  return new UploadError(typeof data?.detail === "string" ? data.detail : "upload failed: server error");
+  return typeof data?.detail === "string" ? data.detail : fallback;
+}
+
+async function uploadError(res: Response): Promise<UploadError> {
+  return new UploadError(await failureReason(res, "upload failed: server error"));
 }
 
 interface Project {
@@ -214,6 +218,8 @@ export default function LandingPage() {
   };
 
   const handleDeleteProject = async (id: string) => {
+    // closed first, so a double click can't send a second delete
+    setDeletingId(null);
     try {
       const res = await apiFetch(
         `${API_BASE}/project/${id}`,
@@ -223,12 +229,13 @@ export default function LandingPage() {
         userId,
       );
       if (res.ok) {
-        setProjects(projects.filter((p) => p.id !== id));
+        setProjects((prev) => prev.filter((p) => p.id !== id));
+      } else {
+        alert(await failureReason(res, "delete failed: server error"));
       }
     } catch (err) {
       console.error(err);
-    } finally {
-      setDeletingId(null);
+      alert("network error. refresh to see whether the project was deleted.");
     }
   };
 

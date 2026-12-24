@@ -1,11 +1,16 @@
 import boto3
 import os
 import pathlib
+import uuid
 from botocore.config import Config
 from core.config import get_settings
 import io
 
 settings = get_settings()
+
+def export_key(project_id) -> str:
+    # a caller can write the same id in another case; every spelling must name one file
+    return f"exports/{uuid.UUID(str(project_id))}.zip"
 
 class S3StorageService:
     """s3-compatible storage service for cloudflare r2"""

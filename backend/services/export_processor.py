@@ -422,7 +422,7 @@ class ExportProcessor:
         """
         import io
         import zipfile
-        from services.storage_service import get_storage_service
+        from services.storage_service import export_key, get_storage_service
 
         try:
             nodes = db.query(models.GraphNode).filter(models.GraphNode.project_id == self.project_id).all()
@@ -446,7 +446,7 @@ class ExportProcessor:
 
             # upload to storage
             storage = get_storage_service()
-            zip_filename = f"exports/{self.project_id}.zip"
+            zip_filename = export_key(self.project_id)
             storage.upload_file(zip_buffer.getvalue(), zip_filename)
 
             total = len(nodes)

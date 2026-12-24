@@ -9,6 +9,7 @@ from services.job_service import get_job_service
 from services.queue_service import get_queue_service
 from core.auth import BYOK_FIELDS
 from core.config import get_settings
+from core.errors import UserFacingError
 from core.llm_key import LLMKey
 
 settings = get_settings()
@@ -82,13 +83,19 @@ class TaskOrchestrator:
         """
         from db.session import SessionLocal
         from db import models
+        file_id = str(uuid.uuid4())
+        ext = os.path.splitext(filename)[1]
+        s3_key = f"uploads/{file_id}{ext}"
+
         db = SessionLocal()
         project_id = None
         try:
             new_proj = models.Project(
                 title=filename, 
                 status="processing",
-                user_id=user_id
+                user_id=user_id,
+                # kept here so deleting the project finds the pdf even if ingest never records it
+                project_metadata={"s3_key": s3_key},
             )
             db.add(new_proj)
             db.flush()
@@ -100,10 +107,6 @@ class TaskOrchestrator:
         finally:
             db.close()
 
-        file_id = str(uuid.uuid4())
-        ext = os.path.splitext(filename)[1]
-        s3_key = f"uploads/{file_id}{ext}"
-        
         upload_url = self.storage.get_upload_url(s3_key)
         
         return {
@@ -143,6 +146,9 @@ class TaskOrchestrator:
             if not project or project.user_id != user_id:
                 raise ProjectNotFound(project_id)
             meta = project.project_metadata or {}
+            # another user's key would let this project read, and later delete, their file
+            if meta.get("s3_key", s3_key) != s3_key:
+                raise UserFacingError("this file wasn't uploaded for this project")
             meta["job_id"] = job_id
             project.project_metadata = meta
             from sqlalchemy.orm.attributes import flag_modified
@@ -183,6 +189,10 @@ class TaskOrchestrator:
         returns job details
         """
         try:
+            file_id = str(uuid.uuid4())
+            ext = os.path.splitext(filename)[1]
+            s3_key = f"uploads/{file_id}{ext}"
+
             # create postgres project if not provided
             if not project_id:
                 from db.session import SessionLocal
@@ -192,7 +202,8 @@ class TaskOrchestrator:
                     new_proj = models.Project(
                         title=filename, 
                         status="processing",
-                        user_id=user_id
+                        user_id=user_id,
+                        project_metadata={"s3_key": s3_key},
                     )
                     db.add(new_proj)
                     db.flush()
@@ -203,11 +214,6 @@ class TaskOrchestrator:
                     raise e
                 finally:
                     db.close()
-            
-            # prepare storage key
-            file_id = str(uuid.uuid4())
-            ext = os.path.splitext(filename)[1]
-            s3_key = f"uploads/{file_id}{ext}"
             
             # upload to r2
             logger.info(f"uploading {filename} to {s3_key}...")
