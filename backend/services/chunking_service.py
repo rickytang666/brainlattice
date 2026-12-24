@@ -2,6 +2,9 @@ import re
 from typing import List, Dict, Any
 from dataclasses import dataclass
 
+HEADING = re.compile(r'(#{1,6})\s+(.+)')
+CODE_FENCE = re.compile(r'\s*(`{3,}|~{3,})([^`]*)')
+
 
 def create_extraction_chunks(
     text: str,
@@ -68,9 +71,11 @@ class RecursiveMarkdownSplitter:
         return self._carry_headings_forward(final_chunks)
 
     @staticmethod
-    def _is_heading_only(text: str) -> bool:
-        lines = [line for line in text.split('\n') if line.strip()]
-        return all(re.match(r'^#{1,6}\s+', line) for line in lines)
+    def _is_heading_only(chunk: Chunk) -> bool:
+        # a piece of a long code block can be all comments, so the line must also be its section's heading
+        heading = HEADING.fullmatch(chunk.text.strip())
+        # startswith, since a long paragraph is split after "1." in a title like "1. Introduction"
+        return heading is not None and any(title.startswith(heading.group(2)) for title in chunk.metadata['headers'][-1:])
 
     def _carry_headings_forward(self, chunks: List[Chunk]) -> List[Chunk]:
         """merge heading-only chunks into the next chunk so every chunk has body text"""
@@ -80,7 +85,7 @@ class RecursiveMarkdownSplitter:
             # _recursive_split can emit an empty chunk when the first paragraph nearly fills chunk_size
             if not chunk.text.strip():
                 continue
-            if self._is_heading_only(chunk.text):
+            if self._is_heading_only(chunk):
                 pending.append(chunk.text)
                 continue
             if pending:
@@ -91,6 +96,27 @@ class RecursiveMarkdownSplitter:
         # trailing headings with no body anywhere after them carry nothing worth embedding
         return merged
 
+    @staticmethod
+    def _fenced_lines(lines: List[str]) -> set[int]:
+        """line numbers inside fenced code blocks, where a # starts a comment"""
+        fences = [(number, *fence.groups()) for number, line in enumerate(lines) if (fence := CODE_FENCE.fullmatch(line))]
+        fenced = set()
+        never_closed = set()
+        block_end = -1
+        for position, (start, opening, _) in enumerate(fences):
+            if start <= block_end or opening in never_closed:
+                continue
+            for later in range(position + 1, len(fences)):
+                end, closing, info = fences[later]
+                if closing.startswith(opening) and not info.strip():
+                    fenced.update(range(start, end + 1))
+                    block_end = end
+                    break
+            else:
+                # a stray fence is skipped, or it would hide every later heading
+                never_closed.add(opening)
+        return fenced
+
     def _split_by_headers(self, text: str) -> List[Dict[str, Any]]:
         """parse content into sections based on markdown headers"""
         lines = text.split('\n')
@@ -98,8 +124,9 @@ class RecursiveMarkdownSplitter:
         current_headers = [] 
         current_buffer = []
         
-        for line in lines:
-            header_match = re.match(r'^(#{1,6})\s+(.+)$', line)
+        fenced_lines = self._fenced_lines(lines)
+        for number, line in enumerate(lines):
+            header_match = None if number in fenced_lines else HEADING.fullmatch(line)
             
             if header_match:
                 # flush previous section
