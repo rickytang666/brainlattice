@@ -1,7 +1,7 @@
 import http from 'node:http';
 import open from 'open';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
-import { captureOutput, readConfig, run, startApi, USER_ID, writeConfig } from './helpers.js';
+import { captureOutput, KEY, readConfig, run, startApi, USER_ID, writeConfig } from './helpers.js';
 
 vi.mock('open', () => ({ default: vi.fn() }));
 
@@ -76,17 +76,18 @@ describe('login', () => {
 
 describe('whoami', () => {
   async function whoami() {
-    writeConfig({ user_id: 'user_1', session_token: 't' });
+    writeConfig({ ...KEY, user_id: 'user_1', session_token: 't' });
     const output = captureOutput();
     const { whoamiCommand } = await import('../src/commands/auth.js');
     await run(whoamiCommand);
     return output();
   }
 
-  it('sends the login token', async () => {
+  it('sends the login token but not the api key', async () => {
     const api = await startApi({ 'GET /api/whoami': { body: { user_id: 'user_1', project_count: 3 } } });
     expect(await whoami()).toMatch(/projects:\s+3/);
     expect(api.requests[0].headers.authorization).toBe('Bearer t');
+    expect(api.sentWithKey()).toEqual([]);
   });
 
   it('suggests logging in again when the token expired', async () => {

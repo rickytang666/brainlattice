@@ -1,4 +1,4 @@
-import { getConfig } from './config.js';
+import { getConfig, type CliConfig } from './config.js';
 import { readLLMKey } from './llmKey.js';
 
 // BRAINLATTICE_API_URL is read at runtime, so self-hosters can point the cli at their own backend
@@ -10,27 +10,25 @@ export const BACKEND_URL = rawUrl.endsWith('/') ? rawUrl : `${rawUrl}/`;
 
 export interface ApiClient {
   get(path: string): Promise<any>;
-  post(path: string, body?: unknown): Promise<any>;
+  postWithLLMKey(path: string, body?: unknown): Promise<any>;
   delete(path: string): Promise<any>;
 }
 
 export function createApiClient(): ApiClient {
   const config = getConfig();
-  const llm = readLLMKey(config);
-
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (config.user_id) headers['X-User-Id'] = config.user_id;
   if (config.session_token) headers['Authorization'] = `Bearer ${config.session_token}`;
-  if (llm) {
-    headers['X-LLM-Provider'] = llm.provider;
-    headers['X-LLM-API-Key'] = llm.apiKey;
-  }
 
-  async function request(method: string, path: string, body?: unknown): Promise<any> {
+  async function request(method: string, path: string, body?: unknown, extraHeaders?: Record<string, string>): Promise<any> {
     let res: Response;
     let text: string;
     try {
-      res = await fetch(BACKEND_URL + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+      res = await fetch(BACKEND_URL + path, {
+        method,
+        headers: { ...headers, ...extraHeaders },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
       text = await res.text();
     } catch {
       throw new Error(`could not connect to the backend at ${BACKEND_URL}`);
@@ -44,9 +42,15 @@ export function createApiClient(): ApiClient {
 
   return {
     get: (path) => request('GET', path),
-    post: (path, body) => request('POST', path, body),
+    // only for routes that use the key, so it isn't exposed on any other
+    postWithLLMKey: (path, body) => request('POST', path, body, llmKeyHeaders(config)),
     delete: (path) => request('DELETE', path),
   };
+}
+
+function llmKeyHeaders(config: CliConfig): Record<string, string> {
+  const llm = readLLMKey(config);
+  return llm ? { 'X-LLM-Provider': llm.provider, 'X-LLM-API-Key': llm.apiKey } : {};
 }
 
 function parseJson(text: string): any {

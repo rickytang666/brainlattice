@@ -42,6 +42,13 @@ describe('export', () => {
     expect(process.exitCode).toBeUndefined();
   });
 
+  it('sends the api key only to start the export', async () => {
+    const api = await startBackend();
+    await runExport('physics');
+    expect(api.sent()).toContain('GET /api/projects/list');
+    expect(api.sentWithKey()).toEqual(['POST /api/project/p2/export/obsidian']);
+  });
+
   it('asks which project when the title is unknown', async () => {
     vi.mocked(select).mockResolvedValueOnce({ id: 'p2', name: 'physics' });
     await startBackend();

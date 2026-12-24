@@ -22,6 +22,7 @@ describe('list', () => {
     expect(output).toMatch(/Physics\s+complete/);
     expect(output).toMatch(/Math\s+failed/);
     expect(api.requests[0].headers['x-user-id']).toBe(USER_ID);
+    expect(api.sentWithKey()).toEqual([]);
   });
 
   it('exits 1 with the reason on failure', async () => {
@@ -40,8 +41,10 @@ describe('status', () => {
   }
 
   it('shows the provider but never the key', async () => {
-    await startApi({ [LIST]: { body: [project('p1', 'Physics')] } });
+    const api = await startApi({ [LIST]: { body: [project('p1', 'Physics')] } });
     const output = await status();
+    expect(api.sent()).toEqual([LIST]);
+    expect(api.sentWithKey()).toEqual([]);
     expect(output).toContain('configured (Anthropic)');
     expect(output).toContain('1 remote projects');
     expect(output).not.toContain(KEY.llm_api_key);
@@ -66,7 +69,7 @@ describe('delete', () => {
     const output = captureOutput();
     const { deleteCommand } = await import('../src/commands/delete.js');
     await run(deleteCommand, identifier);
-    return { output: output(), deleted: api.sent().filter((r) => r.startsWith('DELETE')) };
+    return { output: output(), deleted: api.sent().filter((r) => r.startsWith('DELETE')), sentWithKey: api.sentWithKey() };
   }
 
   it.each([
@@ -74,6 +77,12 @@ describe('delete', () => {
     ['an id', 'p3', 'p3'],
   ])('deletes by %s', async (_name, identifier, id) => {
     expect((await remove(identifier)).deleted).toEqual([`DELETE /api/project/${id}`]);
+  });
+
+  it('never sends the api key', async () => {
+    const { deleted, sentWithKey } = await remove('Physics');
+    expect(deleted).toHaveLength(1);
+    expect(sentWithKey).toEqual([]);
   });
 
   it('names an untitled project by its id before deleting it', async () => {
