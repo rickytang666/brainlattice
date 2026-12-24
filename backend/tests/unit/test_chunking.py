@@ -134,3 +134,53 @@ def test_trailing_headings_dropped():
     chunks = RecursiveMarkdownSplitter().split_text("Intro text.\n\n# Appendix\n## Empty")
 
     assert [c.text for c in chunks] == ["Intro text."]
+
+
+def test_code_comment_is_not_a_heading():
+    """a # comment stays in its code block and never becomes header metadata"""
+    text = "## Setup\n```bash\n# install deps\npip install x\n```\nThen run it."
+    chunks = RecursiveMarkdownSplitter().split_text(text)
+
+    assert [(c.text, c.metadata['headers']) for c in chunks] == [(text, ['Setup'])]
+
+
+@pytest.mark.parametrize("opening, inside, closing", [
+    ("```", "# a", "```"),
+    ("~~~yaml", "# a", "~~~"),
+    ("````md", "```\n# a\n```", "````"),
+    ("```", "~~~\n# a", "```"),
+    ("  ```py", "# a", "  ```  "),
+    ("```", "# a", "`````"),
+    ("```\r", "# a\r", "```\r"),
+])
+def test_headings_resume_after_a_code_block(opening, inside, closing):
+    text = f"# Before\n{opening}\n{inside}\n{closing}\n# After\nBody."
+    chunks = RecursiveMarkdownSplitter().split_text(text)
+
+    assert [c.metadata['headers'] for c in chunks] == [['Before'], ['After']]
+
+
+@pytest.mark.parametrize("stray", ["```", "```python", "```inline``` code", "~~~"])
+def test_unclosed_fence_does_not_hide_later_headings(stray):
+    chunks = RecursiveMarkdownSplitter().split_text(f"# One\n{stray}\ntext\n# Two\nBody.")
+
+    assert [c.metadata['headers'] for c in chunks] == [['One'], ['Two']]
+
+
+def test_comment_only_piece_of_a_long_code_block_is_kept():
+    """splitting a long code block can leave a piece with only comments, which is body text"""
+    splitter = RecursiveMarkdownSplitter(chunk_size=40, chunk_overlap=0)
+    comment = "# start the server on its usual port"
+    text = f"# Usage\n```\npip install the-package-first\n\n{comment}\n\n{comment}\n```"
+    chunks = splitter.split_text(text)
+
+    assert [c.text for c in chunks] == ["# Usage\n```\npip install the-package-first", comment, f"{comment}\n```"]
+    assert all(c.metadata['headers'] == ['Usage'] for c in chunks)
+
+
+def test_numbered_heading_stays_with_its_long_paragraph():
+    """the sentence split cuts "# 1. Introduction" after "1.", which must not become a chunk of its own"""
+    chunks = RecursiveMarkdownSplitter().split_text("# 1. Introduction\n" + "value " * 220)
+
+    assert len(chunks) == 1
+    assert chunks[0].text.startswith("# 1.\nIntroduction")
