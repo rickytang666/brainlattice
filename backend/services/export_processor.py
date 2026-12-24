@@ -12,6 +12,7 @@ from core.errors import RETRYING_MESSAGE, UserFacingError, describe_error, is_tr
 from core.llm_key import LLMKey, require_llm_key
 from services import export_hold
 from services.embedding_service import EmbeddingService
+from services.llm.adaptive_slots import AdaptiveSlots
 from services.llm.note_service import NodeNoteService
 
 logger = logging.getLogger(__name__)
@@ -19,7 +20,7 @@ logger = logging.getLogger(__name__)
 # each attempt already includes the note service's own retries
 MAX_NOTE_ATTEMPTS = 2
 LEGACY_FAILED_NOTE_PREFIX = "failed to generate note for "
-# ~32 requests in flight stays far below paid-tier rate limits; lower tiers get 429s, which pause every note
+# ~32 requests in flight stays far below paid-tier rate limits; a 429 pauses every note and halves this
 NOTE_CONCURRENCY = 32
 # bounds the upfront embedding and retrieval a round does before its notes start
 NOTE_ROUND_SIZE = 200
@@ -85,6 +86,9 @@ class ExportProcessor:
         # seconds per phase of the latest process() call
         self.timings: Dict[str, float] = {}
         self._notes_started = 0
+        # how many notes this dispatch starts even past its deadline
+        self._first_window = NOTE_CONCURRENCY
+        self._slots = AdaptiveSlots(NOTE_CONCURRENCY)
 
     async def process(self):
         """
@@ -95,6 +99,7 @@ class ExportProcessor:
         self.timings = {}
         self.note_service.timings.clear()
         self._notes_started = 0
+        self._slots = AdaptiveSlots(NOTE_CONCURRENCY)
         self._hold = None
         start = time.perf_counter()
         renewing = None
@@ -230,6 +235,7 @@ class ExportProcessor:
         generation_start = time.perf_counter()
         try:
             remaining = self._pending_query(db, self._exhausted(note_failures)).count()
+            self._first_window = min(NOTE_CONCURRENCY, remaining)
             logger.info(f"project {self.project_id} export progress: {total - remaining}/{total}")
             self._save_progress(db, total - remaining, total, note_failures)
             while True:
@@ -246,7 +252,7 @@ class ExportProcessor:
 
     def _may_start_note(self, deadline: float) -> bool:
         # the first full window always starts, so a dispatch can't re-enqueue without progress
-        return self._notes_started < NOTE_CONCURRENCY or time.perf_counter() < deadline
+        return self._notes_started < self._first_window or time.perf_counter() < deadline
 
     async def _generate_round(
         self,
@@ -268,7 +274,7 @@ class ExportProcessor:
             ROUND_PREPARE_TIMEOUT_SECONDS,
         )
 
-        sem = asyncio.Semaphore(NOTE_CONCURRENCY)
+        slots = self._slots
         rejected: List[int] = []
         exhausted: List[str] = []
         # set on rejection or a spent quota, so notes waiting out a pause give up at once
@@ -288,13 +294,14 @@ class ExportProcessor:
             nonlocal done, last_save, resume_at
             limited = 0
             while True:
-                async with sem:
+                async with slots.slot(rejections=limited):
                     await wait_out_pause()
                     if stopped.is_set() or not self._may_start_note(deadline):
                         # left pending without using an attempt; the next round or dispatch picks it up
                         return
                     if not limited:
                         self._notes_started += 1
+                    cuts = slots.cuts
                     try:
                         note_content = await asyncio.wait_for(
                             self.note_service.generate_note(concept_id, context, valid_ids, outbound_links=links),
@@ -303,8 +310,12 @@ class ExportProcessor:
                         error = None
                     except Exception as e:
                         note_content, error = None, e
+                    limit = rate_limit(error) if error is not None else None
+                    if limit is not None:
+                        slots.cut_since(cuts)
+                    elif error is None:
+                        slots.record_success()
 
-                limit = rate_limit(error) if error is not None else None
                 if limit is None:
                     break
                 if limit.exhausted:
@@ -321,7 +332,8 @@ class ExportProcessor:
                 resume_at = max(resume_at, time.perf_counter() + min(pause, RATE_LIMIT_MAX_PAUSE_SECONDS))
                 logger.warning(
                     f"rate limited on {concept_id} (retry {limited}/{RATE_LIMIT_RETRIES}); "
-                    f"pausing note generation for {min(pause, RATE_LIMIT_MAX_PAUSE_SECONDS):.1f}s"
+                    f"pausing note generation for {min(pause, RATE_LIMIT_MAX_PAUSE_SECONDS):.1f}s, "
+                    f"then {slots.size} at a time"
                 )
 
             if self._record_note(node, concept_id, note_content, error, note_failures):
