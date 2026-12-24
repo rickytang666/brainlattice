@@ -14,7 +14,7 @@ export default defineConfig({
         manualChunks: {
           vendor: ['react', 'react-dom', 'react-router-dom'],
           graph: ['react-force-graph-2d'],
-          auth: ['@clerk/clerk-react'],
+          auth: ['@clerk/react'],
           markdown: ['react-markdown', 'remark-gfm', 'remark-math', 'rehype-katex'],
           icons: ['lucide-react']
         }

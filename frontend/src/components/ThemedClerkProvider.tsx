@@ -1,4 +1,4 @@
-import { ClerkProvider } from '@clerk/clerk-react'
+import { ClerkProvider } from '@clerk/react'
 import { useTheme } from './ThemeProvider'
 import { dark } from '@clerk/themes'
 
@@ -16,7 +16,7 @@ export function ThemedClerkProvider({ children }: { children: React.ReactNode })
       publishableKey={PUBLISHABLE_KEY} 
       afterSignOutUrl="/"
       appearance={{
-        baseTheme: isDark ? dark : undefined,
+        theme: isDark ? dark : undefined,
         variables: { colorPrimary: '#069eb9' }
       }}
     >
