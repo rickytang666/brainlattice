@@ -77,19 +77,21 @@ class IngestionProcessor:
         try:
             self.jobs.update_progress(self.job_id, "processing", 10)
             
+            job_info = self.jobs.get_job(self.job_id)
+            metadata = job_info.get("metadata", {})
+            # read before anything can fail, so the except block can mark the project failed
+            project_id = metadata.get("project_id")
+
             # download file from storage
             logger.info(f"downloading {self.file_key}...")
             file_bytes = self.storage.download_file(self.file_key)
             self.jobs.update_progress(self.job_id, "processing", 20)
             await asyncio.sleep(0.1) # yield to event loop
             
-            job_info = self.jobs.get_job(self.job_id)
-            metadata = job_info.get("metadata", {})
             if metadata.get("message"):
                 # a new attempt is running, so the previous attempt's retry notice no longer applies
                 self.jobs.update_metadata(self.job_id, {"message": None})
             
-            project_id = metadata.get("project_id")
             filename = metadata.get("filename", "unknown.pdf")
             
             # the key comes only from the queue payload; it is never persisted.

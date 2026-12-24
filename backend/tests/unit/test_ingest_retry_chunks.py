@@ -31,6 +31,8 @@ class FakeQuery:
         model = self.entities[0]
         if model is models.File:
             return self.db.files[0] if self.db.files else None
+        if model is models.Project:
+            return self.db.project
         return None
 
     def all(self):
@@ -49,6 +51,7 @@ class FakeDB:
     def __init__(self):
         self.files = []
         self.chunks = []
+        self.project = models.Project(id=PROJECT_ID, status="processing")
 
     def query(self, *entities):
         return FakeQuery(self, entities)
@@ -190,6 +193,20 @@ def expected_texts():
 
 def stored_texts(db):
     return sorted(c.content for c in db.chunks)
+
+
+def test_a_pdf_that_cannot_be_downloaded_marks_the_project_failed(pipeline, monkeypatch):
+    db, jobs, run = pipeline
+
+    def missing(self, key):
+        raise ValueError("no such file")
+
+    monkeypatch.setattr(FakeStorage, "download_file", missing)
+    with pytest.raises(ValueError):
+        run()
+
+    assert jobs.status == "failed"
+    assert db.project.status == "failed"
 
 
 class TestRetriedIngest:

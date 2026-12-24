@@ -10,6 +10,7 @@ from sqlalchemy.orm.attributes import flag_modified
 from db.session import get_db
 from db import models
 from schemas.project import ProjectSaveRequest, ProjectSaveResponse, ProjectGetResponse, UpdateTitleRequest, ProjectTransferRequest, ProjectTransferResponse
+from services import project_deletion
 from services.job_service import get_job_service
 
 router = APIRouter()
@@ -69,7 +70,7 @@ async def list_all_projects(
         formatted = []
         jobs = get_job_service()
         
-        from datetime import datetime, timezone, timedelta
+        from datetime import datetime, timezone
         now = datetime.now(timezone.utc)
         
         for p in projects:
@@ -97,14 +98,14 @@ async def list_all_projects(
                             base_p["status"] = "failed"
                 else:
                     # check if project is stale (pre-allocated but phase 3 never reached)
-                    # if older than 10 minutes with no job_id, mark as failed
+                    # if older than the upload window with no job_id, mark as failed
                     if p.created_at:
                         # normalize created_at to utc if naive
                         p_created = p.created_at
                         if p_created.tzinfo is None:
                             p_created = p_created.replace(tzinfo=timezone.utc)
                             
-                        if (now - p_created) > timedelta(minutes=10):
+                        if (now - p_created) > project_deletion.UPLOAD_WINDOW:
                             base_p["status"] = "failed"
             
             formatted.append(base_p)
@@ -163,7 +164,7 @@ async def update_title(
         raise to_http_error(e, "update")
 
 @router.delete("/project/{project_id}")
-async def delete_project(
+def delete_project(
     project_id: str,
     db: Session = Depends(get_db),
     context: UserContext = Depends(get_user_context)
@@ -175,10 +176,7 @@ async def delete_project(
             models.Project.user_id == context.user_id
         ).first()
         if project:
-            if project.status == "processing":
-                raise HTTPException(status_code=400, detail="cannot delete a project that is currently processing.")
-            db.delete(project)
-            db.commit()
+            project_deletion.delete_project(db, project)
             return {"success": True, "message": "deleted"}
         raise HTTPException(status_code=404, detail="not found")
     except Exception as e:
