@@ -26,7 +26,6 @@
   "author": "Ricky Tang",
   "license": "MIT",
   "devDependencies": {
-    "@types/cli-progress": "^3.11.6",
     "@types/node": "^25.3.3",
     "dotenv": "^17.3.1",
     "tsup": "^9.0.0",
@@ -35,9 +34,9 @@
     "vitest": "^5.1.2"
   },
   "dependencies": {
-    "@inquirer/prompts": "^8.3.0",
+    "@clack/core": "^1.6.0",
+    "@clack/prompts": "^1.9.0",
     "chalk": "^5.6.2",
-    "cli-progress": "^3.12.0",
     "commander": "^14.0.3",
     "fflate": "^0.8.4",
     "open": "^11.0.0",

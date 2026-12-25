@@ -62,7 +62,7 @@ describe('login', () => {
     expect((await reply(withoutState, { user_id: 'user_other', token: 'x' })).status).toBe(400);
     expect((await reply(callback, { state: 'guess', user_id: 'user_other', token: 'x' })).status).toBe(400);
     expect(readConfig()).toEqual({ user_id: USER_ID });
-    expect(output()).toContain('ignored a login from an older tab');
+    expect(output()).toContain('Ignored a login from an older tab');
 
     await reply(callback, { user_id: 'user_1', token: 't' });
     await finished;
@@ -94,7 +94,7 @@ describe('login', () => {
     it('move to the account, without sending the api key', async () => {
       writeConfig(KEY);
       const api = await startApi({ [TRANSFER]: { body: { transferred_count: 2, success: true } } });
-      expect(await login()).toContain('moved 2 projects');
+      expect(await login()).toContain('Moved 2 projects');
       expect(JSON.parse(api.requests[0].body.toString())).toEqual({ source_id: USER_ID, target_id: 'user_1' });
       expect(api.requests[0].headers.authorization).toBe('Bearer t');
       expect(api.sentWithKey()).toEqual([]);
@@ -104,10 +104,10 @@ describe('login', () => {
     it('are kept for the next login when moving them fails', async () => {
       writeConfig({});
       const api = await startApi({ [TRANSFER]: [{ status: 503, body: { detail: 'down' } }, { body: { transferred_count: 1, success: true } }] });
-      expect(await login()).toContain('could not move the projects');
+      expect(await login()).toContain('Could not move the projects');
       expect(readConfig()).toMatchObject({ user_id: 'user_1', signed_out_id: USER_ID });
 
-      expect(await login()).toContain('moved 1 project ');
+      expect(await login()).toContain('Moved 1 project ');
       expect(JSON.parse(api.requests[1].body.toString()).source_id).toBe(USER_ID);
       expect(readConfig().signed_out_id).toBeUndefined();
     });
@@ -143,14 +143,14 @@ describe('whoami', () => {
 
   it('sends the login token but not the api key', async () => {
     const api = await startApi({ 'GET /api/whoami': { body: { user_id: 'user_1', project_count: 3 } } });
-    expect(await whoami()).toMatch(/projects:\s+3/);
+    expect(await whoami()).toMatch(/Projects\s+3/);
     expect(api.requests[0].headers.authorization).toBe('Bearer t');
     expect(api.sentWithKey()).toEqual([]);
   });
 
   it('suggests logging in again when the token expired', async () => {
     await startApi({ 'GET /api/whoami': { status: 401, body: { detail: 'token expired' } } });
-    expect(await whoami()).toContain('try running `brainlattice login` again');
+    expect(await whoami()).toContain('Try running `brainlattice login` again');
     expect(process.exitCode).toBe(1);
   });
 });
@@ -161,7 +161,7 @@ it('whoami says so when signed out', async () => {
   const output = captureOutput();
   const { whoamiCommand } = await import('../src/commands/auth.js');
   await run(whoamiCommand);
-  expect(output()).toContain("you're signed out");
+  expect(output()).toContain("You're signed out");
   expect(api.requests).toEqual([]);
 });
 
@@ -180,7 +180,7 @@ describe('logout', () => {
 
   it('clears an account id an older version saved without a token', async () => {
     writeConfig({ user_id: 'user_1' });
-    expect(await logout()).toContain('successfully logged out');
+    expect(await logout()).toContain('Signed out');
     expect(readConfig().user_id).toBeUndefined();
   });
 
