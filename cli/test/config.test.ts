@@ -1,15 +1,18 @@
 import fs from 'node:fs';
-import { input, select } from '@inquirer/prompts';
-import { describe, expect, it, vi } from 'vitest';
-import { captureOutput, configPath, readConfig, run, USER_ID, writeConfig } from './helpers.js';
+import { input, password, select } from '@inquirer/prompts';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { cancelled, captureOutput, configPath, readConfig, run, USER_ID, useTerminal, writeConfig } from './helpers.js';
 
 vi.mock('@inquirer/prompts');
+
+beforeEach(() => useTerminal(true));
 
 const mode = () => fs.statSync(configPath()).mode & 0o777;
 
 async function runConfig(provider: string, key: string, vault = '') {
   vi.mocked(select).mockResolvedValueOnce(provider);
-  vi.mocked(input).mockResolvedValueOnce(key).mockResolvedValueOnce(vault);
+  vi.mocked(password).mockResolvedValueOnce(key);
+  vi.mocked(input).mockResolvedValueOnce(vault);
   const output = captureOutput();
   const { configCommand } = await import('../src/commands/config.js');
   await run(configCommand);
@@ -51,6 +54,38 @@ describe('config', () => {
   it('keeps the saved key when the new one is blank', async () => {
     writeConfig({ llm_provider: 'openai', llm_api_key: 'sk-saved' });
     await runConfig('anthropic', '');
+    expect(readConfig()).toMatchObject({ llm_provider: 'openai', llm_api_key: 'sk-saved' });
+  });
+
+  it('never shows the saved key', async () => {
+    writeConfig({ llm_provider: 'openai', llm_api_key: 'sk-saved' });
+    const output = await runConfig('openai', '');
+    const prompts = JSON.stringify([...vi.mocked(password).mock.calls, ...vi.mocked(input).mock.calls]);
+    expect(output + prompts).not.toContain('sk-saved');
+    expect(prompts).toContain('press enter to keep the saved one');
+    expect(output).not.toContain('no key entered');
+    expect(readConfig().llm_api_key).toBe('sk-saved');
+  });
+
+  it('fails clearly without a terminal', async () => {
+    useTerminal(false);
+    const output = captureOutput();
+    const { configCommand } = await import('../src/commands/config.js');
+    await run(configCommand);
+    expect(output()).toContain('needs a terminal');
+    expect(process.exitCode).toBe(1);
+  });
+
+  it('saves nothing when cancelled partway', async () => {
+    writeConfig({ llm_provider: 'openai', llm_api_key: 'sk-saved' });
+    vi.mocked(select).mockResolvedValueOnce('gemini');
+    vi.mocked(password).mockResolvedValueOnce('AIzaNew');
+    vi.mocked(input).mockRejectedValueOnce(cancelled());
+    const output = captureOutput();
+    const { configCommand } = await import('../src/commands/config.js');
+    await run(configCommand);
+    expect(output()).toContain('nothing was saved');
+    expect(process.exitCode).toBe(130);
     expect(readConfig()).toMatchObject({ llm_provider: 'openai', llm_api_key: 'sk-saved' });
   });
 });
