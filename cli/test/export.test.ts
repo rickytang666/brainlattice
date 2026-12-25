@@ -5,7 +5,7 @@ import { strToU8, zipSync } from 'fflate';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { captureOutput, KEY, pressCtrlC, project, run, startApi, useTerminal, writeConfig } from './helpers.js';
 
-const prompts = vi.hoisted(() => ({ choose: vi.fn() }));
+const prompts = vi.hoisted(() => ({ choose: vi.fn(), confirm: vi.fn() }));
 vi.mock('../src/utils/prompts.js', () => prompts);
 
 const vault = () => path.join(os.homedir(), 'vault');
@@ -38,7 +38,7 @@ describe('export', () => {
   it('finds the project by title, ignoring case', async () => {
     await startBackend();
     await runExport('linear algebra');
-    expect(fs.readFileSync(path.join(vault(), 'linear_algebra', 'Note.md'), 'utf-8')).toBe('p1');
+    expect(fs.readFileSync(path.join(vault(), 'Linear Algebra', 'Note.md'), 'utf-8')).toBe('p1');
     expect(process.exitCode).toBeUndefined();
   });
 
@@ -54,7 +54,7 @@ describe('export', () => {
     prompts.choose.mockResolvedValueOnce(project('p2', 'Physics'));
     await startBackend();
     await runExport('chemistry');
-    expect(fs.readFileSync(path.join(vault(), 'physics', 'Note.md'), 'utf-8')).toBe('p2');
+    expect(fs.readFileSync(path.join(vault(), 'Physics', 'Note.md'), 'utf-8')).toBe('p2');
   });
 
   it('finds the project by id', async () => {
@@ -86,7 +86,56 @@ describe('export', () => {
   it('leaves no zip in the vault', async () => {
     await startBackend();
     await runExport('physics');
-    expect(fs.readdirSync(vault())).toEqual(['physics']);
+    expect(fs.readdirSync(vault())).toEqual(['Physics']);
+  });
+
+  describe('into a folder that already has notes', () => {
+    const note = () => path.join(vault(), 'Physics', 'Note.md');
+
+    beforeEach(() => {
+      fs.mkdirSync(path.dirname(note()), { recursive: true });
+      fs.writeFileSync(note(), 'my edits');
+    });
+
+    it.each([
+      ['keeps them after a no', async () => false, 'Nothing was changed', undefined],
+      ['keeps them after ctrl+c', pressCtrlC, 'Cancelled.', 130],
+    ])('%s, before anything is paid for', async (_name, answer, message, exitCode) => {
+      useTerminal(true);
+      prompts.confirm.mockImplementationOnce(answer);
+      const api = await startBackend();
+      expect(await runExport('physics')).toContain(message);
+      expect(process.exitCode).toBe(exitCode);
+      expect(fs.readFileSync(note(), 'utf-8')).toBe('my edits');
+      expect(api.sentWithKey()).toEqual([]);
+    });
+
+    it('replaces them after a yes', async () => {
+      useTerminal(true);
+      prompts.confirm.mockResolvedValueOnce(true);
+      await startBackend();
+      expect(await runExport('physics')).toContain('~/vault/Physics already exists');
+      expect(fs.readFileSync(note(), 'utf-8')).toBe('p2');
+    });
+
+    it('fails without a terminal to ask in', async () => {
+      useTerminal(false);
+      const api = await startBackend();
+      expect(await runExport('physics')).toContain('pick another vault with --vault');
+      expect(process.exitCode).toBe(1);
+      expect(fs.readFileSync(note(), 'utf-8')).toBe('my edits');
+      expect(api.sentWithKey()).toEqual([]);
+    });
+  });
+
+  it('does not ask about an empty folder', async () => {
+    useTerminal(true);
+    prompts.confirm.mockClear();
+    fs.mkdirSync(path.join(vault(), 'Physics'), { recursive: true });
+    await startBackend();
+    await runExport('physics');
+    expect(prompts.confirm).not.toHaveBeenCalled();
+    expect(fs.existsSync(path.join(vault(), 'Physics', 'Note.md'))).toBe(true);
   });
 
   it('says when it joined an export that was already running', async () => {

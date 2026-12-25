@@ -1,9 +1,11 @@
+import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { ApiClient } from './client.js';
 import { shortId } from './projects.js';
+import { confirm } from './prompts.js';
 import { sleep } from './sleep.js';
-import { explainStop } from './terminal.js';
+import { canPrompt, explainStop } from './terminal.js';
 import { downloadFile } from './transfer.js';
 import { formatElapsed, loading, step } from './spinner.js';
 import { closeRail, done, warn } from './ui.js';
@@ -27,11 +29,34 @@ export function displayPath(fullPath: string): string {
   return fullPath.startsWith(home) ? `~${path.sep}${fullPath.slice(home.length)}` : fullPath;
 }
 
-/** exports a project on the backend, then downloads the vault and unpacks it into a projectName folder in the vault */
+/** a title is the uploaded file's name until someone renames the project on the website */
+export function baseName(title: string): string {
+  // windows allows none of these in a folder name, nor a dot at the end; slashes and ".." would also leave the vault
+  const name = title.trim().replace(/\.pdf$/i, '').replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').replace(/[. ]+$/, '');
+  return name || 'untitled';
+}
+
+const vaultFolder = (title: string, { vaultPath }: VaultTarget): string => path.join(vaultPath, baseName(title));
+
+/** asks before a vault replaces notes in an existing folder; call it before anything the user pays for */
+export async function confirmReplace(title: string, vault: VaultTarget): Promise<boolean> {
+  const folder = vaultFolder(title, vault);
+  if (!fs.existsSync(folder) || fs.readdirSync(folder).length === 0) return true;
+
+  if (!canPrompt()) {
+    throw new Error(`${displayPath(folder)} already exists, and there is no terminal to ask before replacing its notes. Move it, or pick another vault with --vault.`);
+  }
+  warn(`${displayPath(folder)} already exists. Notes with the same names will be replaced, along with any edits you made to them.`);
+  if (await confirm('Replace them?')) return true;
+  closeRail('Nothing was changed');
+  return false;
+}
+
+/** exports a project on the backend, then downloads the vault and unpacks it into the project's folder in the vault */
 export async function exportVault(
   api: ApiClient,
   projectId: string,
-  projectName: string,
+  title: string,
   vault: VaultTarget,
   signal: AbortSignal,
   startedAt = performance.now(),
@@ -53,9 +78,9 @@ export async function exportVault(
       () => waitForExport(api, projectId, relabel, signal),
     ),
   );
-  if (failedNotes) warn(`${failedNotes} of ${totalNotes} notes could not be written. ${resume} tries them again and saves a new copy.`);
+  if (failedNotes) warn(`${failedNotes} of ${totalNotes} notes could not be written. ${resume} tries them again.`);
 
-  const extractDir = path.join(vault.vaultPath, projectName);
+  const extractDir = vaultFolder(title, vault);
   await step('Saving the vault', 'Saved the vault', () =>
     explainStop(signal, `Stopped before the vault was saved. Run ${resume} to get it.`, async () => {
       const { download_url: signedUrl } = await api.get(`project/${projectId}/export/download`);

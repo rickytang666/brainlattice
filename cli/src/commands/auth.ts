@@ -31,7 +31,9 @@ async function moveSignedOutProjects(): Promise<void> {
   const { signed_out_id: sourceId, user_id: accountId } = getConfig();
   if (!sourceId) return;
   try {
-    const { transferred_count: count } = await createApiClient().post('project/transfer', { source_id: sourceId, target_id: accountId });
+    const { transferred_count: count } = await loading('Moving your projects to your account', () =>
+      createApiClient().post('project/transfer', { source_id: sourceId, target_id: accountId }),
+    );
     saveConfig({ signed_out_id: undefined });
     if (count > 0) done(`Moved ${count} project${count === 1 ? '' : 's'} you made while signed out to your account`);
   } catch (err: any) {

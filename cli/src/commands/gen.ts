@@ -10,7 +10,7 @@ import { explainStop, reportError, stoppable } from '../utils/terminal.js';
 import { uploadPdf } from '../utils/transfer.js';
 import { formatElapsed, step } from '../utils/spinner.js';
 import { closeRail, done, openRail } from '../utils/ui.js';
-import { displayPath, exportVault, resumeCommand, type VaultTarget } from '../utils/vault.js';
+import { baseName, confirmReplace, displayPath, exportVault, resumeCommand, type VaultTarget } from '../utils/vault.js';
 
 const POLL_INTERVAL_MS = 2000;
 // no command downloads the graph of a project that already exists
@@ -45,6 +45,7 @@ export const genCommand = new Command('gen')
 
       const vault = options.graphOnly ? null : { vaultPath: resolvePath(vaultPathRaw), isDefaultVault: !options.vault };
       openRail(path.basename(pdfPath));
+      if (vault && !(await confirmReplace(path.basename(pdfPath), vault))) return;
       await stoppable((signal) => generate(createApiClient(signal), pdfPath, vault, signal));
     } catch (error) {
       reportError(error);
@@ -55,7 +56,6 @@ export const genCommand = new Command('gen')
 async function generate(api: ApiClient, pdfPath: string, vault: VaultTarget | null, signal: AbortSignal): Promise<void> {
   const startedAt = performance.now();
   const filename = path.basename(pdfPath);
-  const projectName = filename.replace(/\.pdf$/i, '');
 
   const { projectId, jobId } = await step('Uploading the PDF', 'Uploaded the PDF', () => upload(api, pdfPath, filename, signal));
 
@@ -67,9 +67,9 @@ async function generate(api: ApiClient, pdfPath: string, vault: VaultTarget | nu
   );
   done(describeGraph(result));
 
-  if (vault) return exportVault(api, projectId, projectName, vault, signal, startedAt);
+  if (vault) return exportVault(api, projectId, filename, vault, signal, startedAt);
 
-  const outPath = path.resolve(process.cwd(), `${projectName}_graph.json`);
+  const outPath = path.resolve(process.cwd(), `${baseName(filename)}_graph.json`);
   await step('Saving the graph', 'Saved the graph', () =>
     explainStop(signal, `Stopped before the graph was saved. ${GRAPH_NEXT_STEP}`, async () => {
       const graph = await api.get(`project/${projectId}/graph`);

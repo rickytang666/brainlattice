@@ -3,7 +3,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { strToU8, zipSync } from 'fflate';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { captureOutput, KEY, run, startApi, writeConfig, type Reply } from './helpers.js';
+import { captureOutput, KEY, project, run, startApi, useTerminal, writeConfig, type Reply } from './helpers.js';
+
+const prompts = vi.hoisted(() => ({ choose: vi.fn(), confirm: vi.fn() }));
+vi.mock('../src/utils/prompts.js', () => prompts);
 
 const pdf = () => path.join(os.homedir(), 'doc.pdf');
 const vault = () => path.join(os.homedir(), 'vault');
@@ -16,8 +19,9 @@ const extracted = {
 };
 const exported = { status: 'complete', progress: 100, message: 'vault assembly complete.' };
 
-function startBackend(replies: { slot?: Reply; upload?: Reply; job?: Reply[]; export?: Reply[] } = {}, onRequest?: (route: string) => void) {
+function startBackend(replies: { projects?: unknown[]; slot?: Reply; upload?: Reply; job?: Reply[]; export?: Reply[] } = {}, onRequest?: (route: string) => void) {
   return startApi((baseUrl) => ({
+    'GET /api/projects/list': { body: replies.projects ?? [] },
     'POST /api/ingest/request-upload': replies.slot ?? {
       body: { upload_url: `${baseUrl}/storage/upload`, s3_key: 'key', project_id: 'p1' },
     },
@@ -35,12 +39,14 @@ function startBackend(replies: { slot?: Reply; upload?: Reply; job?: Reply[]; ex
   }), onRequest);
 }
 
-async function gen(...args: string[]) {
+async function genFrom(pdfPath: string, ...args: string[]) {
   const output = captureOutput();
   const { genCommand } = await import('../src/commands/gen.js');
-  await run(genCommand, pdf(), ...args);
+  await run(genCommand, pdfPath, ...args);
   return output();
 }
+
+const gen = (...args: string[]) => genFrom(pdf(), ...args);
 
 beforeEach(() => {
   writeConfig({ ...KEY, default_vault: vault() });
@@ -122,6 +128,34 @@ describe('gen', () => {
       'Wrote the notes',
       'Saved the vault',
     ]);
+  });
+
+  it.each(['Lecture Notes (Week 1).pdf', 'Équations_数学.PDF', 'v1.2-final.pdf', 'what?.pdf', '.pdf'])(
+    'saves %s where export saves it',
+    async (filename) => {
+      fs.writeFileSync(path.join(os.homedir(), filename), '%PDF-test');
+      await startBackend({ projects: [project('p1', filename)] });
+      await genFrom(path.join(os.homedir(), filename));
+      const [folder] = fs.readdirSync(vault());
+      fs.rmSync(path.join(vault(), folder, 'Note.md'));
+
+      const { exportCommand } = await import('../src/commands/export.js');
+      await run(exportCommand, 'p1');
+      expect(fs.readdirSync(vault())).toEqual([folder]);
+      expect(fs.readdirSync(path.join(vault(), folder))).toEqual(['Note.md']);
+    },
+  );
+
+  it('uploads nothing when the answer is to keep the notes already there', async () => {
+    useTerminal(true);
+    prompts.confirm.mockResolvedValueOnce(false);
+    const note = path.join(vault(), 'doc', 'Note.md');
+    fs.mkdirSync(path.dirname(note), { recursive: true });
+    fs.writeFileSync(note, 'my edits');
+    const api = await startBackend();
+    expect(await gen()).toContain('Nothing was changed');
+    expect(fs.readFileSync(note, 'utf-8')).toBe('my edits');
+    expect(api.requests).toEqual([]);
   });
 
   it('says when some notes failed', async () => {
