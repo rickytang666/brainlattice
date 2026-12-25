@@ -1,4 +1,6 @@
+import { once } from 'node:events';
 import http from 'node:http';
+import net from 'node:net';
 import open from 'open';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { captureOutput, KEY, readConfig, run, startApi, USER_ID, writeConfig } from './helpers.js';
@@ -39,6 +41,18 @@ describe('login', () => {
     expect(readConfig()).toMatchObject({ user_id: 'user_1', session_token: 't' });
   });
 
+  it('drops connections the browser keeps open, so the command can exit', async () => {
+    const { callback, finished } = await startLogin();
+    const idle = net.connect(Number(callback.port), callback.hostname);
+    onTestFinished(() => void idle.destroy());
+    await once(idle, 'connect');
+    const closed = once(idle.resume(), 'close');
+
+    expect((await reply(callback, { user_id: 'user_1', token: 't' })).status).toBe(200);
+    await finished;
+    await closed;
+  }, 2000);
+
   it('ignores a reply it did not ask for, says so and keeps waiting', async () => {
     writeConfig({});
     const { callback, finished, output } = await startLogin();
@@ -55,11 +69,55 @@ describe('login', () => {
     expect(readConfig().user_id).toBe('user_1');
   });
 
-  it('exits 1 when the reply has no user', async () => {
+  it.each([
+    ['user', { token: 't' }],
+    ['token', { user_id: 'user_1' }],
+  ])('exits 1 and stays signed out when the reply has no %s', async (_name, params) => {
+    writeConfig({});
     const { callback, finished } = await startLogin();
-    expect((await reply(callback, {})).status).toBe(400);
+    expect((await reply(callback, params)).status).toBe(400);
     await finished;
     expect(process.exitCode).toBe(1);
+    expect(readConfig()).toEqual({ user_id: USER_ID });
+  });
+
+  describe('projects made while signed out', () => {
+    const TRANSFER = 'POST /api/project/transfer';
+
+    async function login() {
+      const { callback, finished, output } = await startLogin();
+      await reply(callback, { user_id: 'user_1', token: 't' });
+      await finished;
+      return output();
+    }
+
+    it('move to the account, without sending the api key', async () => {
+      writeConfig(KEY);
+      const api = await startApi({ [TRANSFER]: { body: { transferred_count: 2, success: true } } });
+      expect(await login()).toContain('moved 2 projects');
+      expect(JSON.parse(api.requests[0].body.toString())).toEqual({ source_id: USER_ID, target_id: 'user_1' });
+      expect(api.requests[0].headers.authorization).toBe('Bearer t');
+      expect(api.sentWithKey()).toEqual([]);
+      expect(readConfig()).toEqual({ ...KEY, user_id: 'user_1', session_token: 't' });
+    });
+
+    it('are kept for the next login when moving them fails', async () => {
+      writeConfig({});
+      const api = await startApi({ [TRANSFER]: [{ status: 503, body: { detail: 'down' } }, { body: { transferred_count: 1, success: true } }] });
+      expect(await login()).toContain('could not move the projects');
+      expect(readConfig()).toMatchObject({ user_id: 'user_1', signed_out_id: USER_ID });
+
+      expect(await login()).toContain('moved 1 project ');
+      expect(JSON.parse(api.requests[1].body.toString()).source_id).toBe(USER_ID);
+      expect(readConfig().signed_out_id).toBeUndefined();
+    });
+
+    it('are not asked about when already signed in', async () => {
+      writeConfig({ user_id: 'user_1', session_token: 'old' });
+      const api = await startApi({});
+      await login();
+      expect(api.requests).toEqual([]);
+    });
   });
 
   it('exits 1 when another login holds the port', async () => {
@@ -97,12 +155,45 @@ describe('whoami', () => {
   });
 });
 
+it('whoami says so when signed out', async () => {
+  writeConfig({});
+  const api = await startApi({});
+  const output = captureOutput();
+  const { whoamiCommand } = await import('../src/commands/auth.js');
+  await run(whoamiCommand);
+  expect(output()).toContain("you're signed out");
+  expect(api.requests).toEqual([]);
+});
+
 describe('logout', () => {
   it('drops the token and keeps the api key', async () => {
     writeConfig({ user_id: 'user_1', session_token: 't', llm_api_key: 'k' });
-    captureOutput();
-    const { logoutCommand } = await import('../src/commands/auth.js');
-    await run(logoutCommand);
+    await logout();
     expect(readConfig()).toEqual({ llm_api_key: 'k' });
   });
+
+  it('keeps the anonymous id that owns signed-out projects', async () => {
+    writeConfig({});
+    expect(await logout()).toContain('already signed out');
+    expect(readConfig()).toEqual({ user_id: USER_ID });
+  });
+
+  it('clears an account id an older version saved without a token', async () => {
+    writeConfig({ user_id: 'user_1' });
+    expect(await logout()).toContain('successfully logged out');
+    expect(readConfig().user_id).toBeUndefined();
+  });
+
+  it('goes back to the anonymous id when its projects never moved', async () => {
+    writeConfig({ user_id: 'user_1', session_token: 't', signed_out_id: USER_ID });
+    await logout();
+    expect(readConfig()).toEqual({ user_id: USER_ID });
+  });
+
+  async function logout() {
+    const output = captureOutput();
+    const { logoutCommand } = await import('../src/commands/auth.js');
+    await run(logoutCommand);
+    return output();
+  }
 });

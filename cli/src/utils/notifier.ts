@@ -7,13 +7,14 @@ const CONFIG_DIR = path.join(os.homedir(), '.brainlattice');
 const CACHE_FILE = path.join(CONFIG_DIR, 'update-check.json');
 const CHECK_INTERVAL = 24 * 60 * 60 * 1000; // 24 hours
 
-export async function checkForUpdates(currentVersion: string) {
+/** a notice to print when a newer version is out; looks at most once a day */
+export async function findUpdateNotice(currentVersion: string): Promise<string | null> {
   try {
     // check cache
     if (fs.existsSync(CACHE_FILE)) {
       const cache = JSON.parse(fs.readFileSync(CACHE_FILE, 'utf-8'));
       if (Date.now() - cache.lastCheck < CHECK_INTERVAL) {
-        return;
+        return null;
       }
     }
 
@@ -21,7 +22,7 @@ export async function checkForUpdates(currentVersion: string) {
     const response = await fetch('https://registry.npmjs.org/brainlattice/latest', {
       signal: AbortSignal.timeout(1000),
     });
-    if (!response.ok) return;
+    if (!response.ok) return null;
     const { version: latestVersion } = (await response.json()) as { version: string };
 
     // update cache
@@ -35,16 +36,15 @@ export async function checkForUpdates(currentVersion: string) {
 
     // compare versions
     if (isNewer(latestVersion, currentVersion)) {
-      console.log(
-        boxen(
-          `Update available ${chalk.dim(currentVersion)} → ${chalk.green(latestVersion)}\nRun ${chalk.cyan('npm install -g brainlattice')} to update`,
-          { padding: 1, margin: 1, borderStyle: 'round', borderColor: 'yellow' }
-        )
+      return boxen(
+        `Update available ${chalk.dim(currentVersion)} → ${chalk.green(latestVersion)}\nRun ${chalk.cyan('npm install -g brainlattice')} to update`,
+        { padding: 1, margin: 1, borderStyle: 'round', borderColor: 'yellow' }
       );
     }
   } catch (error) {
     // silently fail on network error
   }
+  return null;
 }
 
 export function isNewer(candidate: string, current: string): boolean {

@@ -13,6 +13,8 @@ export interface CliConfig {
   default_vault?: string;
   user_id?: string;
   session_token?: string;
+  // set at login until the projects made under it have moved to the account
+  signed_out_id?: string;
 }
 
 const CONFIG_DIR = path.join(os.homedir(), '.brainlattice');
@@ -34,6 +36,9 @@ function restrictExistingConfig(): void {
     // a file owned by someone else is still usable, just not ours to restrict
   }
 }
+
+// every install gets a user_id, so only the token shows that someone logged in
+export const isSignedIn = (config: CliConfig): boolean => Boolean(config.session_token);
 
 export function getConfig(): CliConfig {
   // the backend only accepts a uuid from a signed-out caller

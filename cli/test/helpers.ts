@@ -33,7 +33,7 @@ export interface Reply {
 // an array is served in order, and its last entry repeats
 type Routes = Record<string, Reply | Reply[]>;
 
-export async function startApi(routes: Routes | ((baseUrl: string) => Routes)) {
+export async function startApi(routes: Routes | ((baseUrl: string) => Routes), onRequest?: (route: string) => void) {
   const requests: SentRequest[] = [];
   let table: Routes = {};
   const server = http.createServer(async (req, res) => {
@@ -42,6 +42,7 @@ export async function startApi(routes: Routes | ((baseUrl: string) => Routes)) {
     const route = `${req.method} ${req.url}`;
     requests.push({ method: req.method!, path: req.url!, headers: req.headers, body: Buffer.concat(chunks) });
 
+    onRequest?.(route);
     const entry = table[route];
     const reply = Array.isArray(entry) ? (entry.length > 1 ? entry.shift()! : entry[0]) : entry;
     const { status = 200, body } = reply ?? { status: 404, body: { detail: `no fake reply for ${route}` } };
@@ -81,6 +82,20 @@ export function captureOutput() {
 export async function run(command: Command, ...args: string[]): Promise<void> {
   await command.parseAsync(args, { from: 'user' });
 }
+
+/** the commands only ask questions when both ends are a terminal */
+export function useTerminal(isTerminal: boolean): void {
+  for (const stream of [process.stdin, process.stdout]) {
+    const original = Object.getOwnPropertyDescriptor(stream, 'isTTY');
+    Object.defineProperty(stream, 'isTTY', { value: isTerminal, configurable: true });
+    onTestFinished(() => {
+      if (original) Object.defineProperty(stream, 'isTTY', original);
+      else delete (stream as { isTTY?: boolean }).isTTY;
+    });
+  }
+}
+
+export const cancelled = () => Object.assign(new Error('User force closed the prompt with SIGINT'), { name: 'ExitPromptError' });
 
 export const project = (id: string, title: string, status = 'complete') => ({
   id,

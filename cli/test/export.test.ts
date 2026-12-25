@@ -4,7 +4,7 @@ import path from 'node:path';
 import { select } from '@inquirer/prompts';
 import { strToU8, zipSync } from 'fflate';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { captureOutput, KEY, project, run, startApi, writeConfig } from './helpers.js';
+import { cancelled, captureOutput, KEY, project, run, startApi, useTerminal, writeConfig } from './helpers.js';
 
 vi.mock('@inquirer/prompts');
 
@@ -50,10 +50,43 @@ describe('export', () => {
   });
 
   it('asks which project when the title is unknown', async () => {
-    vi.mocked(select).mockResolvedValueOnce({ id: 'p2', name: 'physics' });
+    useTerminal(true);
+    vi.mocked(select).mockResolvedValueOnce(project('p2', 'Physics'));
     await startBackend();
     await runExport('chemistry');
     expect(fs.readFileSync(path.join(vault(), 'physics', 'Note.md'), 'utf-8')).toBe('p2');
+  });
+
+  it('finds the project by id', async () => {
+    const api = await startBackend();
+    await runExport('p2');
+    expect(api.sentWithKey()).toEqual(['POST /api/project/p2/export/obsidian']);
+  });
+
+  it.each([
+    ['an unknown title', ['chemistry'], 'project "chemistry" not found'],
+    ['no title', [], 'say which project to export'],
+  ])('fails instead of asking without a terminal, given %s', async (_name, args, reason) => {
+    useTerminal(false);
+    const api = await startBackend();
+    expect(await runExport(...args)).toContain(reason);
+    expect(process.exitCode).toBe(1);
+    expect(api.sentWithKey()).toEqual([]);
+  });
+
+  it('exports nothing when the picker is cancelled', async () => {
+    useTerminal(true);
+    vi.mocked(select).mockRejectedValueOnce(cancelled());
+    const api = await startBackend();
+    expect(await runExport()).toContain('cancelled.');
+    expect(process.exitCode).toBe(130);
+    expect(api.sentWithKey()).toEqual([]);
+  });
+
+  it('leaves no zip in the vault', async () => {
+    await startBackend();
+    await runExport('physics');
+    expect(fs.readdirSync(vault())).toEqual(['physics']);
   });
 
   it('says when it joined an export that was already running', async () => {

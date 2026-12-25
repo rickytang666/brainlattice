@@ -1,12 +1,21 @@
 import { Command } from "commander";
-import { input, select } from "@inquirer/prompts";
+import { input, password, select } from "@inquirer/prompts";
 import chalk from "chalk";
 import { getConfig, saveConfig } from "../utils/config.js";
 import { cleanKey, keyMismatch, PROVIDERS, providerInfo, readLLMKey } from "../utils/llmKey.js";
+import { canPrompt, isPromptCancelled, reportCancelled, reportError } from "../utils/terminal.js";
 
 export const configCommand = new Command("config")
   .description("configure your ai provider, api key and default vault")
-  .action(runInit);
+  .action(async () => {
+    if (!canPrompt()) return reportError(new Error("`config` asks questions, so it needs a terminal."));
+    try {
+      await runInit();
+    } catch (error) {
+      if (!isPromptCancelled(error)) return reportError(error);
+      reportCancelled("cancelled, nothing was saved.");
+    }
+  });
 
 async function runInit() {
   const current = getConfig();
@@ -21,13 +30,13 @@ async function runInit() {
   });
 
   const { label, keysUrl } = providerInfo(provider);
-  const apiKey = cleanKey(
-    await input({
-      message: `enter your ${label} api key (get one at ${keysUrl}):`,
-      default: saved?.provider === provider ? saved.apiKey : "",
-    }),
+  const savedKey = saved?.provider === provider ? saved.apiKey : "";
+  const instruction = savedKey ? "press enter to keep the saved one" : `get one at ${keysUrl}`;
+  const enteredKey = cleanKey(
+    await password({ message: `enter your ${label} api key (${instruction}):` }),
   );
-  const warning = apiKey && keyMismatch(provider, apiKey);
+  const apiKey = enteredKey || savedKey;
+  const warning = enteredKey && keyMismatch(provider, enteredKey);
   if (warning) console.log(chalk.yellow(`warning: ${warning}`));
   if (!apiKey) {
     const outcome = saved ? "your saved provider and key stay as they were" : "`gen` and `export` won't work until you add one";
