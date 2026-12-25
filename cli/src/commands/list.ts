@@ -1,91 +1,73 @@
 import { Command } from 'commander';
 import chalk from 'chalk';
-import ora from 'ora';
 import { createApiClient } from '../utils/client.js';
-import { getConfig } from '../utils/config.js';
+import { getConfig, isSignedIn } from '../utils/config.js';
+import { formatDate, projectLabel, shortId, type Project } from '../utils/projects.js';
+import { isCancelled, reportError, stoppable } from '../utils/terminal.js';
+import { createSpinner } from '../utils/spinner.js';
+
+const MAX_TITLE_LENGTH = 30;
+const STATUS_COLORS: Record<string, (text: string) => string> = {
+  complete: chalk.green,
+  processing: chalk.yellow,
+  uploading: chalk.yellow,
+  failed: chalk.red,
+};
 
 export const listCommand = new Command('list')
   .description('list all your projects')
-  .action(async () => {
-    const config = getConfig();
-    if (!config.user_id) {
-       console.log(chalk.yellow('\n⚠ not logged in. run `brainlattice login` to get started.\n'));
-       return;
-    }
-
-    const spinner = ora('fetching projects...').start();
+  .option('--json', 'print the projects as json')
+  .action(async (options) => {
+    const spinner = createSpinner({ text: 'fetching projects...', isSilent: options.json }).start();
     try {
-      const api = createApiClient();
-      const projects = await api.get('projects/list');
+      const projects: Project[] = await stoppable((signal) => createApiClient(signal).get('projects/list'));
       spinner.stop();
 
-      if (projects.length === 0) {
-        console.log(chalk.yellow('\nno projects found. use `brainlattice gen` to create one!\n'));
+      if (options.json) {
+        const rows = projects.map(({ id, title, status, created_at }) => ({ id, title, status, created_at }));
+        console.log(JSON.stringify(rows, null, 2));
         return;
       }
 
-      console.log(chalk.bold.blue('\nyour brainlattice projects\n'));
+      const signedIn = isSignedIn(getConfig());
+      if (projects.length === 0) {
+        console.log(chalk.yellow(`\n${signedIn ? '' : "you're signed out. run `brainlattice login` to see your account's projects.\n"}no projects found. use \`brainlattice gen\` to create one!\n`));
+        return;
+      }
 
-      // table display logic
-      const header = {
-          title: 'title',
-          status: 'status',
-          date: 'created'
-      };
-
-      // calculate column widths
-      const colWidths = {
-          title: Math.max(...projects.map((p: any) => (p.title || p.filename || p.id).slice(0, 30).length), header.title.length) + 2,
-          status: 14,
-          date: 20
-      };
-
-      // print header
-      const headStr = 
-          chalk.bold(header.title.padEnd(colWidths.title)) + 
-          chalk.bold(header.status.padEnd(colWidths.status)) +
-          chalk.bold(header.date);
-      
-      console.log(headStr);
-      console.log(chalk.gray('─'.repeat(colWidths.title + colWidths.status + colWidths.date)));
-
-      // print rows
-      projects.forEach((p: any) => {
-          const rawTitle = (p.title || p.filename || p.id);
-          const title = (rawTitle.length > 30 ? rawTitle.slice(0, 27) + '...' : rawTitle).padEnd(colWidths.title);
-          
-          let statusText = p.status || 'unknown';
-          let statusColor = chalk.white;
-          
-          if (statusText === 'complete') statusColor = chalk.green;
-          else if (statusText === 'processing' || statusText === 'uploading') statusColor = chalk.yellow;
-          else if (statusText === 'failed') statusColor = chalk.red;
-          
-          const status = statusColor(statusText.padEnd(colWidths.status));
-          const date = formatDate(p.created_at);
-          
-          console.log(`${title}${status}${date}`);
-      });
-
-      console.log(chalk.gray(`\n(${projects.length} project${projects.length === 1 ? '' : 's'} total)\n`));
-
+      printTable(projects);
+      if (!signedIn) {
+        console.log(chalk.yellow("you're signed out, so only this computer can see these. `brainlattice login` moves them to your account.\n"));
+      }
     } catch (err: any) {
-      spinner.fail('failed to fetch projects.');
-      console.error(chalk.red(`\n✖ error: ${err.message}\n`));
+      spinner.stop();
+      if (isCancelled(err)) return reportError(err);
+      console.error(chalk.red(`\n✖ error: failed to fetch projects. ${err.message}\n`));
       process.exitCode = 1;
     }
   });
 
-function formatDate(dateStr: string) {
-    try {
-        const d = new Date(dateStr);
-        return d.toLocaleDateString(undefined, { 
-            month: 'short', 
-            day: 'numeric', 
-            hour: '2-digit', 
-            minute: '2-digit' 
-        });
-    } catch {
-        return 'unknown';
-    }
+function shorten(title: string): string {
+  return title.length > MAX_TITLE_LENGTH ? `${title.slice(0, MAX_TITLE_LENGTH - 3)}...` : title;
+}
+
+function printTable(projects: Project[]): void {
+  const titles = projects.map((project) => shorten(projectLabel(project)));
+  const widths = { id: 10, title: Math.max(...titles.map((title) => title.length), 'title'.length) + 2, status: 14, created: 20 };
+  const totalWidth = Object.values(widths).reduce((sum, width) => sum + width, 0);
+
+  console.log(chalk.bold.blue('\nyour brainlattice projects\n'));
+  console.log(chalk.bold('id'.padEnd(widths.id) + 'title'.padEnd(widths.title) + 'status'.padEnd(widths.status) + 'created'));
+  console.log(chalk.gray('─'.repeat(totalWidth)));
+
+  projects.forEach(({ id, status, created_at }, index) => {
+    const colorStatus = STATUS_COLORS[status] ?? chalk.white;
+    console.log(
+      chalk.gray(shortId(id).padEnd(widths.id)) +
+        titles[index].padEnd(widths.title) +
+        colorStatus((status || 'unknown').padEnd(widths.status)) +
+        formatDate(created_at),
+    );
+  });
+  console.log(chalk.gray(`\n(${projects.length} project${projects.length === 1 ? '' : 's'} total)\n`));
 }
