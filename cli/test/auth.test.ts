@@ -1,4 +1,6 @@
+import { once } from 'node:events';
 import http from 'node:http';
+import net from 'node:net';
 import open from 'open';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { captureOutput, KEY, readConfig, run, startApi, USER_ID, writeConfig } from './helpers.js';
@@ -38,6 +40,18 @@ describe('login', () => {
     await finished;
     expect(readConfig()).toMatchObject({ user_id: 'user_1', session_token: 't' });
   });
+
+  it('drops connections the browser keeps open, so the command can exit', async () => {
+    const { callback, finished } = await startLogin();
+    const idle = net.connect(Number(callback.port), callback.hostname);
+    onTestFinished(() => void idle.destroy());
+    await once(idle, 'connect');
+    const closed = once(idle.resume(), 'close');
+
+    expect((await reply(callback, { user_id: 'user_1', token: 't' })).status).toBe(200);
+    await finished;
+    await closed;
+  }, 2000);
 
   it('ignores a reply it did not ask for, says so and keeps waiting', async () => {
     writeConfig({});

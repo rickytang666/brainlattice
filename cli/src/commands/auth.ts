@@ -55,6 +55,8 @@ function waitForBrowserLogin(): Promise<boolean> {
       if (message) console.log(message);
       clearTimeout(timeout);
       server.close();
+      // close() waits for connections the browser keeps open for reuse, which holds up the exit
+      server.closeAllConnections();
       resolve(isLoggedIn);
     };
 
@@ -112,7 +114,7 @@ function waitForBrowserLogin(): Promise<boolean> {
         console.log(chalk.red('\n✖ authentication failed.'));
         process.exitCode = 1;
         process.off('SIGINT', sigintHandler);
-        cleanup();
+        res.once('close', () => cleanup());
         return;
       }
 
@@ -129,7 +131,8 @@ function waitForBrowserLogin(): Promise<boolean> {
       console.log(chalk.gray(`logged in as user: ${userId}\n`));
 
       process.off('SIGINT', sigintHandler);
-      cleanup(undefined, true);
+      // the browser must get the reply before cleanup drops its connection
+      res.once('close', () => cleanup(undefined, true));
     });
 
     server.on('error', (e: any) => {
