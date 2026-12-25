@@ -8,9 +8,7 @@ import { findProjects, formatDate, projectLabel, shortId, type Project } from '.
 import { canPrompt, reportError, stoppable } from '../utils/terminal.js';
 import { loading } from '../utils/spinner.js';
 import { answered, openRail, warn } from '../utils/ui.js';
-import { exportVault } from '../utils/vault.js';
-
-const sanitizeName = (name: string) => name.replace(/[^a-z0-9]/gi, '_').toLowerCase();
+import { confirmReplace, exportVault } from '../utils/vault.js';
 
 export const exportCommand = new Command('export')
   .description('export an existing project to an obsidian vault')
@@ -31,7 +29,8 @@ export const exportCommand = new Command('export')
       await stoppable(async (signal) => {
         const api = createApiClient(signal);
         const project = await chooseProject(await fetchProjects(api), identifier);
-        await exportVault(api, project.id, sanitizeName(projectLabel(project)), vault, signal);
+        const title = projectLabel(project);
+        if (await confirmReplace(title, vault)) await exportVault(api, project.id, title, vault, signal);
       });
     } catch (error) {
       reportError(error);
