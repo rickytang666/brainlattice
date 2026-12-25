@@ -2,6 +2,7 @@ import chalk from 'chalk';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
+import { accent } from './ui.js';
 
 const CONFIG_DIR = path.join(os.homedir(), '.brainlattice');
 const CACHE_FILE = path.join(CONFIG_DIR, 'update-check.json');
@@ -36,10 +37,7 @@ export async function findUpdateNotice(currentVersion: string): Promise<string |
 
     // compare versions
     if (isNewer(latestVersion, currentVersion)) {
-      return boxen(
-        `Update available ${chalk.dim(currentVersion)} → ${chalk.green(latestVersion)}\nRun ${chalk.cyan('npm install -g brainlattice')} to update`,
-        { padding: 1, margin: 1, borderStyle: 'round', borderColor: 'yellow' }
-      );
+      return `${chalk.dim('Update available:')} ${currentVersion} → ${accent(latestVersion)}. Run \`npm install -g brainlattice\` to get it.`;
     }
   } catch (error) {
     // silently fail on network error
@@ -49,21 +47,4 @@ export async function findUpdateNotice(currentVersion: string): Promise<string |
 
 export function isNewer(candidate: string, current: string): boolean {
   return candidate.localeCompare(current, 'en', { numeric: true }) > 0;
-}
-
-// boxen helper to avoid deps
-function boxen(text: string, options: any) {
-  const lines = text.split('\n');
-  const width = Math.max(...lines.map(l => l.replace(/\u001b\[\d+m/g, '').length)) + 4;
-  
-  const top = chalk.yellow('╭' + '─'.repeat(width - 2) + '╮');
-  const bottom = chalk.yellow('╰' + '─'.repeat(width - 2) + '╯');
-  
-  const content = lines.map(line => {
-      const plainLine = line.replace(/\u001b\[\d+m/g, '');
-      const padding = ' '.repeat(width - 4 - plainLine.length);
-      return chalk.yellow('│ ') + line + padding + chalk.yellow(' │');
-  }).join('\n');
-  
-  return `\n${top}\n${content}\n${bottom}\n`;
 }
