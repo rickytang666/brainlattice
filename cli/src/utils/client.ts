@@ -10,11 +10,13 @@ export const BACKEND_URL = rawUrl.endsWith('/') ? rawUrl : `${rawUrl}/`;
 
 export interface ApiClient {
   get(path: string): Promise<any>;
+  post(path: string, body?: unknown): Promise<any>;
   postWithLLMKey(path: string, body?: unknown): Promise<any>;
   delete(path: string): Promise<any>;
 }
 
-export function createApiClient(): ApiClient {
+/** `signal` stops only reads: a write cut off midway could still have happened on the server */
+export function createApiClient(signal?: AbortSignal): ApiClient {
   const config = getConfig();
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (config.user_id) headers['X-User-Id'] = config.user_id;
@@ -28,6 +30,7 @@ export function createApiClient(): ApiClient {
         method,
         headers: { ...headers, ...extraHeaders },
         body: body === undefined ? undefined : JSON.stringify(body),
+        signal: method === 'GET' ? signal : undefined,
       });
       text = await res.text();
     } catch {
@@ -42,6 +45,7 @@ export function createApiClient(): ApiClient {
 
   return {
     get: (path) => request('GET', path),
+    post: (path, body) => request('POST', path, body),
     // only for routes that use the key, so it isn't exposed on any other
     postWithLLMKey: (path, body) => request('POST', path, body, llmKeyHeaders(config)),
     delete: (path) => request('DELETE', path),
