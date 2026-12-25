@@ -46,7 +46,7 @@ export function readLLMKey(config: CliConfig): LLMKey | null {
 
 export function requireLLMKey(config: CliConfig): LLMKey {
   const llm = readLLMKey(config);
-  if (!llm) throw new Error('missing api key. please run `brainlattice config`');
+  if (!llm) throw new Error('no API key is set. Run `brainlattice config` to add one.');
   return llm;
 }
 
@@ -58,6 +58,6 @@ export function keyMismatch(provider: Provider, key: string): string | null {
 
   const { label, prefixes } = providerInfo(provider);
   if (!match) return `${label} keys usually start with ${prefixes.join(' or ')}, so check that you copied the whole key.`;
-  if (match.id !== provider) return `this key looks like it is from ${match.label}, but ${label} is selected.`;
+  if (match.id !== provider) return `This key looks like it is from ${match.label}, but ${label} is selected.`;
   return null;
 }

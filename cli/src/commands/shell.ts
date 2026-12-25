@@ -1,10 +1,10 @@
 import { Command, CommanderError } from 'commander';
 import chalk from 'chalk';
-import { showBanner } from '../utils/banner.js';
 import { getConfig } from '../utils/config.js';
 import { readLLMKey } from '../utils/llmKey.js';
-import { isPromptCancelled } from '../utils/terminal.js';
-import { input } from '@inquirer/prompts';
+import { readShellLine } from '../utils/prompts.js';
+import { isPromptCancelled, reportError } from '../utils/terminal.js';
+import { warn } from '../utils/ui.js';
 
 /** splits a line like a unix shell does, since terminals paste a dragged file's path in that form */
 export function parseArgs(line: string, hasBackslashEscapes = process.platform !== 'win32'): string[] {
@@ -40,8 +40,8 @@ function toCommand(line: string): string[] {
 
 function setupHint(): string | null {
   const config = getConfig();
-  const missing = [!readLLMKey(config) && 'an api key', !config.default_vault && 'a default vault'].filter(Boolean);
-  return missing.length > 0 ? `you still need ${missing.join(' and ')}. type "config" to set up.` : null;
+  const missing = [!readLLMKey(config) && 'an API key', !config.default_vault && 'a default vault'].filter(Boolean);
+  return missing.length > 0 ? `You still need ${missing.join(' and ')}. Type "config" to set up.` : null;
 }
 
 export async function runShell(program: Command, updateNotice: Promise<string | null>) {
@@ -56,11 +56,10 @@ export async function runShell(program: Command, updateNotice: Promise<string | 
   };
   applyConfig(program);
 
-  console.clear();
-  showBanner();
-  console.log(chalk.gray('  type "exit" to quit, or "help" for commands\n'));
+  console.log(`${chalk.bold('BrainLattice')} ${chalk.dim(`${program.version()}  type "help" for commands, "exit" to quit`)}`);
   const hint = setupHint();
-  if (hint) console.log(chalk.yellow(`  ${hint}\n`));
+  if (hint) warn(hint);
+  console.log();
 
   // held until the next prompt is about to be drawn, or it would land on top of one
   let pendingNotice: string | null = null;
@@ -73,24 +72,15 @@ export async function runShell(program: Command, updateNotice: Promise<string | 
     }
 
     try {
-      const line = await input({
-        message: '',
-        theme: {
-          prefix: chalk.hex('#07b7d6').bold('brainlattice ❯'),
-        }
-      });
-
-      const trimmed = line.trim();
+      const trimmed = (await readShellLine()).trim();
       if (!trimmed) continue;
 
       if (trimmed === 'exit' || trimmed === 'quit') {
-        process.stdout.write(chalk.gray('goodbye!\n'));
         process.exit(0);
       }
 
       if (trimmed === 'clear') {
         console.clear();
-        showBanner();
         continue;
       }
 
@@ -104,14 +94,11 @@ export async function runShell(program: Command, updateNotice: Promise<string | 
     } catch (err: any) {
       // commands handle ctrl+c in their own prompts, so this one came from the shell's
       if (isPromptCancelled(err)) {
-        process.stdout.write(chalk.gray('\ngoodbye!\n'));
         process.exit(0);
       }
 
       // commander already printed its own errors through configureOutput
-      if (!(err instanceof CommanderError)) {
-        process.stdout.write(chalk.red(`\n✖ error: ${err.message}\n`));
-      }
+      if (!(err instanceof CommanderError)) reportError(err);
     }
     console.log(); // spacer
   }

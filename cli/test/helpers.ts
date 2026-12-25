@@ -71,7 +71,6 @@ export function captureOutput() {
   const record = (...args: unknown[]) => void lines.push(args.join(' '));
   vi.spyOn(console, 'log').mockImplementation(record);
   vi.spyOn(console, 'error').mockImplementation(record);
-  // ora writes its lines here
   vi.spyOn(process.stderr, 'write').mockImplementation((text) => {
     lines.push(String(text));
     return true;
@@ -95,7 +94,12 @@ export function useTerminal(isTerminal: boolean): void {
   }
 }
 
-export const cancelled = () => Object.assign(new Error('User force closed the prompt with SIGINT'), { name: 'ExitPromptError' });
+/** answers a mocked prompt with ctrl+c */
+export async function pressCtrlC(): Promise<never> {
+  // imported late: the modules reload before each test, and the commands check for their own copy of this class
+  const { PromptCancelled } = await import('../src/utils/terminal.js');
+  throw new PromptCancelled();
+}
 
 export const project = (id: string, title: string, status = 'complete') => ({
   id,

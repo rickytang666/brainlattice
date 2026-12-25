@@ -1,13 +1,13 @@
-import chalk from 'chalk';
-import cliProgress from 'cli-progress';
+import os from 'node:os';
 import path from 'node:path';
 import type { ApiClient } from './client.js';
 import { shortId } from './projects.js';
 import { sleep } from './sleep.js';
 import { explainStop } from './terminal.js';
 import { downloadFile } from './transfer.js';
+import { formatElapsed, loading, step } from './spinner.js';
+import { closeRail, done, warn } from './ui.js';
 import { unzipInto } from './unzip.js';
-import { createSpinner } from './spinner.js';
 
 const POLL_INTERVAL_MS = 2000;
 
@@ -22,6 +22,11 @@ export function resumeCommand(projectId: string, { vaultPath, isDefaultVault }: 
   return `\`brainlattice export ${shortId(projectId)}${isDefaultVault ? '' : ` --vault "${vaultPath}"`}\``;
 }
 
+export function displayPath(fullPath: string): string {
+  const home = os.homedir() + path.sep;
+  return fullPath.startsWith(home) ? `~${path.sep}${fullPath.slice(home.length)}` : fullPath;
+}
+
 /** exports a project on the backend, then downloads the vault and unpacks it into a projectName folder in the vault */
 export async function exportVault(
   api: ApiClient,
@@ -29,60 +34,46 @@ export async function exportVault(
   projectName: string,
   vault: VaultTarget,
   signal: AbortSignal,
+  startedAt = performance.now(),
 ): Promise<void> {
   const resume = resumeCommand(projectId, vault);
-  const spinner = createSpinner({ text: 'triggering obsidian vault export...' }).start();
-  try {
-    const trigger = await explainStop(
+  const { already_running: isAlreadyRunning } = await loading('Starting the export', () =>
+    explainStop(
       signal,
-      `stopped, but the server may already be writing the notes. run ${resume} to get the vault.`,
+      `Stopped, but the server may already be writing the notes. Run ${resume} to get the vault.`,
       () => api.postWithLLMKey(`project/${projectId}/export/obsidian`),
-    );
-    spinner.succeed(trigger.already_running ? 'an export is already running, waiting for it.' : 'obsidian export triggered.');
+    ),
+  );
+  if (isAlreadyRunning) done('An export was already running, so this waits for it');
 
-    await explainStop(
+  const { failed_notes: failedNotes, total_notes: totalNotes } = await step('Writing notes', 'Wrote the notes', (relabel) =>
+    explainStop(
       signal,
-      `stopped waiting, but the server is still writing the notes. run ${resume} to get the vault.`,
-      () => waitForExport(api, projectId, signal),
-    );
+      `Stopped waiting, but the server is still writing the notes. Run ${resume} to get the vault.`,
+      () => waitForExport(api, projectId, relabel, signal),
+    ),
+  );
+  if (failedNotes) warn(`${failedNotes} of ${totalNotes} notes could not be written. ${resume} tries them again and saves a new copy.`);
 
-    spinner.start('downloading vault...');
-    await explainStop(signal, `stopped before the vault was saved. run ${resume} to get it.`, async () => {
+  const extractDir = path.join(vault.vaultPath, projectName);
+  await step('Saving the vault', 'Saved the vault', () =>
+    explainStop(signal, `Stopped before the vault was saved. Run ${resume} to get it.`, async () => {
       const { download_url: signedUrl } = await api.get(`project/${projectId}/export/download`);
-      if (!signedUrl) throw new Error('failed to retrieve a valid download URL from the server.');
-      const extractDir = path.join(vault.vaultPath, projectName);
+      if (!signedUrl) throw new Error('the server sent no download link for the vault.');
       unzipInto(await downloadFile(signedUrl, signal), extractDir);
-      spinner.succeed(`extraction complete! knowledge graph ready at: ${chalk.cyan(extractDir)}\n`);
-    });
-  } finally {
-    spinner.stop();
-  }
+    }),
+  );
+  closeRail(`Vault ready in ${formatElapsed(startedAt)}`, displayPath(extractDir));
 }
 
-async function waitForExport(api: ApiClient, projectId: string, signal: AbortSignal): Promise<void> {
-  const bar = new cliProgress.SingleBar({
-    format: `${chalk.magenta('vault exploration')} |${chalk.magenta('{bar}')}| {percentage}% | {step}`,
-    barCompleteChar: '\u2588',
-    barIncompleteChar: '\u2591',
-    hideCursor: true,
-  });
-  bar.start(100, 0, { step: 'preparing...' });
-
-  try {
-    while (true) {
-      await sleep(POLL_INTERVAL_MS, signal);
-      const { status, progress, message, error, failed_notes: failedNotes } = await api.get(`project/${projectId}/export/status`);
-      bar.update(progress || 0, { step: (message || 'processing...').toLowerCase() });
-
-      if (status === 'failed') throw new Error(`export failed: ${error || 'unknown error'}`);
-      if (status === 'complete') {
-        bar.stop();
-        console.log(failedNotes ? chalk.yellow(`⚠ ${message}`) : chalk.green('✔ obsidian export ready.'));
-        return;
-      }
-    }
-  } finally {
-    // a bar left running keeps the process alive and draws over the next prompt
-    bar.stop();
+async function waitForExport(api: ApiClient, projectId: string, relabel: (text: string) => void, signal: AbortSignal): Promise<any> {
+  while (true) {
+    await sleep(POLL_INTERVAL_MS, signal);
+    const exported = await api.get(`project/${projectId}/export/status`);
+    if (exported.status === 'failed') throw new Error(`vault export failed: ${exported.error || 'unknown error'}`);
+    if (exported.status === 'complete') return exported;
+    const count = exported.message?.match(/\d+\/\d+/)?.[0];
+    if (count) relabel(`Writing notes ${count}`);
+    if (exported.retrying) relabel(`Writing notes, ${exported.message}`);
   }
 }

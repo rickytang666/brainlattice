@@ -1,18 +1,18 @@
 import fs from 'node:fs';
-import { input, password, select } from '@inquirer/prompts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { cancelled, captureOutput, configPath, readConfig, run, USER_ID, useTerminal, writeConfig } from './helpers.js';
+import { captureOutput, configPath, pressCtrlC, readConfig, run, USER_ID, useTerminal, writeConfig } from './helpers.js';
 
-vi.mock('@inquirer/prompts');
+const prompts = vi.hoisted(() => ({ choose: vi.fn(), enterKey: vi.fn(), enterText: vi.fn() }));
+vi.mock('../src/utils/prompts.js', () => prompts);
 
 beforeEach(() => useTerminal(true));
 
 const mode = () => fs.statSync(configPath()).mode & 0o777;
 
 async function runConfig(provider: string, key: string, vault = '') {
-  vi.mocked(select).mockResolvedValueOnce(provider);
-  vi.mocked(password).mockResolvedValueOnce(key);
-  vi.mocked(input).mockResolvedValueOnce(vault);
+  prompts.choose.mockResolvedValueOnce(provider);
+  prompts.enterKey.mockResolvedValueOnce(key);
+  prompts.enterText.mockResolvedValueOnce(vault);
   const output = captureOutput();
   const { configCommand } = await import('../src/commands/config.js');
   await run(configCommand);
@@ -60,10 +60,10 @@ describe('config', () => {
   it('never shows the saved key', async () => {
     writeConfig({ llm_provider: 'openai', llm_api_key: 'sk-saved' });
     const output = await runConfig('openai', '');
-    const prompts = JSON.stringify([...vi.mocked(password).mock.calls, ...vi.mocked(input).mock.calls]);
-    expect(output + prompts).not.toContain('sk-saved');
-    expect(prompts).toContain('press enter to keep the saved one');
-    expect(output).not.toContain('no key entered');
+    const questions = JSON.stringify([...prompts.enterKey.mock.calls, ...prompts.enterText.mock.calls]);
+    expect(output + questions).not.toContain('sk-saved');
+    expect(questions).toContain('Press enter to keep the saved one');
+    expect(output).not.toContain('No key entered');
     expect(readConfig().llm_api_key).toBe('sk-saved');
   });
 
@@ -78,9 +78,9 @@ describe('config', () => {
 
   it('saves nothing when cancelled partway', async () => {
     writeConfig({ llm_provider: 'openai', llm_api_key: 'sk-saved' });
-    vi.mocked(select).mockResolvedValueOnce('gemini');
-    vi.mocked(password).mockResolvedValueOnce('AIzaNew');
-    vi.mocked(input).mockRejectedValueOnce(cancelled());
+    prompts.choose.mockResolvedValueOnce('gemini');
+    prompts.enterKey.mockResolvedValueOnce('AIzaNew');
+    prompts.enterText.mockImplementationOnce(pressCtrlC);
     const output = captureOutput();
     const { configCommand } = await import('../src/commands/config.js');
     await run(configCommand);

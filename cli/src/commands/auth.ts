@@ -5,8 +5,9 @@ import open from 'open';
 import chalk from 'chalk';
 import { saveConfig, getConfig, isSignedIn, type CliConfig } from '../utils/config.js';
 import { createApiClient } from '../utils/client.js';
-import { CANCELLED_EXIT_CODE, isCancelled, reportError, stoppable } from '../utils/terminal.js';
-import { createSpinner } from '../utils/spinner.js';
+import { reportCancelled, reportError, stoppable } from '../utils/terminal.js';
+import { loading } from '../utils/spinner.js';
+import { accent, done, warn } from '../utils/ui.js';
 
 const FRONTEND_URL = process.env.BRAINLATTICE_FRONTEND_URL;
 const AUTH_URL = `${FRONTEND_URL}/cli-auth`;
@@ -32,27 +33,23 @@ async function moveSignedOutProjects(): Promise<void> {
   try {
     const { transferred_count: count } = await createApiClient().post('project/transfer', { source_id: sourceId, target_id: accountId });
     saveConfig({ signed_out_id: undefined });
-    if (count > 0) console.log(chalk.green(`✔ moved ${count} project${count === 1 ? '' : 's'} you made while signed out to your account.\n`));
+    if (count > 0) done(`Moved ${count} project${count === 1 ? '' : 's'} you made while signed out to your account`);
   } catch (err: any) {
-    console.error(chalk.yellow(`⚠ could not move the projects you made while signed out: ${err.message}\nthey are safe. run \`brainlattice login\` again to retry.\n`));
+    warn(`Could not move the projects you made while signed out: ${err.message}\nThey are safe. Run \`brainlattice login\` again to retry.`);
   }
 }
 
 /** resolves to whether the browser sent back a login, once it is saved */
 function waitForBrowserLogin(): Promise<boolean> {
-  return new Promise((resolve) => {
-    console.log(chalk.bold.blue('\nbrainlattice cli login\n'));
-
+  return loading('Waiting for you to sign in', () => new Promise((resolve) => {
     const server = http.createServer();
     const port = 4135;
     // any web page can call the callback while we wait, so only a reply carrying this value is trusted
     const state = randomUUID();
-    const spinner = createSpinner({ text: 'waiting for authentication...' }).start();
     let timeout: NodeJS.Timeout;
 
-    const cleanup = (message?: string, isLoggedIn = false) => {
-      spinner.stop();
-      if (message) console.log(message);
+    const finish = (isLoggedIn = false) => {
+      process.off('SIGINT', onCtrlC);
       clearTimeout(timeout);
       server.close();
       // close() waits for connections the browser keeps open for reuse, which holds up the exit
@@ -60,32 +57,23 @@ function waitForBrowserLogin(): Promise<boolean> {
       resolve(isLoggedIn);
     };
 
-    // handle sigint (ctrl+c)
-    const sigintHandler = () => {
-      process.exitCode = CANCELLED_EXIT_CODE;
-      cleanup(chalk.yellow('\n\n⚠ login cancelled.'));
-      process.off('SIGINT', sigintHandler);
+    const onCtrlC = () => {
+      reportCancelled('Login cancelled.');
+      finish();
     };
-    process.on('SIGINT', sigintHandler);
+    process.on('SIGINT', onCtrlC);
 
     timeout = setTimeout(() => {
-      spinner.warn('login timed out after 5 minutes.');
-      process.exitCode = 1;
-      cleanup();
-      process.off('SIGINT', sigintHandler);
+      reportError(new Error('login timed out after 5 minutes.'));
+      finish();
     }, 5 * 60 * 1000);
 
     server.listen(port, '127.0.0.1', () => {
       const callbackUrl = `http://127.0.0.1:${port}/callback?state=${state}`;
       const fullAuthUrl = `${AUTH_URL}?redirect_uri=${encodeURIComponent(callbackUrl)}`;
 
-      console.log(chalk.gray(`opening browser to ${fullAuthUrl}...`));
-
-      open(fullAuthUrl).catch(() => {
-        spinner.warn('could not open browser automatically.');
-        console.log(`please open this url manually: ${chalk.cyan(fullAuthUrl)}`);
-        spinner.start('waiting for authentication...');
-      });
+      console.log(`Opening your browser. If nothing opens, go to ${accent(fullAuthUrl)}`);
+      open(fullAuthUrl).catch(() => warn('The browser could not be opened, so use the link above.'));
     });
 
     server.on('request', (req, res) => {
@@ -100,8 +88,7 @@ function waitForBrowserLogin(): Promise<boolean> {
         res.writeHead(400, { 'Access-Control-Allow-Origin': '*' });
         res.end('Unknown login request');
         // the web page can't see this rejection and tells the user the login worked
-        spinner.warn('ignored a login from an older tab, use the newest one.');
-        spinner.start('waiting for authentication...');
+        warn('Ignored a login from an older tab. Use the newest one.');
         return;
       }
 
@@ -111,10 +98,8 @@ function waitForBrowserLogin(): Promise<boolean> {
       if (!userId || !token) {
         res.writeHead(400, { 'Access-Control-Allow-Origin': '*' });
         res.end('Missing user_id or token');
-        console.log(chalk.red('\n✖ authentication failed.'));
-        process.exitCode = 1;
-        process.off('SIGINT', sigintHandler);
-        res.once('close', () => cleanup());
+        reportError(new Error('the browser sent back an incomplete login. Run `brainlattice login` to try again.'));
+        res.once('close', () => finish());
         return;
       }
 
@@ -127,49 +112,31 @@ function waitForBrowserLogin(): Promise<boolean> {
       res.writeHead(200, { 'Access-Control-Allow-Origin': '*' });
       res.end('OK');
 
-      spinner.succeed(chalk.green('successfully authenticated!'));
-      console.log(chalk.gray(`logged in as user: ${userId}\n`));
-
-      process.off('SIGINT', sigintHandler);
-      // the browser must get the reply before cleanup drops its connection
-      res.once('close', () => cleanup(undefined, true));
+      done(`Signed in as ${userId}`);
+      // the browser must get the reply before finish drops its connection
+      res.once('close', () => finish(true));
     });
 
     server.on('error', (e: any) => {
       if (e.code === 'EADDRINUSE') {
-        spinner.stop();
-        console.error(chalk.red(`\n✖ error: port ${port} is already in use. is another login currently running?`));
-        process.exitCode = 1;
-        process.off('SIGINT', sigintHandler);
-        cleanup();
+        reportError(new Error(`port ${port} is already in use. Is another login running?`));
+        finish();
       }
     });
-  });
+  }));
 }
 
 export const whoamiCommand = new Command('whoami')
   .description('display the current authenticated user and usage')
   .action(async () => {
-    if (!isSignedIn(getConfig())) {
-      console.log(chalk.yellow("\n⚠ you're signed out. run `brainlattice login` to sign in.\n"));
-      return;
-    }
+    if (!isSignedIn(getConfig())) return warn("You're signed out. Run `brainlattice login` to sign in.");
 
-    const spinner = createSpinner({ text: 'fetching user info...' }).start();
     try {
-      const user = await stoppable((signal) => createApiClient(signal).get('whoami'));
-      spinner.stop();
-
-      console.log(chalk.bold.blue('\nbrainlattice user info\n'));
-      console.log(`${chalk.cyan('user id:')}    ${user.user_id}`);
-      console.log(`${chalk.cyan('projects:')}   ${user.project_count}`);
-      console.log();
-    } catch (err: any) {
-      spinner.stop();
-      if (isCancelled(err)) return reportError(err);
-      spinner.fail('failed to fetch user info.');
-      console.error(chalk.red(`\n✖ error: ${err.message}\n`));
-      process.exitCode = 1;
+      const user = await loading('Loading your account', () => stoppable((signal) => createApiClient(signal).get('whoami')));
+      console.log(`${chalk.dim('User ID')}   ${user.user_id}`);
+      console.log(`${chalk.dim('Projects')}  ${user.project_count}`);
+    } catch (error) {
+      reportError(error);
     }
   });
 
@@ -178,16 +145,12 @@ export const logoutCommand = new Command('logout')
   .action(async () => {
     const config = getConfig();
     // the anonymous id must survive: it is the only thing that owns projects made while signed out
-    if (hasAnonymousId(config)) {
-      console.log(chalk.yellow("\n⚠ you're already signed out.\n"));
-      return;
-    }
+    if (hasAnonymousId(config)) return warn("You're already signed out.");
 
     saveConfig({
       user_id: config.signed_out_id,
       session_token: undefined,
       signed_out_id: undefined
     });
-
-    console.log(chalk.green('\n✔ successfully logged out. all local session data cleared.\n'));
+    done('Signed out');
   });

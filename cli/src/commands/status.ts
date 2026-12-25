@@ -4,7 +4,10 @@ import { getConfig, isSignedIn, type CliConfig } from "../utils/config.js";
 import { createApiClient } from "../utils/client.js";
 import { providerInfo, readLLMKey, type LLMKey } from "../utils/llmKey.js";
 import { reportError, stoppable } from "../utils/terminal.js";
-import { createSpinner } from "../utils/spinner.js";
+import { loading } from "../utils/spinner.js";
+import { warn } from "../utils/ui.js";
+
+const LABEL_WIDTH = 10;
 
 export const statusCommand = new Command("status")
   .description(
@@ -16,15 +19,10 @@ export const statusCommand = new Command("status")
     const llm = readLLMKey(config);
     if (!options.json) printLocalConfig(config, llm);
 
-    const spinner = createSpinner({
-      text: "connecting to brainlattice backend...",
-      isSilent: options.json,
-    }).start();
     let backend: BackendStatus;
     try {
-      backend = await stoppable(checkBackend);
+      backend = await loading("Connecting to the backend", () => stoppable(checkBackend));
     } catch (error) {
-      spinner.stop();
       return reportError(error);
     }
     if (backend.error) process.exitCode = 1;
@@ -41,18 +39,10 @@ export const statusCommand = new Command("status")
       return;
     }
 
-    if (backend.error) {
-      spinner.fail(`backend check failed: ${backend.error}`);
-    } else {
-      spinner.succeed(`connected to backend (${backend.latency_ms}ms)`);
-      console.log(
-        chalk.gray(
-          `\nyou have ${chalk.white(backend.project_count)} remote projects available.`,
-        ),
-      );
-      printReadiness(config, llm);
-    }
-    console.log("");
+    printRow("Backend", backend.error ? chalk.red(backend.error) : `connected in ${backend.latency_ms}ms`);
+    if (!backend.error) printRow("Projects", String(backend.project_count));
+    if (!llm || !config.default_vault) console.log();
+    printMissing(config, llm);
   });
 
 interface BackendStatus {
@@ -73,39 +63,16 @@ async function checkBackend(signal: AbortSignal): Promise<BackendStatus> {
   }
 }
 
+const printRow = (label: string, value: string) => console.log(chalk.dim(label.padEnd(LABEL_WIDTH)) + value);
+
 function printLocalConfig(config: CliConfig, llm: LLMKey | null): void {
-  console.log(chalk.bold("local configuration:"));
-  console.log(`- user_id: ${chalk.cyan(config.user_id || "not set")}`);
-  console.log(
-    `- session: ${isSignedIn(config) ? chalk.green("logged in") : chalk.yellow("signed out")}`,
-  );
-  console.log(
-    `- api_key: ${llm ? chalk.green(`configured (${providerInfo(llm.provider).label})`) : chalk.red("missing")}`,
-  );
-  console.log(
-    `- default_vault: ${chalk.cyan(config.default_vault || "not set")}`,
-  );
-  console.log("");
+  printRow("Account", isSignedIn(config) ? "signed in" : "signed out");
+  printRow("User ID", config.user_id || "none");
+  printRow("API key", llm ? `set, for ${providerInfo(llm.provider).label}` : chalk.yellow("missing"));
+  printRow("Vault", config.default_vault || chalk.yellow("no default"));
 }
 
-function printReadiness(config: CliConfig, llm: LLMKey | null): void {
-  if (!llm) {
-    console.log(
-      chalk.yellow(
-        "\nwarning: an api key is required for `gen` and `export`. run `brainlattice config`.",
-      ),
-    );
-  }
-  if (!config.default_vault) {
-    console.log(
-      chalk.yellow(
-        "\nwarning: no default vault is set. run `brainlattice config`, or pass --vault to `gen` and `export`.",
-      ),
-    );
-  }
-  if (llm && config.default_vault) {
-    console.log(
-      chalk.green("\n✔ your cli is fully configured and ready to generate!"),
-    );
-  }
+function printMissing(config: CliConfig, llm: LLMKey | null): void {
+  if (!llm) warn("`gen` and `export` need an API key. Run `brainlattice config` to add one.");
+  if (!config.default_vault) warn("There is no default vault. Run `brainlattice config`, or pass --vault to `gen` and `export`.");
 }

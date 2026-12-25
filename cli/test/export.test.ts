@@ -1,12 +1,12 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { select } from '@inquirer/prompts';
 import { strToU8, zipSync } from 'fflate';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { cancelled, captureOutput, KEY, project, run, startApi, useTerminal, writeConfig } from './helpers.js';
+import { captureOutput, KEY, pressCtrlC, project, run, startApi, useTerminal, writeConfig } from './helpers.js';
 
-vi.mock('@inquirer/prompts');
+const prompts = vi.hoisted(() => ({ choose: vi.fn() }));
+vi.mock('../src/utils/prompts.js', () => prompts);
 
 const vault = () => path.join(os.homedir(), 'vault');
 
@@ -51,7 +51,7 @@ describe('export', () => {
 
   it('asks which project when the title is unknown', async () => {
     useTerminal(true);
-    vi.mocked(select).mockResolvedValueOnce(project('p2', 'Physics'));
+    prompts.choose.mockResolvedValueOnce(project('p2', 'Physics'));
     await startBackend();
     await runExport('chemistry');
     expect(fs.readFileSync(path.join(vault(), 'physics', 'Note.md'), 'utf-8')).toBe('p2');
@@ -64,8 +64,8 @@ describe('export', () => {
   });
 
   it.each([
-    ['an unknown title', ['chemistry'], 'project "chemistry" not found'],
-    ['no title', [], 'say which project to export'],
+    ['an unknown title', ['chemistry'], 'Project "chemistry" not found'],
+    ['no title', [], 'Say which project to export'],
   ])('fails instead of asking without a terminal, given %s', async (_name, args, reason) => {
     useTerminal(false);
     const api = await startBackend();
@@ -76,9 +76,9 @@ describe('export', () => {
 
   it('exports nothing when the picker is cancelled', async () => {
     useTerminal(true);
-    vi.mocked(select).mockRejectedValueOnce(cancelled());
+    prompts.choose.mockImplementationOnce(pressCtrlC);
     const api = await startBackend();
-    expect(await runExport()).toContain('cancelled.');
+    expect(await runExport()).toContain('Cancelled.');
     expect(process.exitCode).toBe(130);
     expect(api.sentWithKey()).toEqual([]);
   });
@@ -96,7 +96,7 @@ describe('export', () => {
 
   it('exits 1 when there are no projects', async () => {
     await startApi({ 'GET /api/projects/list': { body: [] } });
-    expect(await runExport('physics')).toContain('no projects found');
+    expect(await runExport('physics')).toContain('No projects found');
     expect(process.exitCode).toBe(1);
   });
 });

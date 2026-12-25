@@ -1,9 +1,9 @@
-import { input, select } from '@inquirer/prompts';
 import { Command } from 'commander';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { cancelled, captureOutput, KEY, readConfig, run, startApi, useTerminal, writeConfig } from './helpers.js';
+import { captureOutput, KEY, pressCtrlC, readConfig, run, startApi, useTerminal, writeConfig } from './helpers.js';
 
-vi.mock('@inquirer/prompts');
+const prompts = vi.hoisted(() => ({ choose: vi.fn(), enterKey: vi.fn(), enterText: vi.fn(), readShellLine: vi.fn() }));
+vi.mock('../src/utils/prompts.js', () => prompts);
 
 const REPO = 'https://github.com/rickytang666/brainlattice';
 
@@ -19,7 +19,6 @@ describe('info', () => {
 describe('shell', () => {
   beforeEach(() => {
     useTerminal(true);
-    vi.spyOn(console, 'clear').mockImplementation(() => {});
     vi.spyOn(process, 'exit').mockImplementation((code) => {
       throw new Error(`exit ${code}`);
     });
@@ -31,20 +30,19 @@ describe('shell', () => {
     vi.spyOn(process.stdout, 'write').mockImplementation((text) => !!stdout.push(String(text)));
     const output = captureOutput();
     const drawnBeforePrompt: string[] = [];
-    vi.mocked(input).mockImplementation((async () => {
+    prompts.readShellLine.mockImplementation(async () => {
       drawnBeforePrompt.push(output());
       onPrompt();
       const next = lines.shift();
-      if (next) return next;
-      throw cancelled();
-    }) as never);
+      return next ?? pressCtrlC();
+    });
 
     const gen = vi.fn();
     const { runShell } = await import('../src/commands/shell.js');
     const { listCommand } = await import('../src/commands/list.js');
     const { infoCommand } = await import('../src/commands/info.js');
     const { configCommand } = await import('../src/commands/config.js');
-    const program = new Command();
+    const program = new Command().version('1.2.3');
     program.command('gen').argument('<pdf>').action((pdf) => gen(pdf));
     [listCommand, infoCommand, configCommand].forEach((command) => program.addCommand(command));
 
@@ -56,13 +54,13 @@ describe('shell', () => {
     writeConfig({});
     await startApi({ 'GET /api/projects/list': { status: 503, body: { detail: 'down' } } });
     const { output } = await type(['list', 'nonsense', 'info']);
-    expect(output).toContain('down (http 503)');
+    expect(output).toContain('Down (http 503)');
     expect(output).toContain(REPO);
   });
 
   it('stays open when a command is cancelled in its own prompt', async () => {
     writeConfig(KEY);
-    vi.mocked(select).mockRejectedValueOnce(cancelled());
+    prompts.choose.mockImplementationOnce(pressCtrlC);
     const { output } = await type(['config', 'info']);
     expect(output).toContain('nothing was saved');
     expect(output).toContain(REPO);
@@ -77,20 +75,26 @@ describe('shell', () => {
     expect((await type([line])).gen).toHaveBeenCalledExactlyOnceWith(pdf);
   });
 
+  it('opens with one line that has the name and version', async () => {
+    writeConfig({ ...KEY, default_vault: '~/vault' });
+    const { drawnBeforePrompt } = await type([]);
+    expect(drawnBeforePrompt[0].trim()).toMatch(/^BrainLattice 1\.2\.3 .*$/);
+  });
+
   it('prints a usage error once', async () => {
     const { stdout } = await type(['gen a.pdf b.pdf']);
     expect(stdout.match(/too many arguments/g)).toHaveLength(1);
   });
 
   it.each([
-    [{}, 'you still need an api key and a default vault'],
-    [KEY, 'you still need a default vault'],
+    [{}, 'You still need an API key and a default vault'],
+    [KEY, 'You still need a default vault'],
     [{ ...KEY, default_vault: '~/vault' }, null],
   ])('says what is left to set up with %o', async (config, hint) => {
     writeConfig(config);
     const { output } = await type([]);
     if (hint) expect(output).toContain(hint);
-    else expect(output).not.toContain('you still need');
+    else expect(output).not.toContain('You still need');
   });
 
   it('holds a late update notice until the next prompt', async () => {

@@ -12,6 +12,8 @@ beforeEach(() => {
   vi.stubEnv('USERPROFILE', home);
   if (os.homedir() !== home) throw new Error('tests would touch the real home folder');
   vi.stubEnv('BRAINLATTICE_FRONTEND_URL', 'https://web.test');
+  // no animation: the streams tests pass off as a terminal can't move a cursor
+  vi.stubEnv('CI', 'true');
   // the config path and backend url are read when the modules load
   vi.resetModules();
   process.exitCode = undefined;

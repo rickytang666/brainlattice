@@ -1,8 +1,6 @@
 import { Command } from 'commander';
-import chalk from 'chalk';
 import fs from 'node:fs';
 import path from 'node:path';
-import cliProgress from 'cli-progress';
 import { createApiClient, type ApiClient } from '../utils/client.js';
 import { getConfig } from '../utils/config.js';
 import { assertPdf, resolvePath } from '../utils/files.js';
@@ -10,12 +8,22 @@ import { requireLLMKey } from '../utils/llmKey.js';
 import { sleep } from '../utils/sleep.js';
 import { explainStop, reportError, stoppable } from '../utils/terminal.js';
 import { uploadPdf } from '../utils/transfer.js';
-import { exportVault, resumeCommand, type VaultTarget } from '../utils/vault.js';
-import { createSpinner } from '../utils/spinner.js';
+import { formatElapsed, step } from '../utils/spinner.js';
+import { closeRail, done, openRail } from '../utils/ui.js';
+import { displayPath, exportVault, resumeCommand, type VaultTarget } from '../utils/vault.js';
 
 const POLL_INTERVAL_MS = 2000;
 // no command downloads the graph of a project that already exists
-const GRAPH_NEXT_STEP = "if you're signed in, you can see the graph on the brainlattice website once it's done.";
+const GRAPH_NEXT_STEP = "If you're signed in, you can see the graph on the BrainLattice website once it's done.";
+
+const COMPLETE = 100;
+// the progress the backend reports as each stage ends
+const EXTRACTION_STAGES = [
+  { active: 'Reading the PDF', finished: 'Read the PDF', doneAt: 40 },
+  { active: 'Indexing the text', finished: 'Indexed the text', doneAt: 60 },
+  { active: 'Finding concepts', finished: 'Found the concepts', doneAt: 80 },
+  { active: 'Linking concepts', finished: 'Linked the concepts', doneAt: COMPLETE },
+];
 
 export const genCommand = new Command('gen')
   .description('generate an Obsidian vault from a local PDF')
@@ -24,8 +32,6 @@ export const genCommand = new Command('gen')
   .option('--graph-only', 'only export the graph.json file (import the json to scratchpad on brainlattice web to visualize)')
   .action(async (pdfPathRaw, options) => {
     try {
-      console.log(chalk.bold.blue('\nbrainlattice generate\n'));
-
       const config = getConfig();
       requireLLMKey(config);
 
@@ -34,10 +40,11 @@ export const genCommand = new Command('gen')
 
       const vaultPathRaw = options.vault || config.default_vault;
       if (!options.graphOnly && !vaultPathRaw) {
-        throw new Error('no vault path specified. provide --vault or set a default via `brainlattice config`.');
+        throw new Error('no vault path specified. Pass --vault or set a default with `brainlattice config`.');
       }
 
       const vault = options.graphOnly ? null : { vaultPath: resolvePath(vaultPathRaw), isDefaultVault: !options.vault };
+      openRail(path.basename(pdfPath));
       await stoppable((signal) => generate(createApiClient(signal), pdfPath, vault, signal));
     } catch (error) {
       reportError(error);
@@ -46,87 +53,68 @@ export const genCommand = new Command('gen')
 
 /** without a vault, saves only graph.json in the current folder */
 async function generate(api: ApiClient, pdfPath: string, vault: VaultTarget | null, signal: AbortSignal): Promise<void> {
+  const startedAt = performance.now();
   const filename = path.basename(pdfPath);
   const projectName = filename.replace(/\.pdf$/i, '');
-  const spinner = createSpinner({ text: `requesting upload slot for ${chalk.cyan(filename)}...` }).start();
-  try {
-    const slot = await explainStop(signal, 'stopped before processing started. nothing is running.', async () => {
-      const uploadSlot = await api.postWithLLMKey('ingest/request-upload', { filename });
-      spinner.succeed('upload slot acquired.');
 
-      spinner.start(`uploading ${chalk.cyan(filename)}...`);
-      await uploadPdf(uploadSlot.upload_url, fs.readFileSync(pdfPath), signal);
-      spinner.succeed('uploaded successfully.');
-      return uploadSlot;
-    });
-    const projectId: string = slot.project_id;
+  const { projectId, jobId } = await step('Uploading the PDF', 'Uploaded the PDF', () => upload(api, pdfPath, filename, signal));
 
-    spinner.start('finalizing ingestion...');
-    const { job_id: jobId } = await explainStop(
-      signal,
-      'stopped, but the server may have started processing the pdf. `brainlattice list` shows whether it did.',
-      () => api.postWithLLMKey('ingest/finalize-upload', { project_id: projectId, s3_key: slot.s3_key, filename }),
-    );
-    spinner.succeed('ingestion finalized.');
+  const nextStep = vault
+    ? `When \`brainlattice list\` shows it as complete, run ${resumeCommand(projectId, vault)} to get the vault.`
+    : GRAPH_NEXT_STEP;
+  const result = await explainStop(signal, `Stopped waiting, but the server is still processing the PDF. ${nextStep}`, () =>
+    waitForExtraction(api, jobId, signal),
+  );
+  done(describeGraph(result));
 
-    const nextStep = vault
-      ? `when \`brainlattice list\` shows it as complete, run ${resumeCommand(projectId, vault)} to get the vault.`
-      : GRAPH_NEXT_STEP;
-    await explainStop(signal, `stopped waiting, but the server is still processing the pdf. ${nextStep}`, () =>
-      waitForExtraction(api, jobId, signal),
-    );
+  if (vault) return exportVault(api, projectId, projectName, vault, signal, startedAt);
 
-    if (!vault) {
-      spinner.start('downloading graph.json...');
-      const graph = await explainStop(signal, `stopped before the graph was saved. ${GRAPH_NEXT_STEP}`, () =>
-        api.get(`project/${projectId}/graph`),
-      );
-      const outPath = path.resolve(process.cwd(), `${projectName}_graph.json`);
+  const outPath = path.resolve(process.cwd(), `${projectName}_graph.json`);
+  await step('Saving the graph', 'Saved the graph', () =>
+    explainStop(signal, `Stopped before the graph was saved. ${GRAPH_NEXT_STEP}`, async () => {
+      const graph = await api.get(`project/${projectId}/graph`);
       fs.writeFileSync(outPath, JSON.stringify(graph, null, 2), 'utf-8');
-      spinner.succeed(`saved graph to ${outPath}\n`);
-      return;
-    }
-
-    await exportVault(api, projectId, projectName, vault, signal);
-  } finally {
-    // a spinner left running keeps the process alive and draws over the next prompt
-    spinner.stop();
-  }
+    }),
+  );
+  closeRail(`Graph ready in ${formatElapsed(startedAt)}`, displayPath(outPath));
 }
 
-async function waitForExtraction(api: ApiClient, jobId: string, signal: AbortSignal): Promise<void> {
-  const bar = new cliProgress.SingleBar({
-    format: `${chalk.blue('graph extraction')} |${chalk.cyan('{bar}')}| {percentage}% | {step}`,
-    barCompleteChar: '\u2588',
-    barIncompleteChar: '\u2591',
-    hideCursor: true
+async function upload(api: ApiClient, pdfPath: string, filename: string, signal: AbortSignal): Promise<{ projectId: string; jobId: string }> {
+  const slot = await explainStop(signal, 'Stopped before processing started. Nothing is running.', async () => {
+    const uploadSlot = await api.postWithLLMKey('ingest/request-upload', { filename });
+    await uploadPdf(uploadSlot.upload_url, fs.readFileSync(pdfPath), signal);
+    return uploadSlot;
   });
-  bar.start(100, 0, { step: 'initializing...' });
-
-  try {
-    while (true) {
-      await sleep(POLL_INTERVAL_MS, signal);
-      const { status, progress, metadata, result } = await api.get(`ingest/status/${jobId}`);
-      bar.update(progress || 0, { step: (metadata?.message || 'processing...').toLowerCase() });
-
-      if (status === 'failed') throw new Error(`remote processing failed: ${result?.error || 'unknown error'}`);
-      if (status === 'completed') {
-        bar.update(100, { step: 'done' });
-        bar.stop();
-        printGraphSummary(result);
-        return;
-      }
-    }
-  } finally {
-    bar.stop();
-  }
+  const { job_id: jobId } = await explainStop(
+    signal,
+    'Stopped, but the server may have started processing the PDF. `brainlattice list` shows whether it did.',
+    () => api.postWithLLMKey('ingest/finalize-upload', { project_id: slot.project_id, s3_key: slot.s3_key, filename }),
+  );
+  return { projectId: slot.project_id, jobId };
 }
 
-function printGraphSummary(result: any): void {
-  const nodes: any[] = result?.graph_preview?.nodes ?? [];
-  const linksCount = nodes.reduce((total, node) => total + (node.outbound_links?.length ?? 0), 0);
+async function waitForExtraction(api: ApiClient, jobId: string, signal: AbortSignal): Promise<any> {
+  let job: any = { progress: 0 };
+  for (const { active, finished, doneAt } of EXTRACTION_STAGES) {
+    if (job.progress >= doneAt) continue;
+    await step(active, finished, async (relabel) => {
+      while (job.progress < doneAt) {
+        await sleep(POLL_INTERVAL_MS, signal);
+        job = await api.get(`ingest/status/${jobId}`);
+        if (job.status === 'failed') throw new Error(`the PDF could not be processed: ${job.result?.error || 'unknown error'}`);
+        if (job.status === 'completed') job.progress = COMPLETE;
+        const message = job.metadata?.message;
+        relabel(message ? `${active}, ${message}` : active);
+      }
+    });
+  }
+  return job.result;
+}
 
-  console.log(chalk.green('✔ graph extraction complete!'));
-  console.log(chalk.gray(`  └─ nodes:   ${chalk.white(result?.graph_nodes ?? 0)}`));
-  console.log(chalk.gray(`  └─ links:   ${chalk.white(linksCount)}\n`));
+const count = (amount: number, noun: string): string => `${amount} ${noun}${amount === 1 ? '' : 's'}`;
+
+function describeGraph(result: any): string {
+  const nodes: any[] = result?.graph_preview?.nodes ?? [];
+  const links = nodes.reduce((total, node) => total + (node.outbound_links?.length ?? 0), 0);
+  return `${count(result?.graph_nodes ?? 0, 'concept')}, ${count(links, 'link')}`;
 }

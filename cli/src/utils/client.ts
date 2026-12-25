@@ -69,6 +69,6 @@ function describeFailure(status: number, detail: unknown): string {
   // validation errors carry a list of objects instead of a sentence
   const reason = typeof detail === 'string' ? detail : detail ? JSON.stringify(detail) : 'request failed';
   const isAuthFailure = status === 401 || status === 403;
-  const hint = isAuthFailure ? '\nyour session may have expired. try running `brainlattice login` again.' : '';
+  const hint = isAuthFailure ? '\nYour session may have expired. Try running `brainlattice login` again.' : '';
   return `${reason} (http ${status})${hint}`;
 }

@@ -3,14 +3,15 @@ import chalk from 'chalk';
 import { createApiClient } from '../utils/client.js';
 import { getConfig, isSignedIn } from '../utils/config.js';
 import { formatDate, projectLabel, shortId, type Project } from '../utils/projects.js';
-import { isCancelled, reportError, stoppable } from '../utils/terminal.js';
-import { createSpinner } from '../utils/spinner.js';
+import { reportError, stoppable } from '../utils/terminal.js';
+import { loading } from '../utils/spinner.js';
+import { accent, warn } from '../utils/ui.js';
 
 const MAX_TITLE_LENGTH = 30;
 const STATUS_COLORS: Record<string, (text: string) => string> = {
   complete: chalk.green,
-  processing: chalk.yellow,
-  uploading: chalk.yellow,
+  processing: accent,
+  uploading: accent,
   failed: chalk.red,
 };
 
@@ -18,10 +19,10 @@ export const listCommand = new Command('list')
   .description('list all your projects')
   .option('--json', 'print the projects as json')
   .action(async (options) => {
-    const spinner = createSpinner({ text: 'fetching projects...', isSilent: options.json }).start();
     try {
-      const projects: Project[] = await stoppable((signal) => createApiClient(signal).get('projects/list'));
-      spinner.stop();
+      const projects: Project[] = await loading('Loading your projects', () =>
+        stoppable((signal) => createApiClient(signal).get('projects/list')),
+      );
 
       if (options.json) {
         const rows = projects.map(({ id, title, status, created_at }) => ({ id, title, status, created_at }));
@@ -31,19 +32,18 @@ export const listCommand = new Command('list')
 
       const signedIn = isSignedIn(getConfig());
       if (projects.length === 0) {
-        console.log(chalk.yellow(`\n${signedIn ? '' : "you're signed out. run `brainlattice login` to see your account's projects.\n"}no projects found. use \`brainlattice gen\` to create one!\n`));
+        console.log('No projects yet. Make one with `brainlattice gen`.');
+        if (!signedIn) warn("You're signed out. Run `brainlattice login` to see your account's projects.");
         return;
       }
 
       printTable(projects);
       if (!signedIn) {
-        console.log(chalk.yellow("you're signed out, so only this computer can see these. `brainlattice login` moves them to your account.\n"));
+        console.log();
+        warn("You're signed out, so only this computer can see these. `brainlattice login` moves them to your account.");
       }
-    } catch (err: any) {
-      spinner.stop();
-      if (isCancelled(err)) return reportError(err);
-      console.error(chalk.red(`\n✖ error: failed to fetch projects. ${err.message}\n`));
-      process.exitCode = 1;
+    } catch (error) {
+      reportError(error);
     }
   });
 
@@ -53,21 +53,15 @@ function shorten(title: string): string {
 
 function printTable(projects: Project[]): void {
   const titles = projects.map((project) => shorten(projectLabel(project)));
-  const widths = { id: 10, title: Math.max(...titles.map((title) => title.length), 'title'.length) + 2, status: 14, created: 20 };
-  const totalWidth = Object.values(widths).reduce((sum, width) => sum + width, 0);
-
-  console.log(chalk.bold.blue('\nyour brainlattice projects\n'));
-  console.log(chalk.bold('id'.padEnd(widths.id) + 'title'.padEnd(widths.title) + 'status'.padEnd(widths.status) + 'created'));
-  console.log(chalk.gray('─'.repeat(totalWidth)));
-
+  const widths = { id: 10, title: Math.max(...titles.map((title) => title.length), 'title'.length) + 2, status: 14 };
+  console.log(chalk.dim('ID'.padEnd(widths.id) + 'Title'.padEnd(widths.title) + 'Status'.padEnd(widths.status) + 'Created'));
   projects.forEach(({ id, status, created_at }, index) => {
-    const colorStatus = STATUS_COLORS[status] ?? chalk.white;
+    const colorStatus = STATUS_COLORS[status] ?? String;
     console.log(
-      chalk.gray(shortId(id).padEnd(widths.id)) +
+      chalk.dim(shortId(id).padEnd(widths.id)) +
         titles[index].padEnd(widths.title) +
         colorStatus((status || 'unknown').padEnd(widths.status)) +
         formatDate(created_at),
     );
   });
-  console.log(chalk.gray(`\n(${projects.length} project${projects.length === 1 ? '' : 's'} total)\n`));
 }

@@ -1,8 +1,8 @@
-import { confirm } from '@inquirer/prompts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { cancelled, captureOutput, KEY, project, run, startApi, USER_ID, useTerminal, writeConfig } from './helpers.js';
+import { captureOutput, KEY, pressCtrlC, project, run, startApi, USER_ID, useTerminal, writeConfig } from './helpers.js';
 
-vi.mock('@inquirer/prompts');
+const prompts = vi.hoisted(() => ({ confirm: vi.fn() }));
+vi.mock('../src/utils/prompts.js', () => prompts);
 
 const LIST = 'GET /api/projects/list';
 
@@ -34,7 +34,7 @@ describe('list', () => {
 
   it.each([
     ['with projects', [project('p1', 'Physics')], 'only this computer can see these'],
-    ['with none', [], "you're signed out"],
+    ['with none', [], "You're signed out"],
   ])('says so when signed out %s', async (_name, projects, message) => {
     await startApi({ [LIST]: { body: projects } });
     expect(await list()).toContain(message);
@@ -71,19 +71,18 @@ describe('status', () => {
     const output = await status();
     expect(api.sent()).toEqual([LIST]);
     expect(api.sentWithKey()).toEqual([]);
-    expect(output).toContain('configured (Anthropic)');
-    expect(output).toContain('1 remote projects');
+    expect(output).toContain('set, for Anthropic');
+    expect(output).toMatch(/Projects\s+1/);
     expect(output).not.toContain(KEY.llm_api_key);
   });
 
-  it('is only ready once a vault is set too', async () => {
+  it('says when there is no default vault', async () => {
     await startApi({ [LIST]: { body: [] } });
     const withoutVault = await status();
-    expect(withoutVault).toContain('no default vault is set');
-    expect(withoutVault).not.toContain('fully configured');
+    expect(withoutVault).toContain('There is no default vault');
 
     writeConfig({ ...KEY, default_vault: '~/vault' });
-    expect(await status()).toContain('fully configured');
+    expect(await status()).not.toContain('There is no default vault');
   });
 
   it('prints only json with --json, without the key', async () => {
@@ -104,7 +103,7 @@ describe('delete', () => {
   beforeEach(() => useTerminal(true));
 
   async function remove(identifier: string, answer: () => Promise<boolean> = async () => true, ...flags: string[]) {
-    vi.mocked(confirm).mockImplementation(answer as never);
+    prompts.confirm.mockImplementation(answer);
     const api = await startApi({
       [LIST]: { body: [project('p1', 'Physics'), project('p2', 'Notes'), project('p3', 'notes'), { id: 'p4', title: null }] },
       'DELETE /api/project/p1': { body: { success: true } },
@@ -132,7 +131,7 @@ describe('delete', () => {
 
   it('names an untitled project by its id before deleting it', async () => {
     expect((await remove('p4')).deleted).toEqual(['DELETE /api/project/p4']);
-    expect(vi.mocked(confirm).mock.lastCall![0].message).toContain('p4');
+    expect(prompts.confirm.mock.lastCall![0]).toContain('p4');
   });
 
   it('lists the ids instead of guessing when several projects share the title', async () => {
@@ -148,7 +147,7 @@ describe('delete', () => {
   });
 
   it('deletes nothing when cancelled', async () => {
-    const { deleted } = await remove('Physics', () => Promise.reject(cancelled()));
+    const { deleted } = await remove('Physics', pressCtrlC);
     expect(deleted).toEqual([]);
     expect(process.exitCode).toBe(130);
   });
@@ -158,7 +157,7 @@ describe('delete', () => {
     const output = captureOutput();
     const { deleteCommand } = await import('../src/commands/delete.js');
     await run(deleteCommand, 'Physics', '--yes');
-    expect(output()).toContain('cancelled.');
+    expect(output()).toContain('Cancelled.');
     expect(process.exitCode).toBe(130);
     expect(api.sent()).toEqual([LIST]);
   });
@@ -167,7 +166,7 @@ describe('delete', () => {
     useTerminal(false);
     const { deleted, output } = await remove('Physics');
     expect(deleted).toEqual([]);
-    expect(output).toContain('pass --yes');
+    expect(output).toContain('Pass --yes');
     expect(process.exitCode).toBe(1);
   });
 
