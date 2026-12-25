@@ -1,6 +1,5 @@
 #!/usr/bin/env node
 import { Command } from 'commander';
-import chalk from 'chalk';
 
 import { configCommand } from './commands/config.js';
 import { authCommand, whoamiCommand, logoutCommand } from './commands/auth.js';
@@ -11,7 +10,7 @@ import { exportCommand } from './commands/export.js';
 import { listCommand } from './commands/list.js';
 import { deleteCommand } from './commands/delete.js';
 import { infoCommand } from './commands/info.js';
-import { checkForUpdates } from './utils/notifier.js';
+import { findUpdateNotice } from './utils/notifier.js';
 import { runShell } from './commands/shell.js';
 
 import { createRequire } from 'module';
@@ -22,8 +21,7 @@ const VERSION = pkg.version;
 
 const program = new Command();
 
-// run update check in the background
-checkForUpdates(VERSION).catch(() => {});
+const updateNotice = findUpdateNotice(VERSION);
 
 program
   .name('brainlattice')
@@ -43,7 +41,11 @@ program.addCommand(infoCommand);
 
 // enter interactive shell if no args
 if (process.argv.length <= 2) {
-  runShell(program);
+  // not awaited: node prints a warning when piped input ends while a top-level await is pending
+  void runShell(program, updateNotice);
 } else {
-  program.parse();
+  await program.parseAsync();
+  const notice = await updateNotice;
+  // stderr, so it never ends up inside --json output
+  if (notice) console.error(notice);
 }
