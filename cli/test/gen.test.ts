@@ -16,7 +16,7 @@ const extracted = {
 };
 const exported = { status: 'complete', progress: 100, message: 'vault assembly complete.' };
 
-function startBackend(replies: { slot?: Reply; upload?: Reply; job?: Reply[]; export?: Reply[] } = {}) {
+function startBackend(replies: { slot?: Reply; upload?: Reply; job?: Reply[]; export?: Reply[] } = {}, onRequest?: (route: string) => void) {
   return startApi((baseUrl) => ({
     'POST /api/ingest/request-upload': replies.slot ?? {
       body: { upload_url: `${baseUrl}/storage/upload`, s3_key: 'key', project_id: 'p1' },
@@ -32,7 +32,7 @@ function startBackend(replies: { slot?: Reply; upload?: Reply; job?: Reply[]; ex
     'GET /api/project/p1/export/status': replies.export ?? [{ body: { status: 'pending', progress: 0 } }, { body: exported }],
     'GET /api/project/p1/export/download': { body: { download_url: `${baseUrl}/storage/vault.zip` } },
     'GET /storage/vault.zip': { body: zipSync({ 'Note.md': strToU8('hello') }) },
-  }));
+  }), onRequest);
 }
 
 async function gen(...args: string[]) {
@@ -115,6 +115,63 @@ describe('gen', () => {
     await startBackend({ export: [{ body: { ...exported, progress: 66, message, failed_notes: 1 } }] });
     expect(await gen()).toContain(message);
     expect(process.exitCode).toBeUndefined();
+  });
+
+  it.each([
+    ['during extraction', 'GET /api/ingest/status/j1', 'still processing the pdf'],
+    ['while notes are written', 'GET /api/project/p1/export/status', 'still writing the notes'],
+    ['during the download', 'GET /storage/vault.zip', 'stopped before the vault was saved'],
+  ])('says what is still running after ctrl+c %s', async (_name, route, message) => {
+    await startBackend({}, (sent) => sent === route && process.emit('SIGINT'));
+    const output = await gen();
+    expect(output).toContain(message);
+    expect(output).toContain('brainlattice export p1');
+    expect(process.exitCode).toBe(130);
+    expect(process.listenerCount('SIGINT')).toBe(0);
+    expect(fs.existsSync(vault())).toBe(false);
+  });
+
+  it('repeats --vault in the command to pick up again', async () => {
+    writeConfig(KEY);
+    await startBackend({}, (sent) => sent === 'GET /api/ingest/status/j1' && process.emit('SIGINT'));
+    expect(await gen('--vault', vault())).toContain(`brainlattice export p1 --vault "${vault()}"`);
+  });
+
+  it.each(['GET /api/ingest/status/j1', 'GET /api/project/p1/graph'])(
+    'never suggests a paid export after ctrl+c with --graph-only at %s',
+    async (route) => {
+      await startBackend({}, (sent) => sent === route && process.emit('SIGINT'));
+      const output = await gen('--graph-only');
+      expect(output).toContain('see the graph on the brainlattice website');
+      expect(output).not.toContain('brainlattice export');
+    },
+  );
+
+  it('starts no processing after ctrl+c during the upload', async () => {
+    const api = await startBackend({}, (sent) => sent === 'PUT /storage/upload' && process.emit('SIGINT'));
+    expect(await gen()).toContain('nothing is running');
+    expect(api.sent()).not.toContain('POST /api/ingest/finalize-upload');
+  });
+
+  it.each([
+    ['a text file', 'notes.txt', 'not a pdf'],
+    ['a folder', '.', 'not a pdf'],
+    ['a missing file', 'missing.pdf', 'file not found'],
+  ])('rejects %s before any request', async (_name, file, reason) => {
+    fs.writeFileSync(path.join(os.homedir(), 'notes.txt'), 'hello');
+    const api = await startBackend();
+    const output = captureOutput();
+    const { genCommand } = await import('../src/commands/gen.js');
+    await run(genCommand, path.join(os.homedir(), file));
+    expect(output()).toContain(reason);
+    expect(process.exitCode).toBe(1);
+    expect(api.requests).toEqual([]);
+  });
+
+  it('names a command that exists when no vault is set', async () => {
+    writeConfig(KEY);
+    await startBackend();
+    expect(await gen()).toContain('via `brainlattice config`.');
   });
 
   it('stops before any request without a key', async () => {
