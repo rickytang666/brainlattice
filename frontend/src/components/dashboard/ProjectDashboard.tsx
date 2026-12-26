@@ -495,9 +495,9 @@ export default function ProjectDashboard() {
                 projectGraph?.nodes.find((n) => n.id === selectedNodeId)
                   ?.aliases ?? []
               }
-              validNodeIds={
+              nodeIdsByLowercase={
                 projectGraph
-                  ? new Set(projectGraph.nodes.map((n) => n.id.toLowerCase()))
+                  ? new Map(projectGraph.nodes.map((n) => [n.id.toLowerCase(), n.id]))
                   : undefined
               }
               onClose={() => setSelectedNodeId(null)}
