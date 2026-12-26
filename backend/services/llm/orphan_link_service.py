@@ -8,6 +8,7 @@ from typing import Dict, List, Set
 from tenacity import retry, wait_exponential, stop_after_attempt
 
 from schemas.graph import GraphData
+from core.errors import describe_error
 from core.llm_key import LLMKey
 from services.llm.model_resolver import text_agent
 from services.llm.prompt_service import get_prompt_service
@@ -86,11 +87,11 @@ class OrphanLinkService:
 
                 if outbound_valid or inbound_valid:
                     logger.info(
-                        f"orphan '{node.id}' linked: outbound={outbound_valid}, inbound={inbound_valid}"
+                        f"orphan '{node.id}' linked: {len(outbound_valid)} outbound, {len(inbound_valid)} inbound"
                     )
 
             except Exception as e:
-                logger.warning(f"orphan link completion failed for {node.id}: {e}")
+                logger.warning(f"orphan link completion failed for {node.id}: {describe_error(e)}")
                 continue
 
         return graph_data

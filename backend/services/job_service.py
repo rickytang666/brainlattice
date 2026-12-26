@@ -4,7 +4,7 @@ from typing import Any, Dict, Optional
 
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import delete
+from sqlalchemy import delete, update
 from sqlalchemy.orm.attributes import flag_modified
 
 from db.session import SessionLocal
@@ -95,6 +95,20 @@ class PostgresJobService:
         finally:
             db.close()
 
+    def fail_if_pending(self, job_id: str, reason: str) -> bool:
+        """fails a job no worker has started, in one statement so a worker starting now isn't overwritten"""
+        db = SessionLocal()
+        try:
+            failed = db.execute(
+                update(models.Job)
+                .where(models.Job.id == job_id, models.Job.status == "pending")
+                .values(status="failed", result={"error": reason})
+            )
+            db.commit()
+            return failed.rowcount == 1
+        finally:
+            db.close()
+
     def set_extraction_cache(self, job_id: str, data: Any):
         db = SessionLocal()
         try:
@@ -169,6 +183,13 @@ class LocalJobService:
             job["result"] = details
         if status == "completed":
             self._caches.pop(job_id, None)
+
+    def fail_if_pending(self, job_id: str, reason: str) -> bool:
+        job = self._jobs.get(job_id)
+        if not job or job["status"] != "pending":
+            return False
+        job.update(status="failed", result={"error": reason})
+        return True
 
     def set_extraction_cache(self, job_id: str, data: Any):
         self._caches[job_id] = data

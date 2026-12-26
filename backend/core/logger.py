@@ -2,6 +2,7 @@ import json
 import logging
 import sys
 import os
+import traceback
 from contextlib import contextmanager
 from contextvars import ContextVar
 from typing import Any, Dict
@@ -39,6 +40,19 @@ def log_job_failed(error: BaseException):
     )
 
 
+# errors from these modules can quote the ai provider, its reply, or the pdf text we sent
+_QUOTING_MODULES = ("pydantic_ai.", "openai", "anthropic", "google.genai.", "pydantic_core.")
+
+
+def _traceback_without_messages(causes: list[BaseException]) -> str:
+    return "\n\n".join(
+        "Traceback (most recent call last):\n"
+        + "".join(traceback.format_tb(e.__traceback__))
+        + f"{type(e).__module__}.{type(e).__qualname__}"
+        for e in reversed(causes)
+    )
+
+
 class CloudJsonFormatter(logging.Formatter):
     """one json object per record, in the shape cloud logging and error reporting read"""
 
@@ -56,6 +70,15 @@ class CloudJsonFormatter(logging.Formatter):
             field = "stack_trace" if record.levelno >= logging.ERROR else "traceback"
             entry[field] = self.formatException(record.exc_info)
         return json.dumps(entry, default=str)
+
+    def formatException(self, ei):
+        from core.errors import iter_causes
+
+        causes = list(iter_causes(ei[1]))
+        # every message goes, since an error that wraps a quoting one can repeat it
+        if any(type(e).__module__.startswith(_QUOTING_MODULES) for e in causes):
+            return _traceback_without_messages(causes)
+        return super().formatException(ei)
 
 class LowercaseColorFormatter(logging.Formatter):
     """

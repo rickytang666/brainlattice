@@ -80,10 +80,9 @@ class GraphPersistenceService:
                 f"{len(new_nodes)} added, {len(incoming_ids) - len(new_nodes)} updated, {len(stale)} removed"
             )
 
-        except Exception as e:
+        except Exception:
             self.db.rollback()
-            logger.warning(f"failed to persist graph for project {project_id}: {e}")
-            raise e
+            raise
 
 
 def upsert_nodes_statement(rows: List[Dict[str, Any]]):

@@ -86,9 +86,6 @@ class NodeNoteService:
         Generates a short, study-focused note for a concept.
         Targeted synthesis from the chunks prepare_contexts retrieved, no context cache.
         """
-        chunk_count = len(context_chunks.split("\n\n")) if context_chunks else 0
-        logger.info(f"retrieved {chunk_count} RAG chunks for {concept_id}")
-
         links_str = ", ".join([f"[[{link}]]" for link in (outbound_links or [])])
 
         prompt = self.prompts.render(
@@ -118,7 +115,6 @@ class NodeNoteService:
             if missing_links:
                 note_content += "\n\n## Related\n\n" + "\n".join([f"- [[{link}]]" for link in missing_links])
 
-        logger.info(f"successfully generated {len(note_content)} chars for {concept_id} (included {len(outbound_links) if outbound_links else 0} links)")
         return note_content
 
     # 429s go straight to the export round, which pauses every note or stops on a spent quota

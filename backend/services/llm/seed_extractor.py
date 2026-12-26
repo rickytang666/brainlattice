@@ -7,6 +7,7 @@ from typing import List
 
 from tenacity import retry, wait_exponential, stop_after_attempt
 
+from core.errors import describe_error
 from core.llm_key import LLMKey
 from services.llm.model_resolver import text_agent
 from services.llm.prompt_service import get_prompt_service
@@ -41,7 +42,7 @@ class SeedExtractor:
         try:
             return await self._call_model(prompt)
         except Exception as e:
-            logger.warning(f"seed extraction failed: {e}")
+            logger.warning(f"seed extraction failed: {describe_error(e)}")
             return []
 
     @retry(wait=wait_exponential(multiplier=1, max=10), stop=stop_after_attempt(3))

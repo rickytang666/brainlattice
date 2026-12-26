@@ -57,7 +57,8 @@ def verify_task_caller(
             token, google_requests.Request(), audience=settings.WORKER_PUBLIC_URL
         )
     except Exception as e:
-        logger.warning(f"rejected worker token: {e}")
+        # the type only, since google's message for a malformed token quotes the token
+        logger.warning(f"rejected worker token: {type(e).__name__}")
         raise HTTPException(status_code=401, detail="unauthorized")
 
     if claims.get("email") != expected_sa or not claims.get("email_verified"):

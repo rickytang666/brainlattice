@@ -83,7 +83,7 @@ class IngestionProcessor:
             project_id = metadata.get("project_id")
 
             # download file from storage
-            logger.info(f"downloading {self.file_key}...")
+            logger.info(f"downloading the pdf of project {project_id}")
             file_bytes = self.storage.download_file(self.file_key)
             self.jobs.update_progress(self.job_id, "processing", 20)
             await asyncio.sleep(0.1) # yield to event loop
@@ -124,7 +124,7 @@ class IngestionProcessor:
                 db.add(db_file)
                 db.flush()
             else:
-                logger.info(f"file {filename} already exists in project {project_id}, skipping duplicate creation.")
+                logger.info(f"file {db_file.id} already exists in project {project_id}, skipping duplicate creation.")
 
             # parse pdf to markdown
             logger.info("parsing pdf...")
@@ -135,7 +135,7 @@ class IngestionProcessor:
             markdown_content = self.pdf_service.extract_content(temp_path)
             
             if not markdown_content.strip():
-                raise ValueError(f"extracted content from {filename} is empty. Please ensure the PDF contains searchable text.")
+                raise ValueError("the PDF is empty. Please ensure it contains searchable text.")
                 
             db_file.content = markdown_content
             db.commit()
@@ -223,7 +223,14 @@ class IngestionProcessor:
                 project.status = "complete"
                 db.commit()
             
-            logger.success(f"pipeline complete: project {project_id} is now live")
+            failed_chunks = extraction_stats.get("failed_chunks")
+            if failed_chunks:
+                logger.warning(
+                    f"pipeline complete with parts missing: project {project_id}, "
+                    f"{failed_chunks} of {extraction_stats['extraction_chunks']} chunks failed"
+                )
+            else:
+                logger.success(f"pipeline complete: project {project_id} is now live")
             
             return {
                 "project_id": str(project_id),
@@ -308,7 +315,7 @@ class IngestionProcessor:
                     self.timings["global_seed"] = time.time() - seed_start
                 logger.info(f"extracted {len(seed_ids)} seed concept IDs from headers")
             except Exception as e:
-                logger.warning(f"seed extraction failed, continuing without seed: {e}")
+                logger.warning(f"seed extraction failed, continuing without seed: {describe_error(e)}")
 
         # step 2: create extraction chunks (~8k chars) and extract from each
         extraction_chunks = create_extraction_chunks(text, chunk_size=8000, overlap=200)

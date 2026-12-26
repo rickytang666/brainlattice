@@ -184,11 +184,11 @@ def pipeline(monkeypatch):
     monkeypatch.setattr(ingestion_processor, "OrphanLinkService", FakeOrphans)
     monkeypatch.setattr(ingestion_processor, "GraphPersistenceService", FakePersistence)
 
-    def run(extraction_error=None):
+    def run(extraction_error=None, failed_chunks=0):
         async def extract(self, text, llm):
             if extraction_error:
                 raise extraction_error
-            return [], {"extraction_chunks": 1, "failed_chunks": 0}
+            return [], {"extraction_chunks": 1, "failed_chunks": failed_chunks}
 
         monkeypatch.setattr(ingestion_processor.IngestionProcessor, "_run_graph_extraction", extract)
         processor = ingestion_processor.IngestionProcessor(

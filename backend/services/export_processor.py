@@ -168,9 +168,11 @@ class ExportProcessor:
             return
         try:
             if to:
-                export_hold.hand_off(db, self.project_id, self._hold, to=to)
+                still_held = export_hold.hand_off(db, self.project_id, self._hold, to=to)
             else:
-                export_hold.release(db, self.project_id, self._hold)
+                still_held = export_hold.release(db, self.project_id, self._hold)
+            if not still_held:
+                logger.warning(f"lost the export hold on project {self.project_id} before the step ended")
         except Exception:
             db.rollback()
             logger.warning(f"could not release the export hold on project {self.project_id}", exc_info=True)
@@ -469,7 +471,9 @@ class ExportProcessor:
                 "retrying": False,
                 **summary,
             })
-            logger.info(
+            # a partial vault is a warning so it can be found
+            logger.log(
+                logging.WARNING if failed else logging.INFO,
                 f"assembled vault for project {self.project_id}: {total - len(failed)}/{total} notes, "
                 f"{len(failed)} failed"
             )
@@ -540,6 +544,19 @@ def mark_export_failed(project_id: str, error: str):
         project = db.query(models.Project).filter(models.Project.id == project_id).first()
         export_meta = ((project.project_metadata or {}).get("export") or {}) if project else {}
         if project and export_meta.get("status") != "failed":
+            _update_export_metadata(db, project_id, {"status": "failed", "error": error})
+    finally:
+        db.close()
+
+
+def fail_pending_export(project_id: str, error: str):
+    """fails an export no worker has started, leaving a running or finished one alone"""
+    db = SessionLocal()
+    try:
+        # locked, so a worker's update can't land between the check and the write
+        project = db.query(models.Project).filter(models.Project.id == project_id).with_for_update().first()
+        export_meta = ((project.project_metadata or {}).get("export") or {}) if project else {}
+        if export_meta.get("status") == "pending":
             _update_export_metadata(db, project_id, {"status": "failed", "error": error})
     finally:
         db.close()

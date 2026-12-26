@@ -188,7 +188,7 @@ class TestJobFailed:
         monkeypatch.setattr(task_orchestrator.TaskOrchestrator, "_dispatch", refuse)
         client.post("/worker", json=EXPORT, headers=header)
 
-        assert any("failed to trigger export" in e["message"] for e in entries())
+        assert sum("stack_trace" in e or "traceback" in e for e in entries()) == 1
         assert [e.get("event") for e in errors(entries())] == ["job_failed"] * failures
 
 
