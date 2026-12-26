@@ -1,6 +1,26 @@
+from collections import Counter
 from typing import List, Dict, Set
 from schemas.graph import GraphData, GraphNode
 from services.graph.resolver import EntityResolver
+
+def unify_casing(nodes: List[GraphNode]) -> List[GraphNode]:
+    """chunks are extracted separately, so one concept can arrive as "Binary search" and "binary search"; the most used wins"""
+    spelling: Dict[str, str] = {}
+    for node_id, _ in Counter(n.id for n in nodes).most_common():
+        spelling.setdefault(node_id.lower(), node_id)
+
+    def unify(names: List[str]) -> List[str]:
+        return [spelling.get(name.lower(), name) for name in names]
+
+    return [
+        n.model_copy(update={
+            "id": spelling[n.id.lower()],
+            "outbound_links": unify(n.outbound_links),
+            "inbound_links": unify(n.inbound_links),
+        })
+        for n in nodes
+    ]
+
 
 class GraphBuilder:
     """
@@ -16,6 +36,7 @@ class GraphBuilder:
         raw_nodes = []
         for g in extracted_graphs:
             raw_nodes.extend(g.nodes)
+        raw_nodes = unify_casing(raw_nodes)
 
         # resolve entity mapping (original_id -> canonical_id)
         id_map = self.resolver.get_id_map(raw_nodes)
