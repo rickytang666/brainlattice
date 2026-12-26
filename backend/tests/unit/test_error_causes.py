@@ -20,6 +20,7 @@ from db import models
 from export_harness import PROJECT_ID, FakeDB, harness, run_until_done  # noqa: F401 (harness is a fixture)
 from routers import worker
 from schemas.graph import GraphData, GraphNode
+from services import ingestion_processor
 from services.llm.concept_validator import ConceptValidator
 from services.llm.orphan_link_service import OrphanLinkService
 from services.llm.seed_extractor import SeedExtractor
@@ -162,6 +163,20 @@ class TestQueueing:
 
 
 class TestJobEndings:
+    def test_a_pdf_with_no_text_fails_without_naming_the_file(self, pipeline, monkeypatch):
+        _, jobs, run = pipeline
+        monkeypatch.setattr(ingestion_processor.PDFService, "extract_content", lambda self, path: " ")
+        with pytest.raises(ValueError, match="^the PDF is empty"):
+            run()
+        assert jobs.metadata["filename"] not in str(jobs.details)
+
+    def test_an_ingest_with_failed_chunks_ends_with_a_warning(self, pipeline, entries):
+        _, _, run = pipeline
+        run(failed_chunks=1)
+        (entry,) = [e for e in entries() if "pipeline complete" in e["message"]]
+        assert entry["severity"] == "WARNING"
+        assert "1 of 1 chunks failed" in entry["message"]
+
     def test_an_export_with_failed_notes_ends_with_a_warning(self, harness, entries):
         processor, *_ = harness(["grana", "stroma"], {"grana": lambda: provider_error(openai.UnprocessableEntityError, 422)})
         assert run_until_done(processor)["failed_notes"] == 1

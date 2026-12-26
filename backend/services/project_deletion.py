@@ -1,4 +1,5 @@
 """deletes a project with everything stored for it: its files, its job records and its database rows."""
+import logging
 import re
 from datetime import timedelta
 
@@ -11,6 +12,8 @@ from services import export_hold
 from services.job_service import TERMINAL_STATUSES
 from services.queue_service import DISPATCH_DEADLINE_SECONDS
 from services.storage_service import export_key, get_storage_service
+
+logger = logging.getLogger(__name__)
 
 # clients send the upload's key back to us, so a key we wouldn't have made is never deleted
 _UPLOAD_KEY = re.compile(r"uploads/[0-9a-f-]{36}[^/]*")
@@ -36,6 +39,7 @@ def delete_project(db: Session, project: models.Project):
         db.query(models.Job).filter(_is_job_of(project_id)).delete(synchronize_session=False)
         db.delete(project)
         db.commit()
+        logger.info(f"deleted project {project_id}")
     except Exception:
         db.rollback()
         export_hold.release(db, project_id, hold)

@@ -96,16 +96,18 @@ def counts(db):
     return tuple(db.query(m).count() for m in (models.Project, models.File, models.Job))
 
 
-def test_removes_every_file_job_and_row_of_only_that_project(db, storage):
+def test_removes_every_file_job_and_row_of_only_that_project(db, storage, caplog):
     key = upload_key()
     doomed = add_project(db, storage, file_key=key, job_key=key)
     other_key = upload_key()
     other = add_project(db, storage, file_key=other_key, job_key=other_key)
 
-    delete(db, doomed)
+    with caplog.at_level("INFO"):
+        delete(db, doomed)
 
     assert storage.keys == {other_key, f"exports/{other}.zip"}
     assert counts(db) == (1, 1, 1)
+    assert f"deleted project {doomed}" in caplog.messages
 
 
 @pytest.mark.parametrize("where", ["file_key", "job_key", "metadata"])

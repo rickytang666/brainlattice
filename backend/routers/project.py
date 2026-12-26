@@ -1,4 +1,5 @@
 import asyncio
+import logging
 
 from fastapi import APIRouter, HTTPException, Depends, Query
 from core.errors import to_http_error
@@ -13,6 +14,7 @@ from schemas.project import ProjectSaveRequest, ProjectSaveResponse, ProjectGetR
 from services import project_deletion
 from services.job_service import get_job_service
 
+logger = logging.getLogger(__name__)
 router = APIRouter()
 
 @router.get("/whoami")
@@ -269,6 +271,7 @@ async def get_node_note(
         # persist generated note
         node.content = note_content
         db.commit()
+        logger.info(f"generated note for {concept_id} in project {project_id}")
         
         return {
             "concept_id": concept_id, 
