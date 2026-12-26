@@ -30,6 +30,15 @@ def task_log_fields(**fields: Any):
         _task_fields.reset(token)
 
 
+def log_job_failed(error: BaseException):
+    """the single error entry for a job that won't be retried"""
+    from core.errors import describe_error
+
+    logging.getLogger("jobs").error(
+        f"job failed: {describe_error(error)}", exc_info=error, extra={"event": "job_failed"}
+    )
+
+
 class CloudJsonFormatter(logging.Formatter):
     """one json object per record, in the shape cloud logging and error reporting read"""
 
@@ -40,6 +49,8 @@ class CloudJsonFormatter(logging.Formatter):
             "logger": record.name,
             **_task_fields.get(),
         }
+        if hasattr(record, "event"):
+            entry["event"] = record.event
         if record.exc_info:
             # error reporting emails about any entry with a stack_trace, so one that isn't an error uses another name
             field = "stack_trace" if record.levelno >= logging.ERROR else "traceback"

@@ -7,7 +7,7 @@ from pydantic import BaseModel
 
 from core.config import get_settings
 from core.errors import describe_error, is_transient
-from core.logger import task_log_fields
+from core.logger import log_job_failed, task_log_fields
 from services import task_runner
 
 router = APIRouter()
@@ -94,13 +94,16 @@ async def _handle(task: WorkerTask, retry_count: Optional[str]) -> Dict[str, Any
         reason = describe_error(e)
         # cloud tasks retries any non-2xx, so only failures the next attempt can fix get a 500
         if is_transient(e) and retry_pending:
-            logger.warning(f"worker job={task.job_id} action={task.action} transient failure: {reason}")
+            logger.warning(f"attempt failed, the queue will retry: {reason}", exc_info=True)
             raise HTTPException(status_code=500, detail="transient failure, retry")
-        logger.error(f"worker job={task.job_id} action={task.action} failed: {reason}")
+        log_job_failed(e)
         _record_failure(task, reason)
         return {"status": "failed", "error": reason}
 
-    return {"status": "completed", **(result or {})}
+    result = result or {}
+    # an export records its own failure and returns instead of raising
+    status = "failed" if result.get("export_status") == "failed" else "completed"
+    return {"status": status, **result}
 
 
 def _attempt(retry_count: Optional[str]) -> int:

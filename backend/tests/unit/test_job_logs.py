@@ -1,4 +1,4 @@
-"""log lines must be readable in cloud logging, with the job's ids on every line it writes."""
+"""a failed job must be findable in cloud logging: ids on every line, and one error entry with the traceback."""
 import asyncio
 import io
 import json
@@ -8,13 +8,27 @@ import sys
 import textwrap
 import time
 
+import openai
 import pytest
 
 from core.logger import CloudJsonFormatter, LowercaseColorFormatter
-from export_harness import harness  # noqa: F401 (harness is a fixture)
+from export_harness import client_error, harness, timeout  # noqa: F401 (harness is a fixture)
 from routers import worker
-from services import export_hold, export_processor, ingestion_processor
-from test_worker_retries import EXPORT, FIRST_ATTEMPT, client  # noqa: F401 (client is a fixture)
+from services import export_hold, export_processor, ingestion_processor, task_orchestrator
+from services.export_processor import ExportProcessor
+from test_worker_retries import (  # noqa: F401 (client and jobs are fixtures)
+    EXPORT,
+    FIRST_ATTEMPT,
+    INGEST,
+    LAST_ATTEMPT,
+    client,
+    ingest_processor,
+    jobs,
+    status_error,
+)
+
+INGEST_WITH_PROJECT = {**INGEST, "project_id": "p1"}
+
 
 @pytest.fixture
 def entries():
@@ -35,9 +49,38 @@ def ours(entries):
     return [e for e in entries if e["logger"].split(".")[0] in ("routers", "services", "jobs")]
 
 
-def use_export(monkeypatch, harness, concepts):
+def errors(entries):
+    return [e for e in entries if e["severity"] in ("ERROR", "CRITICAL")]
+
+
+def use_ingest(monkeypatch, error):
+    # built first, because it needs the real class that is replaced below
+    processor = ingest_processor(monkeypatch, error, retry_pending=False)
+
+    def build(**kwargs):
+        processor.retry_pending = kwargs["retry_pending"]
+        return processor
+
+    monkeypatch.setattr(ingestion_processor, "IngestionProcessor", build)
+
+
+def use_export(monkeypatch, harness, error=None, concepts=("grana", "stroma")):
     processor, *_ = harness(list(concepts), {})
-    monkeypatch.setattr(export_processor, "ExportProcessor", lambda **kwargs: processor)
+
+    async def enqueue(hold_token):
+        raise error()
+
+    # with no time left, the step tries to queue the next one, where `error` is raised
+    if error:
+        monkeypatch.setattr(export_processor, "NOTE_TIME_BUDGET_SECONDS", 0)
+        monkeypatch.setattr(export_processor, "NOTE_CONCURRENCY", 1)
+        processor._enqueue_next_step = enqueue
+
+    def build(**kwargs):
+        processor.retry_pending = kwargs["retry_pending"]
+        return processor
+
+    monkeypatch.setattr(export_processor, "ExportProcessor", build)
 
 
 class TestFormat:
@@ -80,6 +123,73 @@ class TestFormat:
         (line,) = run.stdout.splitlines()
         assert run.stderr == ""
         assert json.loads(line)["stack_trace"].endswith("RuntimeError: Boom")
+
+
+class TestJobFailed:
+    def assert_one_failure(self, entries, cause, **ids):
+        (entry,) = errors(entries)
+        assert cause in entry["stack_trace"]
+        assert entry["event"] == "job_failed"
+        assert entry["stack_trace"].startswith("Traceback")
+        assert {name: entry.get(name) for name in ids} == ids
+
+    def test_ingest_that_no_retry_can_fix(self, client, jobs, monkeypatch, entries):
+        use_ingest(monkeypatch, status_error(openai.AuthenticationError, 401))
+        client.post("/worker", json=INGEST_WITH_PROJECT, headers=FIRST_ATTEMPT)
+        self.assert_one_failure(
+            entries(), "AuthenticationError", job_id="j1", project_id="p1", action="ingest", retry_count=0
+        )
+
+    def test_ingest_out_of_retries(self, client, jobs, monkeypatch, entries):
+        use_ingest(monkeypatch, timeout())
+        client.post("/worker", json=INGEST_WITH_PROJECT, headers=LAST_ATTEMPT)
+        self.assert_one_failure(
+            entries(), "APITimeoutError", job_id="j1", project_id="p1", action="ingest", retry_count=2
+        )
+
+    def test_export_that_no_retry_can_fix(self, client, monkeypatch, harness, entries):
+        use_export(monkeypatch, harness, lambda: client_error(401))
+        assert client.post("/worker", json=EXPORT, headers=FIRST_ATTEMPT).json()["status"] == "failed"
+        self.assert_one_failure(entries(), "BadRequestError", project_id="p1", action="prepare_export", retry_count=0)
+
+    def test_export_out_of_retries(self, client, monkeypatch, harness, entries):
+        use_export(monkeypatch, harness, timeout)
+        client.post("/worker", json=EXPORT, headers=LAST_ATTEMPT)
+        self.assert_one_failure(entries(), "APITimeoutError", project_id="p1", action="prepare_export", retry_count=2)
+
+    @pytest.mark.parametrize("action", ["ingest", "prepare_export"])
+    def test_an_attempt_that_will_be_retried_is_only_a_warning(
+        self, client, jobs, monkeypatch, harness, entries, action
+    ):
+        use_ingest(monkeypatch, timeout())
+        use_export(monkeypatch, harness, timeout)
+        task = INGEST_WITH_PROJECT if action == "ingest" else EXPORT
+        assert client.post("/worker", json=task, headers=FIRST_ATTEMPT).status_code == 500
+
+        assert errors(entries()) == []
+        (entry,) = [e for e in entries() if "traceback" in e]
+        assert entry["severity"] == "WARNING"
+        # error reporting would email about this one
+        assert "stack_trace" not in entry
+
+
+    @pytest.mark.parametrize("header,failures", [(FIRST_ATTEMPT, 0), (LAST_ATTEMPT, 1)])
+    def test_an_export_that_cannot_queue_its_next_step(self, client, monkeypatch, harness, entries, header, failures):
+        enqueue_next_step = ExportProcessor._enqueue_next_step
+        use_export(monkeypatch, harness, timeout)
+        processor = export_processor.ExportProcessor(retry_pending=False)
+        processor._enqueue_next_step = lambda token: enqueue_next_step(processor, token)
+        for service in ("get_storage_service", "get_job_service", "get_queue_service"):
+            monkeypatch.setattr(task_orchestrator, service, lambda: None)
+
+        def refuse(self, payload, background_tasks=None):
+            raise timeout()
+
+        monkeypatch.setattr(task_orchestrator.TaskOrchestrator, "_dispatch", refuse)
+        client.post("/worker", json=EXPORT, headers=header)
+
+        assert any("failed to trigger export" in e["message"] for e in entries())
+        assert [e.get("event") for e in errors(entries())] == ["job_failed"] * failures
 
 
 class TestTaskFields:
@@ -126,3 +236,4 @@ class TestTaskFields:
             time.sleep(0.01)
         stopped.set()
         assert (entries()[0]["project_id"], entries()[0]["retry_count"]) == ("p1", 1)
+        assert entries()[0]["severity"] == "WARNING"

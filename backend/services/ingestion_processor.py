@@ -234,7 +234,6 @@ class IngestionProcessor:
             }
 
         except Exception as e:
-            logger.exception(f"pipeline failed: {e}")
             if is_transient(e) and self.retry_pending:
                 # job and project stay "processing" so the ui keeps polling; the worker's 500 makes the queue retry
                 self.jobs.update_metadata(self.job_id, {"message": RETRYING_MESSAGE})
@@ -329,7 +328,7 @@ class IngestionProcessor:
                         seed_list=seed_ids if seed_ids else None,
                     )
                 except Exception as e:
-                    logger.error(
+                    logger.warning(
                         f"chunk {idx + 1}/{len(extraction_chunks)} extraction failed: {describe_error(e)}"
                     )
                     failures.append(e)

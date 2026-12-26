@@ -90,4 +90,5 @@ def _keep_renewing(project_id: str, held: str, stopped: threading.Event):
                 if not renew(db, project_id, held):
                     return
         except Exception:
-            logger.exception(f"could not renew the export hold on project {project_id}")
+            # a warning, since the next renewal usually succeeds
+            logger.warning(f"could not renew the export hold on project {project_id}", exc_info=True)
