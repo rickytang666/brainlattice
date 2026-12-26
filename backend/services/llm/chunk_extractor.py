@@ -10,7 +10,7 @@ from typing import List, Optional
 
 from pydantic import ValidationError
 from schemas.graph import GraphData
-from core.errors import rate_limit
+from core.errors import UserFacingError, rate_limit
 from core.llm_key import LLMKey
 from services.llm.model_resolver import text_agent
 from services.llm.prompt_service import get_prompt_service
@@ -29,8 +29,11 @@ RATE_LIMIT_MIN_PAUSE_SECONDS = 1.0
 RATE_LIMIT_MAX_PAUSE_SECONDS = 60.0
 
 
-class ExtractionParseError(ValueError):
+class ExtractionParseError(UserFacingError):
     """the model answered, but not with a graph we can read"""
+
+    def __init__(self):
+        super().__init__("the ai model's reply couldn't be read. try again.")
 
 
 class ChunkExtractor:
@@ -98,5 +101,8 @@ class ChunkExtractor:
             if isinstance(data, list):
                 return GraphData(nodes=data)
         except (json.JSONDecodeError, TypeError, ValidationError) as e:
-            raise ExtractionParseError(f"unparseable chunk extraction response: {e}") from e
-        raise ExtractionParseError(f"unexpected chunk extraction shape: {type(data).__name__}")
+            logger.warning(f"unparseable chunk extraction response: {type(e).__name__}")
+            # the cause quotes the reply, which can hold pdf text, so it stays out of the traceback
+            raise ExtractionParseError() from None
+        logger.warning(f"unexpected chunk extraction shape: {type(data).__name__}")
+        raise ExtractionParseError()
