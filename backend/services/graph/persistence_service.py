@@ -21,7 +21,7 @@ class GraphPersistenceService:
     def save_graph(self, project_id: str, graph_data: GraphData):
         """
         refreshes the project's graph to match graph_data in one commit.
-        nodes that survive keep their generated note content; stale ones are removed.
+        nodes that survive, matched ignoring casing, keep their generated note content; stale ones are removed.
         """
         try:
             existing = self.db.query(models.GraphNode).filter(
@@ -30,24 +30,28 @@ class GraphPersistenceService:
 
             by_concept: dict[str, models.GraphNode] = {}
             for node in existing:
-                kept = by_concept.get(node.concept_id)
+                key = node.concept_id.lower()
+                kept = by_concept.get(key)
                 # rows from before the unique constraint can repeat; keep the one with a note
                 if kept is None or (not kept.content and node.content):
                     if kept is not None:
                         self.db.delete(kept)
-                    by_concept[node.concept_id] = node
+                    by_concept[key] = node
                 else:
                     self.db.delete(node)
+            # sqlalchemy updates before it deletes, so a rename below could hit a duplicate's name
+            self.db.flush()
 
             incoming_ids: set[str] = set()
             new_nodes = []
             for node in graph_data.nodes:
-                if node.id in incoming_ids:
+                key = node.id.lower()
+                if key in incoming_ids:
                     logger.warning(f"skipping duplicate concept {node.id} in graph for project {project_id}")
                     continue
-                incoming_ids.add(node.id)
+                incoming_ids.add(key)
 
-                db_node = by_concept.get(node.id)
+                db_node = by_concept.get(key)
                 if db_node is None:
                     new_nodes.append({
                         "id": uuid.uuid4(),
@@ -59,11 +63,12 @@ class GraphPersistenceService:
                         "node_metadata": {},
                     })
                 else:
+                    db_node.concept_id = node.id
                     db_node.aliases = node.aliases
                     db_node.outbound_links = node.outbound_links
                     db_node.inbound_links = node.inbound_links
 
-            stale = [n for cid, n in by_concept.items() if cid not in incoming_ids]
+            stale = [n for key, n in by_concept.items() if key not in incoming_ids]
             for node in stale:
                 self.db.delete(node)
 

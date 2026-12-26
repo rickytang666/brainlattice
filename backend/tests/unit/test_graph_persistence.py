@@ -50,6 +50,9 @@ class FakeSession:
             ids += [params[k] for k in sorted(keys, key=lambda k: int(k.rsplit("_m", 1)[1]))]
         return ids
 
+    def flush(self):
+        pass
+
     def commit(self):
         self.committed = True
 
@@ -107,6 +110,15 @@ class TestReingest:
         assert session.deleted == [empty]
         assert with_note.content == "note"
         assert session.added == []
+
+    def test_concept_that_changed_casing_is_renamed_and_keeps_its_note(self):
+        node = db_node("binary search", content="note")
+        session = FakeSession([node])
+
+        GraphPersistenceService(session).save_graph(str(PROJECT_ID), graph(("Binary search", ["Array"])))
+
+        assert (node.concept_id, node.content, node.outbound_links) == ("Binary search", "note", ["Array"])
+        assert session.deleted == [] and session.added == []
 
     def test_duplicate_incoming_concept_inserted_once(self):
         session = FakeSession([])
