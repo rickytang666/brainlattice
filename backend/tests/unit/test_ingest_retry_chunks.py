@@ -224,6 +224,18 @@ def test_a_pdf_that_cannot_be_downloaded_marks_the_project_failed(pipeline, monk
     assert db.project.status == "failed"
 
 
+def test_a_failed_project_shows_as_processing_while_its_ingest_runs(pipeline, monkeypatch):
+    db, _, run = pipeline
+    db.project.status = "failed"
+    seen = []
+    monkeypatch.setattr(FakeStorage, "download_file", lambda self, key: seen.append(db.project.status) or b"%PDF-fake")
+
+    run()
+
+    assert seen == ["processing"]
+    assert db.project.status == "complete"
+
+
 def test_a_failed_save_still_marks_the_project_failed(pipeline):
     db, jobs, run = pipeline
     db.save_error = DataError("insert into files", None, Exception("bad value"))

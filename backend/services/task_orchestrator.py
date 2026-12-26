@@ -181,6 +181,11 @@ class TaskOrchestrator:
             project = db.query(models.Project).filter(models.Project.id == project_id).first()
             if not project or project.user_id != user_id:
                 raise ProjectNotFound(project_id)
+            # callers can send the id in uppercase, but jobs are matched to projects by its exact text
+            project_id = metadata["project_id"] = str(project.id)
+            # the upload can finish after the cleanup gave up on it, and clients stop polling a failed project
+            if project.status == "failed":
+                project.status = "processing"
             meta = project.project_metadata or {}
             # another user's key would let this project read, and later delete, their file
             if meta.get("s3_key", s3_key) != s3_key:

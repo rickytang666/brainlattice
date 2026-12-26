@@ -168,7 +168,9 @@ class TestProjectTransfer:
 
 class Project:
     def __init__(self, user_id):
+        self.id = uuid.uuid4()
         self.user_id = user_id
+        self.status = "processing"
         self.project_metadata = {}
 
 
