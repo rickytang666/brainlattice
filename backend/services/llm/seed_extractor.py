@@ -41,7 +41,7 @@ class SeedExtractor:
         try:
             return await self._call_model(prompt)
         except Exception as e:
-            logger.error(f"seed extraction failed: {e}")
+            logger.warning(f"seed extraction failed: {e}")
             return []
 
     @retry(wait=wait_exponential(multiplier=1, max=10), stop=stop_after_attempt(3))

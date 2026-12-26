@@ -23,9 +23,11 @@ class ProjectNotFound(Exception):
 _local_tasks: Set[asyncio.Task] = set()
 
 
-def _ingest_payload(job_id, file_key, user_id, llm: LLMKey) -> Dict[str, Any]:
+def _ingest_payload(job_id, project_id, file_key, user_id, llm: LLMKey) -> Dict[str, Any]:
     return {
         "job_id": job_id,
+        # only for the worker's logs; the job's metadata decides which project is ingested
+        "project_id": project_id,
         "file_key": file_key,
         "action": "ingest",
         "user_id": user_id,
@@ -36,12 +38,13 @@ def _ingest_payload(job_id, file_key, user_id, llm: LLMKey) -> Dict[str, Any]:
 async def _run_local(payload: Dict[str, Any]):
     """the in-process stand-in for the /worker route; nothing retries, so every failure is final"""
     from core.errors import describe_error
+    from core.logger import log_job_failed
     from services.task_runner import record_failure, run_task
 
     try:
         await run_task(payload)
     except Exception as e:
-        logger.exception(f"in-process {payload.get('action')} task failed")
+        log_job_failed(e)
         record_failure(payload, describe_error(e))
 
 
@@ -164,7 +167,7 @@ class TaskOrchestrator:
         )
         
         msg_id = self._dispatch(
-            _ingest_payload(job_id, s3_key, user_id, llm),
+            _ingest_payload(job_id, project_id, s3_key, user_id, llm),
             background_tasks,
         )
         
@@ -238,7 +241,7 @@ class TaskOrchestrator:
             )
             
             msg_id = self._dispatch(
-                _ingest_payload(job_id, s3_key, user_id, llm),
+                _ingest_payload(job_id, project_id, s3_key, user_id, llm),
                 background_tasks,
             )
             
@@ -288,7 +291,7 @@ class TaskOrchestrator:
             self.jobs.update_progress(job_id, "pending", 0)
             
             msg_id = self._dispatch(
-                _ingest_payload(job_id, s3_key, metadata.get("user_id"), llm),
+                _ingest_payload(job_id, metadata.get("project_id"), s3_key, metadata.get("user_id"), llm),
                 background_tasks,
             )
             
@@ -328,6 +331,7 @@ class TaskOrchestrator:
             return msg_id
             
         except Exception as e:
-            logger.exception(f"failed to trigger export for project {project_id}")
+            # a warning, since an export step queuing its next one logs this as its own failure
+            logger.warning(f"failed to trigger export for project {project_id}", exc_info=True)
             raise e
 

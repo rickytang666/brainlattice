@@ -82,7 +82,7 @@ class GraphPersistenceService:
 
         except Exception as e:
             self.db.rollback()
-            logger.error(f"failed to persist graph for project {project_id}: {e}")
+            logger.warning(f"failed to persist graph for project {project_id}: {e}")
             raise e
 
 

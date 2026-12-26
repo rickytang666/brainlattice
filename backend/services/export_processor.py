@@ -10,6 +10,7 @@ from db.session import SessionLocal
 from db import models
 from core.errors import RETRYING_MESSAGE, UserFacingError, describe_error, is_transient, provider_status, rate_limit
 from core.llm_key import LLMKey, require_llm_key
+from core.logger import log_job_failed
 from services import export_hold
 from services.embedding_service import EmbeddingService
 from services.llm.adaptive_slots import AdaptiveSlots
@@ -145,7 +146,6 @@ class ExportProcessor:
             return {"export_status": "assembly_completed", **summary, "timings": self._finish_timings(start)}
 
         except Exception as e:
-            logger.exception(f"export processing failed for project {self.project_id}")
             db.rollback()
             if is_transient(e) and self.retry_pending:
                 # keep the in-progress status so the ui keeps polling; the worker's 500 makes the queue retry
@@ -154,6 +154,8 @@ class ExportProcessor:
                 raise
             self._update_metadata(db, {"status": "failed", "error": describe_error(e), "retrying": False})
             self._release_hold(db)
+            # logged here because this returns instead of raising; the worker logs whatever raises
+            log_job_failed(e)
             return {"export_status": "failed", "error": describe_error(e)}
         finally:
             if renewing:
@@ -171,7 +173,7 @@ class ExportProcessor:
                 export_hold.release(db, self.project_id, self._hold)
         except Exception:
             db.rollback()
-            logger.exception(f"could not release the export hold on project {self.project_id}")
+            logger.warning(f"could not release the export hold on project {self.project_id}", exc_info=True)
         self._hold = None
 
     def _finish_timings(self, start: float) -> Dict[str, float]:
@@ -389,7 +391,7 @@ class ExportProcessor:
         if error is not None and not is_transient(error):
             attempts = MAX_NOTE_ATTEMPTS
         note_failures[concept_id] = {"attempts": attempts, "error": reason}
-        logger.error(
+        logger.warning(
             f"note generation failed for {concept_id} "
             f"(attempt {attempts}/{MAX_NOTE_ATTEMPTS}): {reason}"
         )

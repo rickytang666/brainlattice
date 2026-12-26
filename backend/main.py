@@ -10,7 +10,6 @@ from core.logger import setup_logger
 import logging
 import os
 
-# initialize custom ansi lowercase logging
 setup_logger()
 logger = logging.getLogger(__name__)
 
