@@ -2,16 +2,19 @@
 import asyncio
 import uuid
 
+import fitz
 import httpx
 import openai
 import pytest
 
 import core.logger  # noqa: F401  registers logger.success, which the pipeline calls
+from core.errors import UserFacingError
 from core.llm_key import LLMKey
 from db import models
 from schemas.graph import GraphData
 from services import ingestion_processor
 from services.chunking_service import RecursiveMarkdownSplitter
+from services.pdf_service import extract_text_from_pdf
 
 PROJECT_ID = uuid.uuid4()
 FILE_KEY = "uploads/photosynthesis.pdf"
@@ -84,6 +87,7 @@ class FakeJobs:
 
     def update_progress(self, job_id, status, progress=None, details=None):
         self.status = status
+        self.details = details
 
     def update_metadata(self, job_id, updates):
         self.metadata.update(updates)
@@ -207,6 +211,37 @@ def test_a_pdf_that_cannot_be_downloaded_marks_the_project_failed(pipeline, monk
 
     assert jobs.status == "failed"
     assert db.project.status == "failed"
+
+
+def test_a_failed_ingest_saves_a_short_reason_not_the_raw_error(pipeline):
+    _, jobs, run = pipeline
+    with pytest.raises(RuntimeError):
+        run(extraction_error=RuntimeError("could not save: Rubisco fixes carbon"))
+
+    assert jobs.status == "failed"
+    assert jobs.details == {"error": "RuntimeError"}
+
+
+def damaged_pdf(old, new):
+    doc = fitz.open()
+    doc.new_page().insert_text((72, 72), "Rubisco")
+    data = doc.tobytes()
+    assert old in data
+    return data.replace(old, new)
+
+
+@pytest.mark.parametrize(
+    "pdf",
+    [b"not a pdf", damaged_pdf(b"/Count 1", b"/Count 9"), damaged_pdf(b"/Kids[4 0 R]", b"/Kids[2 0 R]")],
+    ids=["not a pdf", "wrong page count", "opens but has no readable page"],
+)
+def test_a_damaged_pdf_fails_with_a_reason_the_user_can_act_on(pipeline, monkeypatch, pdf):
+    _, jobs, run = pipeline
+    monkeypatch.setattr(FakePDF, "extract_content", lambda self, path: extract_text_from_pdf(pdf))
+    with pytest.raises(UserFacingError):
+        run()
+
+    assert jobs.details == {"error": "this pdf couldn't be read. it may be damaged."}
 
 
 class TestRetriedIngest:

@@ -239,7 +239,7 @@ class IngestionProcessor:
                 # job and project stay "processing" so the ui keeps polling; the worker's 500 makes the queue retry
                 self.jobs.update_metadata(self.job_id, {"message": RETRYING_MESSAGE})
                 raise
-            self.jobs.update_progress(self.job_id, "failed", details={"error": str(e)})
+            self.jobs.update_progress(self.job_id, "failed", details={"error": describe_error(e)})
             
             # update project status to failed
             try:

@@ -167,7 +167,7 @@ class TestStepFailures:
 
         processor._enqueue_next_step = enqueue
         result = asyncio.run(processor.process())
-        assert result == {"export_status": "failed", "error": "provider returned http 401"}
+        assert result == {"export_status": "failed", "error": "the ai provider rejected the request (http 401). check your api key and credit."}
         assert export_meta(project)["status"] == "failed"
 
 

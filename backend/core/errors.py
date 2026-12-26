@@ -218,21 +218,38 @@ def is_transient(error: BaseException) -> bool:
     return any(_is_network_error(e) for e in iter_causes(error))
 
 
+def ai_rejection(error: BaseException) -> Optional[str]:
+    """user-facing reason when the ai provider refused the request itself, such as a bad key or no credit"""
+    status = provider_status(error, ai_only=True)
+    if status is None or not 400 <= status <= 404:
+        return None
+    return f"the ai provider rejected the request (http {status}). check your api key and credit."
+
+
 def describe_error(error: BaseException) -> str:
     """short, user-safe summary; provider messages can echo request details, so they are left out"""
     limit = rate_limit(error)
     if limit is not None and limit.message:
         return limit.message
-    status = provider_status(error)
+    rejection = ai_rejection(error)
+    if rejection is not None:
+        return rejection
+    status = provider_status(error, ai_only=True)
     if status is not None:
         return f"provider returned http {status}"
+    status = provider_status(error)
+    if status is not None:
+        return f"file storage returned http {status}"
     for e in iter_causes(error):
         if isinstance(e, (TimeoutError, asyncio.TimeoutError)) or "Timeout" in type(e).__name__:
             return "timed out"
         if _is_network_error(e):
             return "connection error"
-    root = list(iter_causes(error))[-1]
-    return user_message(root) or type(root).__name__
+    causes = list(iter_causes(error))
+    for e in causes:
+        if isinstance(e, UserFacingError):
+            return str(e)
+    return user_message(causes[-1]) or type(causes[-1]).__name__
 
 
 def to_http_error(error: BaseException, action: str) -> "HTTPException":
@@ -246,13 +263,10 @@ def to_http_error(error: BaseException, action: str) -> "HTTPException":
         return error
 
     # a storage 4xx is our misconfiguration, not the caller's, so only ai providers map to 400
-    status = provider_status(error, ai_only=True)
-    if status is not None and 400 <= status <= 404:
-        return HTTPException(
-            status_code=400,
-            detail=f"{action} failed: the ai provider rejected the request (http {status}). check your api key and credit.",
-        )
-    if status == 429:
+    rejection = ai_rejection(error)
+    if rejection is not None:
+        return HTTPException(status_code=400, detail=f"{action} failed: {rejection}")
+    if provider_status(error, ai_only=True) == 429:
         limit = rate_limit(error)
         if limit is not None and limit.message:
             return HTTPException(status_code=429, detail=f"{action} failed: {limit.message}")

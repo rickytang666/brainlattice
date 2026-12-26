@@ -4,6 +4,8 @@ import io
 import re
 import logging
 
+from core.errors import UserFacingError
+
 logger = logging.getLogger(__name__)
 
 # far longer than any comment banner, so a marked heading can't be confused with a line of code
@@ -65,8 +67,13 @@ def clean_markdown(text: str) -> str:
 def extract_text_from_pdf(pdf_content: bytes) -> str:
     """extract and clean markdown from pdf bytes"""
     pdf_file = io.BytesIO(pdf_content)
-    doc = fitz.open(stream=pdf_file, filetype="pdf")
-    md_text = pymupdf4llm.to_markdown(doc, hdr_info=heading_marker(doc))
+    try:
+        doc = fitz.open(stream=pdf_file, filetype="pdf")
+        # some damaged pdfs open fine and only fail here
+        md_text = pymupdf4llm.to_markdown(doc, hdr_info=heading_marker(doc))
+    # pymupdf raises plain RuntimeErrors for some damaged files
+    except (RuntimeError, fitz.mupdf.FzErrorBase) as e:
+        raise UserFacingError("this pdf couldn't be read. it may be damaged.") from e
     return clean_markdown(lift_headings_out_of_code(md_text))
 
 class PDFService:
