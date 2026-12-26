@@ -1,3 +1,4 @@
+import json
 import logging
 import sys
 import os
@@ -12,10 +13,24 @@ def success(self, message, *args, **kws):
 
 logging.Logger.success = success
 
+class CloudJsonFormatter(logging.Formatter):
+    """one json object per record, in the shape cloud logging and error reporting read"""
+
+    def format(self, record):
+        entry = {
+            "severity": "NOTICE" if record.levelno == SUCCESS_LEVEL_NUM else record.levelname,
+            "message": record.getMessage(),
+            "logger": record.name,
+        }
+        if record.exc_info:
+            # error reporting emails about any entry with a stack_trace, so one that isn't an error uses another name
+            field = "stack_trace" if record.levelno >= logging.ERROR else "traceback"
+            entry[field] = self.formatException(record.exc_info)
+        return json.dumps(entry, default=str)
+
 class LowercaseColorFormatter(logging.Formatter):
     """
-    custom formatter providing ansi colors in a clean, lowercase, emoji-free format.
-    automatically detects aws lambda and strips colors to keep cloudwatch clean.
+    custom formatter providing ansi colors in a clean, lowercase, emoji-free format, for local runs.
     """
     
     # ansi escape codes
@@ -29,19 +44,7 @@ class LowercaseColorFormatter(logging.Formatter):
 
     format_str = "%(asctime)s | %(levelname)-7s | %(name)s | %(message)s"
 
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        # detect lambda environment
-        self.is_lambda = os.getenv("AWS_LAMBDA_FUNCTION_NAME") is not None
-
     def get_formats(self):
-        # if in lambda, return plain formats (no ansi)
-        if self.is_lambda:
-            return {level: self.format_str for level in [
-                logging.DEBUG, logging.INFO, SUCCESS_LEVEL_NUM, 
-                logging.WARNING, logging.ERROR, logging.CRITICAL
-            ]}
-            
         return {
             logging.DEBUG: self.GREY + self.format_str + self.RESET,
             logging.INFO: self.BLUE + self.format_str + self.RESET,
@@ -52,9 +55,6 @@ class LowercaseColorFormatter(logging.Formatter):
         }
 
     def format(self, record):
-        # convert level name to lowercase for output
-        record.levelname = record.levelname.lower()
-        
         # apply color based on original levelno
         formats = self.get_formats()
         log_fmt = formats.get(record.levelno, self.format_str)
@@ -67,7 +67,7 @@ class LowercaseColorFormatter(logging.Formatter):
 
 def setup_logger():
     """
-    configures the root logger to use the ansi lowercase formatter.
+    configures the root logger: json on cloud run, the ansi lowercase formatter elsewhere.
     call this once at application startup.
     """
     root_logger = logging.getLogger()
@@ -79,9 +79,20 @@ def setup_logger():
     root_logger.setLevel(logging.INFO)
 
     console_handler = logging.StreamHandler(sys.stdout)
-    console_handler.setFormatter(LowercaseColorFormatter())
+    # cloud run always sets K_SERVICE
+    on_cloud_run = bool(os.getenv("K_SERVICE"))
+    console_handler.setFormatter(CloudJsonFormatter() if on_cloud_run else LowercaseColorFormatter())
     
     root_logger.addHandler(console_handler)
+
+    if on_cloud_run:
+        # uvicorn attaches its own plain-text handlers before it imports the app
+        for name in ("uvicorn", "uvicorn.error", "uvicorn.access"):
+            uvicorn_logger = logging.getLogger(name)
+            uvicorn_logger.handlers.clear()
+            uvicorn_logger.propagate = True
+        # cloud run already logs every request
+        logging.getLogger("uvicorn.access").setLevel(logging.WARNING)
     
     # quiet down noisy third-party loggers
     logging.getLogger("urllib3").setLevel(logging.WARNING)
