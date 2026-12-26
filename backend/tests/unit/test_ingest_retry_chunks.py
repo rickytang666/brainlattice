@@ -6,6 +6,7 @@ import fitz
 import httpx
 import openai
 import pytest
+from sqlalchemy.exc import DataError, PendingRollbackError
 
 import core.logger  # noqa: F401  registers logger.success, which the pipeline calls
 from core.errors import UserFacingError
@@ -55,8 +56,12 @@ class FakeDB:
         self.files = []
         self.chunks = []
         self.project = models.Project(id=PROJECT_ID, status="processing")
+        self.save_error = None
+        self.needs_rollback = False
 
     def query(self, *entities):
+        if self.needs_rollback:
+            raise PendingRollbackError("roll back first")
         return FakeQuery(self, entities)
 
     def add(self, row):
@@ -71,7 +76,13 @@ class FakeDB:
         pass
 
     def commit(self):
-        pass
+        if self.save_error:
+            error, self.save_error = self.save_error, None
+            self.needs_rollback = True
+            raise error
+
+    def rollback(self):
+        self.needs_rollback = False
 
     def close(self):
         pass
@@ -207,6 +218,16 @@ def test_a_pdf_that_cannot_be_downloaded_marks_the_project_failed(pipeline, monk
 
     monkeypatch.setattr(FakeStorage, "download_file", missing)
     with pytest.raises(ValueError):
+        run()
+
+    assert jobs.status == "failed"
+    assert db.project.status == "failed"
+
+
+def test_a_failed_save_still_marks_the_project_failed(pipeline):
+    db, jobs, run = pipeline
+    db.save_error = DataError("insert into files", None, Exception("bad value"))
+    with pytest.raises(DataError):
         run()
 
     assert jobs.status == "failed"

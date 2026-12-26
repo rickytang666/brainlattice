@@ -244,6 +244,8 @@ class IngestionProcessor:
             # update project status to failed
             try:
                 if project_id:
+                    # after a failed save, the session refuses every query until it's rolled back
+                    db.rollback()
                     project = db.query(models.Project).filter(models.Project.id == project_id).first()
                     if project:
                         project.status = "failed"
