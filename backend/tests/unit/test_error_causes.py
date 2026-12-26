@@ -12,9 +12,11 @@ from pydantic_ai.exceptions import ModelHTTPError, UnexpectedModelBehavior
 from sqlalchemy.exc import DataError, OperationalError
 from tenacity import wait_none
 
+import db.session
 from core import auth
 from core.errors import UserFacingError, to_http_error
 from core.logger import log_job_failed
+from db import models
 from export_harness import PROJECT_ID, FakeDB, harness, run_until_done  # noqa: F401 (harness is a fixture)
 from routers import worker
 from schemas.graph import GraphData, GraphNode
@@ -128,6 +130,61 @@ class TestAIStepErrors:
         asyncio.run(self.run_step(step, UnexpectedModelBehavior("bad reply", body=SECRET)))
         assert messages(entries, "failed")
         assert SECRET not in str(entries())
+
+
+class TestQueueing:
+    @pytest.fixture
+    def project(self, monkeypatch):
+        project = models.Project(id=PROJECT_ID, user_id="u", status="processing", project_metadata={})
+
+        class Session(FakeDB):
+            get = lambda self, model, key: project  # noqa: E731
+            __enter__ = lambda self: self  # noqa: E731
+            __exit__ = lambda self, *args: None  # noqa: E731
+
+        monkeypatch.setattr(db.session, "SessionLocal", lambda: Session(project, []))
+        return project
+
+    def start(self, orchestrator, how):
+        if how == "init":
+            return orchestrator.init_ingestion("notes.pdf", b"%PDF", project_id=str(PROJECT_ID), user_id="u", llm=LLM)
+        if how == "finalize":
+            return orchestrator.finalize_ingestion(str(PROJECT_ID), "uploads/a.pdf", "notes.pdf", LLM, user_id="u")
+        return orchestrator.retry_ingestion("job_1", user_id="u", llm=LLM)
+
+    @pytest.mark.parametrize("how", ["init", "finalize", "retry"])
+    def test_a_queued_job_leaves_one_line_with_ids_and_no_filename(self, configure, jobs, project, entries, how):
+        asyncio.run(self.start(configure(FakeQueue()), how))
+        (line,) = messages(entries, "queued")
+        assert "project" in line and "job" in line
+        assert "notes.pdf" not in str(entries())
+        assert project.status == "processing"
+
+
+class TestJobEndings:
+    def test_an_export_with_failed_notes_ends_with_a_warning(self, harness, entries):
+        processor, *_ = harness(["grana", "stroma"], {"grana": lambda: provider_error(openai.UnprocessableEntityError, 422)})
+        assert run_until_done(processor)["failed_notes"] == 1
+        (entry,) = [e for e in entries() if "assembled vault" in e["message"]]
+        assert entry["severity"] == "WARNING"
+        assert "1/2 notes" in entry["message"]
+
+    def test_an_export_that_lost_its_hold_says_so_once(self, harness, entries):
+        processor, *_ = harness(["grana"], {})
+        assemble = processor._assemble_vault
+
+        async def lose_the_hold(*args):
+            harness.hold.token = "someone-else"
+            return await assemble(*args)
+
+        processor._assemble_vault = lose_the_hold
+        run_until_done(processor)
+        assert len(messages(entries, "lost the export hold")) == 1
+
+    def test_an_export_that_kept_its_hold_does_not(self, harness, entries):
+        processor, *_ = harness(["grana"], {})
+        run_until_done(processor)
+        assert messages(entries, "lost the export hold") == []
 
 
 class TestRejectedTokens:

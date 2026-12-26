@@ -52,15 +52,18 @@ async def trigger_obsidian_export(
         db.commit()
 
         # trigger background worker
-        from services.task_orchestrator import TaskOrchestrator
-        orchestrator = TaskOrchestrator()
-        await orchestrator.trigger_export(
-            project_id=project_id,
-            user_id=context.user_id,
-            llm=llm,
-            background_tasks=background_tasks,
-            hold_token=hold_token,
-        )
+        from services.task_orchestrator import QUEUE_FAILED_MESSAGE, TaskOrchestrator
+        try:
+            await TaskOrchestrator().trigger_export(
+                project_id=project_id,
+                user_id=context.user_id,
+                llm=llm,
+                background_tasks=background_tasks,
+                hold_token=hold_token,
+            )
+        except Exception:
+            _fail_pending_quietly(project_id, QUEUE_FAILED_MESSAGE)
+            raise
 
         return {"success": True, "message": "export triggered", "already_running": False}
     except Exception as e:
@@ -68,6 +71,16 @@ async def trigger_obsidian_export(
         if hold_token:
             _release_quietly(db, project_id, hold_token)
         raise to_http_error(e, "export trigger")
+
+
+def _fail_pending_quietly(project_id: str, reason: str):
+    from services.export_processor import fail_pending_export
+
+    # otherwise the ui keeps polling an export that will never start
+    try:
+        fail_pending_export(project_id, reason)
+    except Exception:
+        logger.exception(f"could not mark the export of project {project_id} failed")
 
 
 def _release_quietly(db: Session, project_id: str, hold_token: str):
