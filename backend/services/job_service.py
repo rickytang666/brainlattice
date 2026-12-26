@@ -4,7 +4,7 @@ from typing import Any, Dict, Optional
 
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import delete, update
+from sqlalchemy import delete, func, update
 from sqlalchemy.orm.attributes import flag_modified
 
 from db.session import SessionLocal
@@ -84,6 +84,8 @@ class PostgresJobService:
             if job is None:
                 return
             job.status = status
+            # set even when nothing else changes, since a job with an old time is treated as dead
+            job.updated_at = func.now()
             if progress is not None:
                 job.progress = progress
             if details and status in TERMINAL_STATUSES:

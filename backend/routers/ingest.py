@@ -4,6 +4,7 @@ from fastapi import APIRouter, UploadFile, File, HTTPException, Depends, Backgro
 from core.errors import UserFacingError, to_http_error
 from core.auth import BYOK_FIELDS
 from core.dependencies import get_user_context, UserContext
+from services import stuck_jobs
 from services.job_service import get_job_service
 from services.llm.key_check import check_llm_key
 
@@ -108,6 +109,7 @@ async def get_status(
     context: UserContext = Depends(get_user_context)
 ):
     """check job status. only the job's owner may read it."""
+    stuck_jobs.check_in_background()
     job = _get_owned_job(job_id, context.user_id)
     metadata = job.get("metadata") or {}
 

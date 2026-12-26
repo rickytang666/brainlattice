@@ -49,7 +49,7 @@ def delete_project(db: Session, project: models.Project):
 
 
 def _is_ingesting(db: Session, project: models.Project) -> bool:
-    # not project.status alone: it stays "processing" when a worker dies, and "failed" while a retry runs
+    # not project.status alone: it stays "processing" when a worker dies, and "failed" while a retry is queued
     live_job = db.query(models.Job.id).filter(
         _is_job_of(str(project.id)),
         models.Job.status.notin_(TERMINAL_STATUSES),

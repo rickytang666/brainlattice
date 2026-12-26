@@ -11,7 +11,7 @@ from sqlalchemy.orm.attributes import flag_modified
 from db.session import get_db
 from db import models
 from schemas.project import ProjectSaveRequest, ProjectSaveResponse, ProjectGetResponse, UpdateTitleRequest, ProjectTransferRequest, ProjectTransferResponse
-from services import project_deletion
+from services import project_deletion, stuck_jobs
 from services.job_service import get_job_service
 
 logger = logging.getLogger(__name__)
@@ -65,6 +65,7 @@ async def list_all_projects(
     context: UserContext = Depends(get_user_context)
 ):
     """list all projects for the caller, with live job progress"""
+    stuck_jobs.check_in_background()
     try:
         projects = db.query(models.Project).filter(
             models.Project.user_id == context.user_id

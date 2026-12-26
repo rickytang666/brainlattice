@@ -49,11 +49,10 @@ The backend runs on Cloud Run from the `Dockerfile`, with Cloud Tasks as the job
 | `WORKER_PUBLIC_URL`                                                        | Full URL of the `/worker` route                                             |
 | `CLOUD_TASKS_INVOKER_SA`                                                   | Service account the queue signs requests as. `/worker` rejects other callers |
 | `CLOUD_TASKS_MAX_ATTEMPTS`                                                 | Must match the queue's `--max-attempts`. Defaults to 3                      |
-| `INTERNAL_SECRET_KEY`                                                      | Optional. Turns on the cleanup route below                                  |
 
 The R2 bucket's CORS policy must allow `PUT` from the frontend's origin.
 
-To mark projects stuck for over 30 minutes as failed, send a POST request to `/api/internal/sweep-jobs` with the key in an `x-internal-key` header.
+If the server dies partway through a job, the job is marked as failed after 45 minutes without progress. This check runs in the background when a client asks for progress, at most every 5 minutes.
 
 ### Automatic deploys
 

@@ -7,7 +7,7 @@ from db.session import get_db
 from db import models
 from core.dependencies import get_user_context, UserContext
 from core.llm_key import require_llm_key
-from services import export_hold
+from services import export_hold, stuck_jobs
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -98,6 +98,7 @@ async def get_export_status(
     context: UserContext = Depends(get_user_context)
 ):
     """get current status of obsidian export"""
+    stuck_jobs.check_in_background()
     try:
         project = db.query(models.Project).filter(
             models.Project.id == project_id,

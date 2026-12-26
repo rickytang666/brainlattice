@@ -81,6 +81,11 @@ class IngestionProcessor:
             metadata = job_info.get("metadata", {})
             # read before anything can fail, so the except block can mark the project failed
             project_id = metadata.get("project_id")
+            # failed earlier, and now running again: a retry, or a job that started after the cleanup gave up on it
+            project = db.query(models.Project).filter(models.Project.id == project_id).first() if project_id else None
+            if project and project.status == "failed":
+                project.status = "processing"
+                db.commit()
 
             # download file from storage
             logger.info(f"downloading the pdf of project {project_id}")
