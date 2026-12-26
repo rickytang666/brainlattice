@@ -7,6 +7,7 @@ from pydantic import BaseModel
 
 from core.config import get_settings
 from core.errors import describe_error, is_transient
+from core.logger import task_log_fields
 from services import task_runner
 
 router = APIRouter()
@@ -72,6 +73,16 @@ async def run_task(
     authorized: bool = Depends(verify_task_caller),
     retry_count: Optional[str] = Header(None, alias="X-CloudTasks-TaskRetryCount"),
 ) -> Dict[str, Any]:
+    with task_log_fields(
+        action=task.action,
+        job_id=task.job_id,
+        project_id=task.project_id,
+        retry_count=_attempt(retry_count),
+    ):
+        return await _handle(task, retry_count)
+
+
+async def _handle(task: WorkerTask, retry_count: Optional[str]) -> Dict[str, Any]:
     # never log the task body: it carries byok api keys
     logger.info(f"worker job={task.job_id} action={task.action} retry_count={retry_count}")
     _validate(task)

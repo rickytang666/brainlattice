@@ -2,6 +2,9 @@ import json
 import logging
 import sys
 import os
+from contextlib import contextmanager
+from contextvars import ContextVar
+from typing import Any, Dict
 
 # custom success level (between info and warning)
 SUCCESS_LEVEL_NUM = 25
@@ -13,6 +16,20 @@ def success(self, message, *args, **kws):
 
 logging.Logger.success = success
 
+# ids of the queue task being handled; asyncio tasks and to_thread copy it, a plain threading.Thread doesn't
+_task_fields: ContextVar[Dict[str, Any]] = ContextVar("task_fields", default={})
+
+
+@contextmanager
+def task_log_fields(**fields: Any):
+    """adds these fields to every json log entry written inside the block"""
+    token = _task_fields.set({name: value for name, value in fields.items() if value is not None})
+    try:
+        yield
+    finally:
+        _task_fields.reset(token)
+
+
 class CloudJsonFormatter(logging.Formatter):
     """one json object per record, in the shape cloud logging and error reporting read"""
 
@@ -21,6 +38,7 @@ class CloudJsonFormatter(logging.Formatter):
             "severity": "NOTICE" if record.levelno == SUCCESS_LEVEL_NUM else record.levelname,
             "message": record.getMessage(),
             "logger": record.name,
+            **_task_fields.get(),
         }
         if record.exc_info:
             # error reporting emails about any entry with a stack_trace, so one that isn't an error uses another name

@@ -27,7 +27,7 @@ class FakeQueue:
 
 class FakeJobs:
     def __init__(self):
-        self.jobs = {"job_1": {"id": "job_1", "status": "failed", "metadata": {"user_id": "u", "s3_key": "uploads/a.pdf"}}}
+        self.jobs = {"job_1": {"id": "job_1", "status": "failed", "metadata": {"user_id": "u", "project_id": "p1", "s3_key": "uploads/a.pdf"}}}
 
     def get_job(self, job_id):
         return self.jobs.get(job_id)
@@ -213,6 +213,7 @@ class TestEntryPoints:
         assert dispatched[0].keys() == dispatched[1].keys()
         assert dispatched[1]["job_id"] == "job_1"
         assert dispatched[1]["file_key"] == "uploads/a.pdf"
+        assert [p["project_id"] for p in dispatched] == ["p1", "p1"]
         assert all((p["llm_provider"], p["llm_api_key"]) == ("anthropic", "k") and p["user_id"] == "u" for p in dispatched)
 
     def test_export_dispatched_once(self, configure, dispatched):

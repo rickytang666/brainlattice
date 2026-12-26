@@ -23,9 +23,11 @@ class ProjectNotFound(Exception):
 _local_tasks: Set[asyncio.Task] = set()
 
 
-def _ingest_payload(job_id, file_key, user_id, llm: LLMKey) -> Dict[str, Any]:
+def _ingest_payload(job_id, project_id, file_key, user_id, llm: LLMKey) -> Dict[str, Any]:
     return {
         "job_id": job_id,
+        # only for the worker's logs; the job's metadata decides which project is ingested
+        "project_id": project_id,
         "file_key": file_key,
         "action": "ingest",
         "user_id": user_id,
@@ -164,7 +166,7 @@ class TaskOrchestrator:
         )
         
         msg_id = self._dispatch(
-            _ingest_payload(job_id, s3_key, user_id, llm),
+            _ingest_payload(job_id, project_id, s3_key, user_id, llm),
             background_tasks,
         )
         
@@ -238,7 +240,7 @@ class TaskOrchestrator:
             )
             
             msg_id = self._dispatch(
-                _ingest_payload(job_id, s3_key, user_id, llm),
+                _ingest_payload(job_id, project_id, s3_key, user_id, llm),
                 background_tasks,
             )
             
@@ -288,7 +290,7 @@ class TaskOrchestrator:
             self.jobs.update_progress(job_id, "pending", 0)
             
             msg_id = self._dispatch(
-                _ingest_payload(job_id, s3_key, metadata.get("user_id"), llm),
+                _ingest_payload(job_id, metadata.get("project_id"), s3_key, metadata.get("user_id"), llm),
                 background_tasks,
             )
             

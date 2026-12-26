@@ -1,4 +1,5 @@
 """a per-project export hold, so at most one export dispatch generates notes at a time."""
+import contextvars
 import logging
 import threading
 import time
@@ -74,7 +75,9 @@ def start_renewing(project_id: str, held: str) -> threading.Event:
     """renews `held` in the background until the returned event is set or another dispatch has the hold"""
     stopped = threading.Event()
     # a thread, since vault assembly blocks the event loop; daemon, so it never outlives the process
-    threading.Thread(target=_keep_renewing, args=(project_id, held, stopped), daemon=True).start()
+    # copied so the thread's log entries carry the task's ids
+    run = contextvars.copy_context().run
+    threading.Thread(target=run, args=(_keep_renewing, project_id, held, stopped), daemon=True).start()
     return stopped
 
 
