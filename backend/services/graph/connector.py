@@ -54,8 +54,8 @@ class GraphConnector:
             
         try:
             main_emb = self.embeddings.get_embeddings(main_reps)
-        except Exception as e:
-            logger.error(f"failed to get embeddings for main component: {e}")
+        except Exception:
+            logger.warning("failed to get embeddings for the main component", exc_info=True)
             return graph_data
 
         # link each orphan
@@ -93,8 +93,8 @@ class GraphConnector:
                 else:
                     logger.warning(f"orphan {orphan_reps[0]}... has no close semantic match (max: {score:.2f})")
                     
-            except Exception as e:
-                logger.error(f"failed to bridge orphan component {orphan_reps}: {e}")
+            except Exception:
+                logger.warning(f"failed to bridge an orphan component of {len(orphan)} nodes", exc_info=True)
                 continue
 
         return graph_data

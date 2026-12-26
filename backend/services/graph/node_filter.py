@@ -51,5 +51,5 @@ def filter_invalid_nodes(graph_data: GraphData, invalid_ids: Set[str]) -> GraphD
             )
         )
 
-    logger.info(f"filtered {len(invalid_ids)} invalid nodes: {invalid_ids}")
+    logger.info(f"filtered {len(invalid_ids)} invalid nodes")
     return GraphData(nodes=new_nodes)

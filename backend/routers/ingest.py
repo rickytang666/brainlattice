@@ -1,5 +1,7 @@
+import logging
+
 from fastapi import APIRouter, UploadFile, File, HTTPException, Depends, BackgroundTasks
-from core.errors import to_http_error
+from core.errors import UserFacingError, to_http_error
 from core.auth import BYOK_FIELDS
 from core.dependencies import get_user_context, UserContext
 from services.job_service import get_job_service
@@ -8,6 +10,7 @@ from services.llm.key_check import check_llm_key
 from core.config import get_settings
 from schemas.ingest import RequestUploadRequest, FinalizeUploadRequest
 
+logger = logging.getLogger(__name__)
 router = APIRouter()
 settings = get_settings()
 
@@ -135,6 +138,8 @@ async def retry_ingest(
     except ValueError as e:
         # missing job is 404; anything else (e.g. absent api keys) is a bad request
         status = 404 if "not found" in str(e).lower() else 400
+        if not isinstance(e, UserFacingError):
+            logger.warning(f"retry of job {job_id} returned {status}", exc_info=True)
         raise HTTPException(status_code=status, detail=str(e))
     except Exception as e:
         raise to_http_error(e, "retry")

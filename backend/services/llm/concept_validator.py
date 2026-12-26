@@ -8,6 +8,7 @@ from typing import List, Set
 
 from tenacity import retry, wait_exponential, stop_after_attempt
 
+from core.errors import describe_error
 from core.llm_key import LLMKey
 from services.llm.model_resolver import text_agent
 from services.llm.prompt_service import get_prompt_service
@@ -52,11 +53,11 @@ class ConceptValidator:
                     result.add(orig)
 
             if result:
-                logger.info(f"validator flagged {len(result)} invalid concepts: {result}")
+                logger.info(f"validator flagged {len(result)} invalid concepts")
             return result
 
         except Exception as e:
-            logger.warning(f"concept validation failed: {e}")
+            logger.warning(f"concept validation failed: {describe_error(e)}")
             return set()
 
     def _parse_json_array(self, raw: str) -> List[str]:

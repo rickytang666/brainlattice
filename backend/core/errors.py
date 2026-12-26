@@ -259,28 +259,40 @@ def to_http_error(error: BaseException, action: str) -> "HTTPException":
     from fastapi import HTTPException
     from sqlalchemy import exc as sa_errors
 
+    logger = logging.getLogger(__name__)
+
+    def log_cause(status: int):
+        logger.warning(f"{action} returned {status}: {describe_error(error)}", exc_info=error)
+
     if isinstance(error, HTTPException):
         return error
 
     # a storage 4xx is our misconfiguration, not the caller's, so only ai providers map to 400
     rejection = ai_rejection(error)
     if rejection is not None:
+        log_cause(400)
         return HTTPException(status_code=400, detail=f"{action} failed: {rejection}")
     if provider_status(error, ai_only=True) == 429:
+        log_cause(429)
         limit = rate_limit(error)
         if limit is not None and limit.message:
             return HTTPException(status_code=429, detail=f"{action} failed: {limit.message}")
         return HTTPException(status_code=429, detail=f"{action} failed: the ai provider is rate limiting. try again shortly.")
     if is_transient(error):
+        log_cause(503)
         return HTTPException(status_code=503, detail=f"{action} failed: a dependency is unavailable. try again shortly.")
 
     causes = list(iter_causes(error))
     if any(isinstance(e, sa_errors.DataError) for e in causes):
+        log_cause(400)
         return HTTPException(status_code=400, detail=f"{action} failed: invalid request data")
     # our own ValueErrors carry user-facing messages (missing byok key, malformed id)
     message = user_message(causes[-1])
     if message:
+        # a UserFacingError is the caller's mistake; a plain ValueError can also be a bug of ours
+        if not isinstance(causes[-1], UserFacingError):
+            log_cause(400)
         return HTTPException(status_code=400, detail=f"{action} failed: {message}")
 
-    logging.getLogger(__name__).exception(f"{action} failed")
+    logger.error(f"{action} failed: {describe_error(error)}", exc_info=error)
     return HTTPException(status_code=500, detail=f"{action} failed")
