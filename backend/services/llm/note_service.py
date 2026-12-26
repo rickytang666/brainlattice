@@ -105,7 +105,7 @@ class NodeNoteService:
         finally:
             self.timings["llm"] += time.perf_counter() - llm_start
 
-        note_content = note_content.strip().lower()
+        note_content = note_content.strip()
         if not note_content:
             raise ValueError(f"model returned an empty note for {concept_id}")
         note_content = repair_note_markdown(note_content, valid_concept_ids=valid_concept_ids)
@@ -116,7 +116,7 @@ class NodeNoteService:
             missing_links = [link for link in outbound_links if f"[[{link.lower()}]]" not in lower_content]
 
             if missing_links:
-                note_content += "\n\n## related\n\n" + "\n".join([f"- [[{link}]]" for link in missing_links])
+                note_content += "\n\n## Related\n\n" + "\n".join([f"- [[{link}]]" for link in missing_links])
 
         logger.info(f"successfully generated {len(note_content)} chars for {concept_id} (included {len(outbound_links) if outbound_links else 0} links)")
         return note_content

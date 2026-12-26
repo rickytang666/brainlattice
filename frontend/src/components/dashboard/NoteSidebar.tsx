@@ -27,7 +27,7 @@ interface NoteSidebarProps {
   projectId: string;
   conceptId: string | null;
   aliases?: string[];
-  validNodeIds?: Set<string>;
+  nodeIdsByLowercase?: Map<string, string>;
   onClose: () => void;
   onNodeSelect?: (id: string) => void;
 }
@@ -36,7 +36,7 @@ export default function NoteSidebar({
   projectId,
   conceptId,
   aliases = [],
-  validNodeIds,
+  nodeIdsByLowercase,
   onClose,
   onNodeSelect,
 }: NoteSidebarProps) {
@@ -277,9 +277,11 @@ export default function NoteSidebar({
                   a: ({ href, children }) => {
                     const raw = (href || "").replace(/^<|>$/g, "").trim();
                     const targetId = decodeConceptId(raw) ?? raw;
-                    const isLinked =
-                      !validNodeIds || validNodeIds.has(targetId.toLowerCase());
-                    if (!isLinked) {
+                    // a link's casing follows its sentence, but the api needs the exact id
+                    const nodeId = nodeIdsByLowercase
+                      ? nodeIdsByLowercase.get(targetId.toLowerCase())
+                      : targetId;
+                    if (!nodeId) {
                       return (
                         <span className="text-muted-foreground">
                           {children}
@@ -288,7 +290,7 @@ export default function NoteSidebar({
                     }
                     return (
                       <button
-                        onClick={() => onNodeSelect?.(targetId)}
+                        onClick={() => onNodeSelect?.(nodeId)}
                         className="text-foreground hover:text-primary font-bold border-b border-foreground/60 hover:border-primary transition-all px-0.5"
                       >
                         {children}

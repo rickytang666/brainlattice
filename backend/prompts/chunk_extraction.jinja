@@ -10,21 +10,21 @@ strict output rules:
 {
   "nodes": [
     {
-      "id": "concept name lowercase",
+      "id": "Concept name",
       "aliases": ["synonym1", "acronym"],
-      "outbound_links": ["child concept 1", "dependency 2"],
-      "inbound_links": ["parent concept", "broader category"]
+      "outbound_links": ["Child concept 1", "Dependency 2"],
+      "inbound_links": ["Parent concept", "Broader category"]
     }
   ]
 }
-3. ids: must be lowercase, singular, and use spaces instead of underscores (e.g. "deep learning", not "deep_learning")
+3. ids: must be singular, in sentence case (capitalize the first word, keep the usual casing of acronyms and proper nouns), and use spaces instead of underscores (e.g. "Deep learning", "DNA replication", "Fourier transform", not "deep_learning" or "Deep Learning")
 4. **encyclopedic standard**: every id must be a valid potential wikipedia page title. extract only conceptual knowledge, not metadata.
 - bad: "discussion of integrals", "understanding limits", "chapter 1", "november 1859", "d r wilkins", "preliminary version", "berliner akademie", "bernhard riemann", "euler", "f(x)"
-- good: "integral", "limit", "linear equation", "zeta function", "prime number"
-- **exclude**: dates, person names (people are not concepts), translator/author names, publisher/journal names, document metadata (transcription, preliminary version, edition), mathematical notation as standalone concepts (use "logarithmic integral" not "f(x)" or "li(x)" as a node id)
+- good: "Integral", "Limit", "Linear equation", "Zeta function", "Prime number"
+- **exclude**: dates, person names (people are not concepts), translator/author names, publisher/journal names, document metadata (transcription, preliminary version, edition), mathematical notation as standalone concepts (use "Logarithmic integral" not "f(x)" or "li(x)" as a node id)
 5. **linking**: when adding outbound_links or inbound_links, prefer IDs from the seed list when applicable. you may add new concept IDs if they appear in this chunk. connect each node to at least one other concept when possible.
 6. outbound_links: concepts this node points to, relies on, or contains (children)
-7. inbound_links: concepts that contain this node or are broader categories (parents). infer parent if obvious (e.g. "level curve" -> "multivariate calculus").
+7. inbound_links: concepts that contain this node or are broader categories (parents). infer parent if obvious (e.g. "Level curve" -> "Multivariate calculus").
 8. do not include meta-discourse phrases like "discussion of", "overview of", "types of". extract the core concept only.
 9. return raw json only. do not wrap in ```json or any code block.
 

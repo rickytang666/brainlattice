@@ -90,4 +90,20 @@ class TestGenerateNote:
 
         note = asyncio.run(svc.generate_note("thylakoid", "context", {"stroma"}, outbound_links=["stroma"]))
 
-        assert note.endswith("## related\n\n- [[stroma]]")
+        assert note.endswith("## Related\n\n- [[stroma]]")
+
+    def test_casing_of_math_and_code_kept(self, monkeypatch):
+        text = r"Lookup in a `HashMap` is $O(1)$, not $O(\log n)$. For $x \in \mathbb{R}$, $\Delta x > 0$."
+        svc, _ = service(monkeypatch, note_text=text)
+
+        note = asyncio.run(svc.generate_note("hash table", "context", {"hash table"}))
+
+        assert note == text
+
+    def test_link_casing_can_differ_from_the_concept(self, monkeypatch):
+        svc, _ = service(monkeypatch, note_text="Every [[binary search]] needs a [sorted array](Sorted array).")
+        links = ["Binary search", "Sorted array"]
+
+        note = asyncio.run(svc.generate_note("Algorithm", "context", {"Algorithm", *links}, outbound_links=links))
+
+        assert note == "Every [[binary search]] needs a [[sorted array]]."

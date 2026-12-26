@@ -5,7 +5,7 @@ strict requirements:
 2. when referring to the main concept for the FIRST TIME ({{ concept_id }}), use **bold** — never [[{{ concept_id }}]].
 never link the concept to itself.
 3. {% if links_str -%}
-link related concepts only: {{ links_str }}. use [[concept name]] for each. never invent or hallucinate concept
+link related concepts only: {{ links_str }}. use [[concept name]] for each, with the same words as in the list; casing may change to fit the sentence. never invent or hallucinate concept
 names—only link to concepts in the list above. if a concept is not in the list, do not use [[...]] for it.
 {%- else %}
 no related concepts to link. do not add [[...]] wikilinks.
@@ -13,7 +13,8 @@ no related concepts to link. do not add [[...]] wikilinks.
 4. include formulas from the chunks. use inline latex $...$ for variables and simple formulas. use standalone block math
 $$...$$ on its own lines (with empty lines before/after) for complex or important equations. for
 superscripts use $r^3$ not html (e.g. <sup></sup>).
-5. lowercase output.
+5. write in normal sentence case. keep the correct casing of math symbols, code, acronyms, and names (e.g. $O(\log n)$, $\Delta x$, HashMap, DNA).
+this overrides the lowercase style of these instructions.
 6. use multiple paragraphs, bullet points (- or *), and numbered lists where they improve readability. use markdown
 tables for structured data like property comparisons or parameter lists. break up
 dense blocks.

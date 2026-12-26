@@ -37,7 +37,7 @@ def _get_graph_id(item):
 def test_graph_integrity(graph_path, graph_data):
     """
     Validates graph integrity: adjacency list validity, no self-loops,
-    proper id formatting (lowercase, spaces), and connectivity.
+    proper id formatting (spaces), and connectivity.
     Uses data/*.json when present; otherwise runs with a minimal fallback graph.
     """
     nodes = graph_data.get("nodes", [])
@@ -51,8 +51,8 @@ def test_graph_integrity(graph_path, graph_data):
         node_id = node["id"]
         
         # 1. check id formatting
-        if node_id != node_id.lower() or "_" in node_id:
-            errors.append(f"Format error: Node ID '{node_id}' should be lowercase with spaces.")
+        if "_" in node_id:
+            errors.append(f"Format error: Node ID '{node_id}' should use spaces.")
             
         # 2. check directed links (adjacency list validity)
         outbound = node.get("outbound_links", [])
