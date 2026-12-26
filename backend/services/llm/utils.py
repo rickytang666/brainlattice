@@ -111,7 +111,7 @@ def repair_note_markdown(text: str, valid_concept_ids: set[str] | None = None) -
         text = text[:-3].rstrip()
 
     # normalize [text](text) -> [[text]] for frontend link parsing
-    text = re.sub(r'\[([^\]]+)\]\(\1\)', r'[[\1]]', text)
+    text = re.sub(r'\[([^\]]+)\]\(\1\)', r'[[\1]]', text, flags=re.IGNORECASE)
 
     # convert html superscript/subscript to latex
     # base is any non-whitespace, non-< chars immediately before the tag
