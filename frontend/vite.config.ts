@@ -16,7 +16,7 @@ export default defineConfig({
           graph: ['react-force-graph-2d'],
           auth: ['@clerk/react'],
           markdown: ['react-markdown', 'remark-gfm', 'remark-math', 'rehype-katex'],
-          icons: ['lucide-react']
+          icons: ['@tabler/icons-react']
         }
       }
     }
