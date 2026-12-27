@@ -369,3 +369,73 @@ def test_no_transaction_stays_open_during_a_slow_step(pipeline, monkeypatch, own
     run()
 
     assert open_during == [False]
+
+
+class TestPartCounts:
+    """what the project list shows while concepts are being found"""
+
+    PARTS = 3
+    TEXT = "# Photosynthesis\n" + "Rubisco fixes carbon. " * 1000
+
+    @pytest.fixture
+    def extract(self, pipeline, monkeypatch):
+        _, jobs, _ = pipeline
+        jobs.metadata.update(extraction_chunks=9, extraction_done=9)  # left by an earlier attempt
+        saved = []
+
+        class Seed:
+            def __init__(self, llm):
+                pass
+
+            async def extract_seed_from_headers(self, headers):
+                saved.append(("seed", jobs.metadata["extraction_done"], jobs.metadata["extraction_chunks"]))
+                return []
+
+        class Chunks:
+            def __init__(self, llm):
+                self.calls = 0
+
+            async def extract_from_chunk(self, text, seed_list=None):
+                self.calls += 1
+                if self.calls == 2:
+                    raise RuntimeError("part failed")
+                return GraphData(nodes=[])
+
+        real_update = jobs.update_metadata
+
+        def update(job_id, updates):
+            real_update(job_id, updates)
+            if "extraction_done" in updates:
+                saved.append((updates["extraction_done"], updates["extraction_chunks"]))
+
+        jobs.update_metadata = update
+        monkeypatch.setattr(ingestion_processor, "SeedExtractor", Seed)
+        monkeypatch.setattr(ingestion_processor, "ChunkExtractor", Chunks)
+
+        def run():
+            llm = LLMKey("anthropic", "test-key")
+            processor = ingestion_processor.IngestionProcessor(job_id="job-1", file_key=FILE_KEY, llm=llm)
+            return asyncio.run(processor._run_graph_extraction(self.TEXT, llm))
+
+        return jobs, saved, run
+
+    def test_each_finished_part_is_saved_and_a_failed_one_counts(self, extract):
+        _, saved, run = extract
+
+        _, stats = run()
+
+        assert stats == {"extraction_chunks": self.PARTS, "failed_chunks": 1}
+        # reset before the seed call, then one save per part
+        assert saved == [(0, self.PARTS), ("seed", 0, self.PARTS), (1, self.PARTS), (2, self.PARTS), (3, self.PARTS)]
+
+    def test_a_count_that_cannot_be_saved_does_not_fail_the_ingest(self, extract):
+        jobs, _, run = extract
+
+        def broken(job_id, updates):
+            raise ConnectionError("database is down")
+
+        jobs.update_metadata = broken
+
+        _, stats = run()
+
+        assert stats == {"extraction_chunks": self.PARTS, "failed_chunks": 1}
