@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { Check, ChevronDown } from "lucide-react";
+import { IconCheck, IconChevronDown } from "@tabler/icons-react";
 import { ProviderIcon } from "../ProviderIcon";
 import { PROVIDERS, providerInfo, type Provider } from "../../llmKey";
 
@@ -64,7 +64,7 @@ export function ProviderSelect({ value, onChange, labelId }: ProviderSelectProps
         }}
         onKeyDown={handleKeyDown}
         onBlur={() => setIsOpen(false)}
-        className="w-full flex items-center gap-2.5 bg-background border border-border rounded-lg px-3 py-2 text-sm text-foreground focus:outline-none focus:border-primary transition-colors"
+        className="w-full h-[30px] flex items-center gap-2 bg-card border border-border rounded-md px-2.5 text-foreground outline-none focus:border-primary"
       >
         {value ? (
           <>
@@ -74,14 +74,14 @@ export function ProviderSelect({ value, onChange, labelId }: ProviderSelectProps
         ) : (
           <span className="text-muted-foreground">Choose a provider</span>
         )}
-        <ChevronDown className={`w-4 h-4 ml-auto text-muted-foreground transition-transform ${isOpen ? "rotate-180" : ""}`} />
+        <IconChevronDown className={`w-4 h-4 ml-auto text-muted-foreground ${isOpen ? "rotate-180" : ""}`} stroke={1.75} />
       </button>
       {isOpen && (
         <ul
           id={`${id}-list`}
           role="listbox"
           aria-labelledby={labelId}
-          className="absolute z-10 left-0 right-0 top-full mt-1 p-1 bg-card border border-border rounded-lg shadow-lg shadow-black/20"
+          className="absolute z-10 left-0 right-0 top-full mt-1 p-1 bg-card border border-border rounded-md"
         >
           {PROVIDERS.map((provider, index) => (
             <li
@@ -93,13 +93,13 @@ export function ProviderSelect({ value, onChange, labelId }: ProviderSelectProps
               onMouseDown={(e) => e.preventDefault()}
               onMouseEnter={() => setActiveIndex(index)}
               onClick={() => select(index)}
-              className={`flex items-center gap-2.5 px-2 py-2 rounded-md text-sm text-foreground cursor-pointer ${
-                index === activeIndex ? "bg-primary/10" : ""
+              className={`flex items-center gap-2 px-2 py-1.5 rounded text-foreground cursor-pointer ${
+                index === activeIndex ? "bg-muted" : ""
               }`}
             >
               <ProviderIcon provider={provider.id} />
               {provider.label}
-              {provider.id === value && <Check className="w-4 h-4 ml-auto text-primary" />}
+              {provider.id === value && <IconCheck className="w-4 h-4 ml-auto text-primary" stroke={1.75} />}
             </li>
           ))}
         </ul>
