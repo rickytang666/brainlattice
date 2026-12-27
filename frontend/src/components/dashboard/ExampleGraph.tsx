@@ -1,10 +1,16 @@
-import { useState } from 'react';
-import KnowledgeGraph from '../graph/KnowledgeGraph';
-import { ArrowLeft } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { IconMaximize } from '@tabler/icons-react';
+import KnowledgeGraph, { type KnowledgeGraphHandle } from '../graph/KnowledgeGraph';
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
 import { EXAMPLES } from '../../data/examples';
 import SearchBar from './SearchBar';
 import { NO_SEARCH } from '../../types/graph';
+
+const EXAMPLE_NAMES: Record<string, string> = {
+  calculus: 'Calculus',
+  'linear-algebra': 'Linear algebra',
+};
 
 const OLD_EXAMPLE_IDS: Record<string, string> = {
   calculus: 'calculus',
@@ -18,7 +24,7 @@ export function OldExampleRedirect() {
   return <Navigate to={to} replace />;
 }
 
-export default function ExampleGraph() {
+export default function ExampleGraph({ crumbSlot }: { crumbSlot: HTMLElement | null }) {
   const { exampleId = '' } = useParams<{ exampleId: string }>();
   const [focusNodeId, setFocusNodeId] = useState<string | null>(null);
   const [search, setSearch] = useState(NO_SEARCH);
@@ -28,6 +34,7 @@ export default function ExampleGraph() {
     setShownId(exampleId);
     setSearch(NO_SEARCH);
   }
+  const graphRef = useRef<KnowledgeGraphHandle>(null);
 
   // hasOwn keeps inherited names like "constructor" from passing as an example
   if (!Object.hasOwn(EXAMPLES, exampleId)) return <Navigate to="/" replace />;
@@ -38,18 +45,9 @@ export default function ExampleGraph() {
   };
 
   return (
-    <div className="flex h-screen w-full bg-background overflow-hidden pt-[60px]">
-      <div className="flex-1 relative">
-        <KnowledgeGraph 
-          data={graphData} 
-          onNodeSelect={focusConcept}
-          matchIds={search.query ? search.matches : null}
-          focusNodeId={focusNodeId}
-          onFocusComplete={() => setFocusNodeId(null)}
-        />
-        
-        {/* Search Bar Overlay */}
-        <div className="absolute top-6 left-1/2 -translate-x-1/2 z-10 w-64">
+    <div className="flex h-screen w-full flex-col overflow-hidden bg-background pt-[60px]">
+      <div className="flex flex-wrap items-center gap-2 min-h-14 px-4 py-2">
+        <div className="w-full md:w-[220px]">
           <SearchBar
             data={graphData}
             search={search}
@@ -57,19 +55,36 @@ export default function ExampleGraph() {
             onSelectNode={focusConcept}
           />
         </div>
-
-        <div className="absolute bottom-6 right-6 flex items-center gap-4 text-xs font-medium text-muted-foreground bg-card px-4 py-2 rounded-full border border-border shadow-sm">
-          <span>{graphData.nodes.length} concepts</span>
-        </div>
-
-        <Link 
-          to="/" 
-          className="absolute top-6 left-6 flex items-center gap-2 px-4 py-2 bg-card text-muted-foreground hover:text-foreground border border-border rounded-full shadow-sm hover:shadow transition-[color,box-shadow]"
+        <span className="pl-1 text-muted-foreground whitespace-nowrap">{graphData.nodes.length} concepts</span>
+        <button
+          onClick={() => graphRef.current?.fit()}
+          aria-label="Show the whole graph"
+          title="Show the whole graph"
+          className="flex items-center justify-center w-[30px] h-[30px] shrink-0 ml-auto rounded-md text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
         >
-          <ArrowLeft className="w-4 h-4" />
-          <span className="text-sm font-medium">Back to home</span>
-        </Link>
+          <IconMaximize className="w-4 h-4" stroke={1.75} />
+        </button>
       </div>
+
+      <div className="flex-1 min-h-0 relative">
+        <KnowledgeGraph
+          ref={graphRef}
+          data={graphData}
+          onNodeSelect={focusConcept}
+          matchIds={search.query ? search.matches : null}
+          focusNodeId={focusNodeId}
+          onFocusComplete={() => setFocusNodeId(null)}
+        />
+      </div>
+
+      {crumbSlot && createPortal(
+        <div data-crumb className="flex items-center gap-2 min-w-0 flex-1 text-muted-foreground">
+          <Link to="/" className="hover:text-foreground">Home</Link>
+          <span aria-hidden>/</span>
+          <span className="min-w-0 truncate font-[550] text-foreground">{EXAMPLE_NAMES[exampleId]}</span>
+        </div>,
+        crumbSlot,
+      )}
     </div>
   );
 }
