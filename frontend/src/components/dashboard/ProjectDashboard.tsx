@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { useParams, useNavigate } from "react-router-dom";
-import KnowledgeGraph from "../graph/KnowledgeGraph";
+import KnowledgeGraph, { type KnowledgeGraphHandle } from "../graph/KnowledgeGraph";
 import NoteSidebar from "./NoteSidebar";
 import SearchBar from "./SearchBar";
 import { NO_SEARCH, type GraphData } from "../../types/graph";
@@ -9,6 +9,8 @@ import {
   IconLoader2,
   IconX,
   IconDownload,
+  IconMaximize,
+  IconBook,
 } from "@tabler/icons-react";
 import { ObsidianLogo } from "../Logo";
 import { useSafeAuth } from "../../hooks/useSafeAuth";
@@ -39,6 +41,9 @@ export default function ProjectDashboard({ crumbSlot }: { crumbSlot: HTMLElement
   const [focusNodeId, setFocusNodeId] = useState<string | null>(null);
   const [cmdOpen, setCmdOpen] = useState(false);
   const [search, setSearch] = useState(NO_SEARCH);
+  // on a phone the note covers the graph, and this shows the graph again without closing the note
+  const [noteHidden, setNoteHidden] = useState(false);
+  const graphRef = useRef<KnowledgeGraphHandle>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   // any selection empties the search field, so the graph never stays faded behind a note
@@ -46,6 +51,7 @@ export default function ProjectDashboard({ crumbSlot }: { crumbSlot: HTMLElement
     setSelectedNodeId(id);
     setFocusNodeId(id);
     setSearch(NO_SEARCH);
+    setNoteHidden(false);
   }, []);
 
   // project data for the header title
@@ -88,6 +94,7 @@ export default function ProjectDashboard({ crumbSlot }: { crumbSlot: HTMLElement
 
   const handleExport = async () => {
     if (!projectIdFromUrl) return;
+    const before = exportStatus;
     setExportLoading(true);
     setExportStatus(prev => ({ 
       status: "pending", 
@@ -111,7 +118,8 @@ export default function ProjectDashboard({ crumbSlot }: { crumbSlot: HTMLElement
       console.error(err);
       setError("Failed to start export.");
       setExportLoading(false);
-      setExportStatus(null);
+      // back to what it was, so an older vault can still be downloaded
+      setExportStatus(before);
     }
   };
 
@@ -123,12 +131,11 @@ export default function ProjectDashboard({ crumbSlot }: { crumbSlot: HTMLElement
         undefined,
         userId
       );
-      if (res.ok) {
-        const { download_url } = await res.json();
-        // if local dev, prefix with api_base
-        const fullUrl = download_url.startsWith("http") ? download_url : `${API_BASE}${download_url}`;
-        window.open(fullUrl, "_blank", "noopener");
-      }
+      if (!res.ok) throw new Error(`download failed: ${res.status}`);
+      const { download_url } = await res.json();
+      // if local dev, prefix with api_base
+      const fullUrl = download_url.startsWith("http") ? download_url : `${API_BASE}${download_url}`;
+      window.open(fullUrl, "_blank", "noopener");
     } catch (err) {
       console.error(err);
       setError("Failed to download vault.");
@@ -162,50 +169,7 @@ export default function ProjectDashboard({ crumbSlot }: { crumbSlot: HTMLElement
     };
   }, []);
 
-  const panelsContainerRef = useRef<HTMLDivElement>(null);
-  const [graphWidthPercent, setGraphWidthPercent] = useState(60);
-  const [isResizing, setIsResizing] = useState(false);
-  const [isMobile, setIsMobile] = useState(window.innerWidth < 640);
-
-  useEffect(() => {
-    const handleResize = () => setIsMobile(window.innerWidth < 640);
-    window.addEventListener("resize", handleResize);
-    return () => window.removeEventListener("resize", handleResize);
-  }, []);
-
   const clearFocusNodeId = useCallback(() => setFocusNodeId(null), []);
-
-  const handleResizeStart = useCallback((e: React.MouseEvent) => {
-    e.preventDefault();
-    setIsResizing(true);
-  }, []);
-
-  useEffect(() => {
-    if (!isResizing) return;
-    const container = panelsContainerRef.current;
-    if (!container) return;
-
-    const handleMove = (e: MouseEvent) => {
-      const rect = container.getBoundingClientRect();
-      const x = e.clientX - rect.left;
-      const pct = (x / rect.width) * 100;
-      const minGraph = 25;
-      const maxGraph = Math.max(minGraph, 100 - (280 / rect.width) * 100);
-      setGraphWidthPercent(Math.max(minGraph, Math.min(maxGraph, pct)));
-    };
-    const handleEnd = () => setIsResizing(false);
-
-    document.addEventListener("mousemove", handleMove);
-    document.addEventListener("mouseup", handleEnd);
-    document.body.style.cursor = "col-resize";
-    document.body.style.userSelect = "none";
-    return () => {
-      document.removeEventListener("mousemove", handleMove);
-      document.removeEventListener("mouseup", handleEnd);
-      document.body.style.cursor = "";
-      document.body.style.userSelect = "";
-    };
-  }, [isResizing]);
 
   // fetch single project info for title
   useEffect(() => {
@@ -279,24 +243,24 @@ export default function ProjectDashboard({ crumbSlot }: { crumbSlot: HTMLElement
     }
   };
 
+  const exporting = exportStatus?.status === "generating" || exportStatus?.status === "pending";
+  const barButton = "flex items-center justify-center gap-[7px] h-[30px] px-3 shrink-0 border border-border rounded-md font-medium whitespace-nowrap hover:bg-muted transition-colors";
+
   return (
     <div className="flex h-full w-full bg-background overflow-hidden text-foreground font-sans relative pt-[60px]">
       {error && (
-        <div className="absolute top-4 left-1/2 -translate-x-1/2 z-[100] w-full max-w-xl px-4 animate-in fade-in slide-in-from-top-4 duration-300">
-          <div className="bg-destructive/10 border border-destructive/30 rounded-xl p-4 flex items-start gap-4">
-            <div className="bg-destructive/20 p-2 rounded-lg">
-              <IconX className="w-5 h-5 text-destructive" />
-            </div>
+        <div className="absolute top-[72px] left-1/2 -translate-x-1/2 z-[100] w-full max-w-xl px-4 animate-in fade-in slide-in-from-top-4 duration-300">
+          <div className="bg-card border border-destructive rounded-lg p-4 flex items-start gap-4">
             <div className="flex-1 pt-0.5">
-              <h4 className="text-sm font-semibold text-destructive mb-1">Attention required</h4>
-              <p className="text-sm text-destructive leading-relaxed font-medium">
+              <h4 className="font-semibold text-destructive mb-1">Attention required</h4>
+              <p className="text-destructive font-medium">
                 {error}
               </p>
             </div>
-            <button 
+            <button
               onClick={() => setError(null)}
               aria-label="Dismiss error"
-              className="p-1 text-destructive hover:bg-destructive/20 rounded transition-colors"
+              className="p-1 text-destructive hover:bg-muted rounded-md transition-colors"
             >
               <IconX className="w-4 h-4" />
             </button>
@@ -304,97 +268,87 @@ export default function ProjectDashboard({ crumbSlot }: { crumbSlot: HTMLElement
         </div>
       )}
 
-
-      {/* Main Area: Graph + Note as separate panels */}
       {selectedProjectId && (
-        <div
-          ref={panelsContainerRef}
-          className="flex-1 flex flex-col sm:flex-row w-full min-w-0 overflow-hidden relative"
-        >
-          {/* Graph Panel - resizable */}
-          <div
-            className="min-w-0 flex flex-col relative overflow-hidden bg-background shrink-0"
-            style={isMobile ? { width: '100%', height: '50%' } : { width: `${graphWidthPercent}%`, height: '100%' }}
-          >
-             {/* Header overlay - scoped to graph panel only */}
-            <div className="absolute top-4 left-4 z-10 flex flex-wrap items-center gap-2">
-              {projectGraph && (
-                <>
-                  <div className="shrink-0 px-2 py-1 bg-card border border-border/50 shadow-sm rounded-full flex items-center gap-3">
-                    {/* Obsidian Export Actions */}
-                    <div className="flex items-center gap-1.5">
-                      {exportStatus?.download_url && (
-                        <button
-                          onClick={handleDownloadVault}
-                          disabled={exportLoading || exportStatus?.status === "generating"}
-                          className="flex items-center gap-1.5 px-2.5 py-1 bg-muted text-muted-foreground hover:text-foreground disabled:opacity-40 disabled:cursor-not-allowed text-[11px] font-medium rounded-md border border-border/50 transition-all"
-                        >
-                          <IconDownload className="w-3 h-3" />
-                          Download
-                        </button>
-                      )}
-                      
-                      <button
-                        onClick={handleExport}
-                        disabled={exportLoading && (!exportStatus || exportStatus.status === "pending")}
-                        className={`flex items-center gap-1.5 px-2.5 py-1 bg-muted text-muted-foreground hover:text-foreground text-[11px] font-medium rounded-md border border-border transition-all group ${
-                          (exportLoading || exportStatus?.status === "generating") ? "animate-pulse border-obsidian/30" : ""
-                        }`}
-                        title={exportStatus?.status === "generating" ? "Click to force retry if stuck" : "Export this graph to Obsidian"}
-                      >
-                        <ObsidianLogo className="w-3.5 h-3.5 text-obsidian" />
-                        {(exportStatus?.status === "generating" || exportStatus?.status === "pending")
-                          ? (exportStatus?.download_url ? "Updating" : `Generating ${exportStatus?.progress || 0}%`)
-                          : exportStatus?.status === "complete"
-                            ? "Update"
-                            : exportStatus?.status === "failed"
-                              ? "Retry"
-                              : "Export"}
-                      </button>
+        <div className="flex-1 flex min-w-0 min-h-0 relative">
+          <section className="flex-1 min-w-0 flex flex-col">
+            {projectGraph && (
+              <div className="flex flex-wrap items-center gap-2 min-h-14 px-4 py-2">
+                <div className="w-full md:w-[220px]">
+                  <SearchBar
+                    data={projectGraph}
+                    search={search}
+                    onSearch={setSearch}
+                    onSelectNode={openConcept}
+                    inputRef={searchInputRef}
+                  />
+                </div>
+                <span className="pl-1 text-muted-foreground whitespace-nowrap">
+                  {projectGraph.nodes.length} {projectGraph.nodes.length === 1 ? "concept" : "concepts"}
+                </span>
 
-                      {(exportStatus?.status === "generating" || exportStatus?.status === "pending") && exportStatus.retrying && (
-                        <span className="text-[11px] text-muted-foreground">{exportStatus.message}</span>
-                      )}
+                {/* takes the free space, so the buttons stay at the right */}
+                <div className="flex-1 min-w-0 flex justify-end max-md:has-[span]:order-last max-md:has-[span]:basis-full max-md:has-[span]:justify-start">
+                  {exporting && exportStatus.retrying && (
+                    <span className="truncate text-muted-foreground" title={exportStatus.message}>
+                      {exportStatus.message}
+                    </span>
+                  )}
+                  {exportStatus?.status === "complete" && !!exportStatus.failed_notes && (
+                    <span className="truncate text-destructive" title={exportStatus.message}>
+                      {exportStatus.failed_notes} {exportStatus.failed_notes === 1 ? "note" : "notes"} failed
+                    </span>
+                  )}
+                </div>
 
-                      {exportStatus?.status === "complete" && !!exportStatus.failed_notes && (
-                        <span className="text-[11px] text-destructive" title={exportStatus.message}>
-                          {exportStatus.failed_notes} {exportStatus.failed_notes === 1 ? "note" : "notes"} failed
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                  
-                  {/* Search Bar & Cmd Menu */}
-                  <div className="shrink-0 flex items-center gap-2">
-                    <div className="w-[220px]">
-                      <SearchBar
-                        data={projectGraph}
-                        search={search}
-                        onSearch={setSearch}
-                        onSelectNode={openConcept}
-                        inputRef={searchInputRef}
-                      />
-                    </div>
-                    <button
-                      onClick={() => setCmdOpen(true)}
-                      className="px-3 py-1.5 bg-card border border-border/50 shadow-sm rounded-full text-xs font-mono font-medium text-muted-foreground hover:text-foreground hover:bg-muted transition-colors hidden sm:block"
-                      title="Open command menu"
-                    >
-                      Cmd + K
-                    </button>
-                  </div>
-                </>
-              )}
-            </div>
+                <button
+                  onClick={() => graphRef.current?.fit()}
+                  aria-label="Show the whole graph"
+                  title="Show the whole graph"
+                  className="flex items-center justify-center w-[30px] h-[30px] shrink-0 max-md:ml-auto rounded-md text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+                >
+                  <IconMaximize className="w-4 h-4" stroke={1.75} />
+                </button>
 
-             {/* Graph Section - fills panel, explicit bounds for canvas */}
-             <div className="flex-1 min-h-0 relative w-full overflow-hidden">
-               {graphLoading ? (
+                <button
+                  onClick={handleExport}
+                  disabled={exportLoading && (!exportStatus || exportStatus.status === "pending")}
+                  className={`${barButton} ${exportLoading || exportStatus?.status === "generating" ? "animate-pulse" : ""}`}
+                  title={exportStatus?.status === "generating" ? "Click to force retry if stuck" : "Export this graph to Obsidian"}
+                >
+                  <ObsidianLogo className="w-4 h-4 text-obsidian" />
+                  {exporting
+                    ? (exportStatus?.download_url ? "Updating" : `Generating ${exportStatus?.progress || 0}%`)
+                    : exportStatus?.status === "complete"
+                      ? "Update vault"
+                      : exportStatus?.status === "failed"
+                        ? "Retry"
+                        : "Export vault"}
+                </button>
+
+                {exportStatus?.download_url && (
+                  <button
+                    onClick={handleDownloadVault}
+                    disabled={exportLoading || exportStatus?.status === "generating"}
+                    aria-label="Download"
+                    title="Download the vault"
+                    className={`${barButton} max-md:px-0 max-md:w-[30px] disabled:text-muted-foreground disabled:cursor-not-allowed disabled:hover:bg-transparent`}
+                  >
+                    <IconDownload className="w-4 h-4" stroke={1.75} />
+                    <span className="max-md:hidden">Download</span>
+                  </button>
+                )}
+              </div>
+            )}
+
+            {/* Graph Section - fills panel, explicit bounds for canvas */}
+            <div className="flex-1 min-h-0 relative w-full overflow-hidden">
+              {graphLoading ? (
                 <div className="w-full h-full flex items-center justify-center">
                   <IconLoader2 className="w-8 h-8 animate-spin text-muted-foreground" />
                 </div>
               ) : projectGraph ? (
                 <KnowledgeGraph
+                  ref={graphRef}
                   data={projectGraph}
                   onNodeSelect={openConcept}
                   selectedId={selectedNodeId}
@@ -408,50 +362,42 @@ export default function ProjectDashboard({ crumbSlot }: { crumbSlot: HTMLElement
                 </div>
               )}
 
-              {/* overlay info */}
-              {projectGraph && (
-                <div className="absolute bottom-6 right-6 flex items-center gap-4 text-xs font-medium text-muted-foreground bg-card px-4 py-2 rounded-full border border-border shadow-sm z-10 pointer-events-none">
-                  <span>{projectGraph.nodes.length} concepts</span>
-                </div>
+              {selectedNodeId && noteHidden && (
+                <button
+                  onClick={() => setNoteHidden(false)}
+                  className={`${barButton} md:hidden absolute bottom-4 left-1/2 -translate-x-1/2 max-w-[calc(100%-2rem)] bg-card`}
+                >
+                  <IconBook className="w-4 h-4 shrink-0 text-muted-foreground" stroke={1.75} />
+                  <span className="truncate">Back to {selectedNodeId}</span>
+                </button>
               )}
             </div>
-          </div>
+          </section>
 
-          {/* Resize handle */}
-          {!isMobile && (
-            <div
-              onMouseDown={handleResizeStart}
-              className="absolute top-0 bottom-0 w-1.5 cursor-col-resize z-30 shrink-0 select-none flex justify-center"
-              style={{ left: `calc(${graphWidthPercent}% - 3px)` }}
-              title="Drag to resize"
+          {selectedNodeId && (
+            <aside
+              className={`absolute inset-0 z-20 md:relative md:inset-auto md:shrink-0 md:w-[min(520px,50%)] md:border-l border-border bg-card ${
+                noteHidden ? "max-md:invisible" : ""
+              }`}
             >
-              <div
-                className={`h-full w-px transition-colors ${isResizing ? "bg-muted-foreground" : "bg-border hover:bg-muted-foreground"}`}
+              <NoteSidebar
+                projectId={selectedProjectId}
+                conceptId={selectedNodeId}
+                aliases={
+                  projectGraph?.nodes.find((n) => n.id === selectedNodeId)
+                    ?.aliases ?? []
+                }
+                nodeIdsByLowercase={
+                  projectGraph
+                    ? new Map(projectGraph.nodes.map((n) => [n.id.toLowerCase(), n.id]))
+                    : undefined
+                }
+                onClose={() => setSelectedNodeId(null)}
+                onShowGraph={() => setNoteHidden(true)}
+                onNodeSelect={openConcept}
               />
-            </div>
+            </aside>
           )}
-
-          {/* Note Panel - resizable */}
-          <div
-            className="sm:min-w-[280px] shrink-0 flex flex-col overflow-hidden border-t sm:border-t-0 sm:border-l border-border/50 bg-card"
-            style={isMobile ? { width: '100%', height: '50%' } : { width: `${100 - graphWidthPercent}%`, height: '100%' }}
-          >
-            <NoteSidebar
-              projectId={selectedProjectId}
-              conceptId={selectedNodeId}
-              aliases={
-                projectGraph?.nodes.find((n) => n.id === selectedNodeId)
-                  ?.aliases ?? []
-              }
-              nodeIdsByLowercase={
-                projectGraph
-                  ? new Map(projectGraph.nodes.map((n) => [n.id.toLowerCase(), n.id]))
-                  : undefined
-              }
-              onClose={() => setSelectedNodeId(null)}
-              onNodeSelect={openConcept}
-            />
-          </div>
         </div>
       )}
 

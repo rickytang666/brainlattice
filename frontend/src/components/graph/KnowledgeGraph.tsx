@@ -1,4 +1,4 @@
-import { useRef, useCallback, useMemo, useState, useEffect, useImperativeHandle, type Ref } from "react";
+import { useRef, useCallback, useMemo, useState, useEffect, useImperativeHandle, useReducer, type Ref } from "react";
 import ForceGraph2D, { type ForceGraphMethods } from "react-force-graph-2d";
 import type {
   GraphData,
@@ -107,7 +107,8 @@ export default function KnowledgeGraph({
   const { containerRef, width, height } = useContainerSize();
   const fgRef = useRef<ForceGraphMethods | undefined>(undefined);
   const [hoverId, setHoverId] = useState<string | null>(null);
-  const [, setFontsReady] = useState(false);
+  // a settled graph is only drawn again after a render
+  const [, redraw] = useReducer((n: number) => n + 1, 0);
   const labelWidths = useRef(new Map<string, number>());
   const lastSpots = useRef(new Map<string, number>());
   // reused every frame: x, y, radius per dot on screen, and each concept's slot in that list or -1
@@ -165,7 +166,7 @@ export default function KnowledgeGraph({
     document.fonts.ready.then(() => {
       if (ignore) return;
       labelWidths.current.clear();
-      setFontsReady(true);
+      redraw();
     });
     return () => {
       ignore = true;
@@ -173,6 +174,14 @@ export default function KnowledgeGraph({
   }, []);
 
   const matchSet = useMemo(() => (matchIds ? new Set(matchIds) : null), [matchIds]);
+
+  // resting is for labels pushed out by movement; one hidden by a hover, a search or a note comes straight back
+  const endLabelRests = useCallback(() => {
+    lastSpots.current.forEach((spot, id) => {
+      if (spot < 0) lastSpots.current.delete(id);
+    });
+  }, []);
+  useEffect(endLabelRests, [endLabelRests, selectedId, hoverId, matchIds]);
 
   const stateOf = (id: string): NodeState => {
     if (id === selectedId) return "open";
@@ -334,6 +343,10 @@ export default function KnowledgeGraph({
         d3AlphaDecay={0.05} // higher decay = settles faster (less jitter)
         d3VelocityDecay={0.4} // more friction
         cooldownTicks={100} // stop simulation after 100 ticks to freeze layout
+        onEngineStop={() => {
+          endLabelRests();
+          redraw();
+        }}
       />
     </div>
   );
