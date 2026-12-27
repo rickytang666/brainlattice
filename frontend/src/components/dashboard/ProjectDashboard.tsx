@@ -255,6 +255,15 @@ export default function ProjectDashboard({ crumbSlot }: { crumbSlot: HTMLElement
   };
 
   const exporting = exportStatus?.status === "generating" || exportStatus?.status === "pending";
+  const vaultLabel = exporting
+    ? (exportStatus?.download_url ? "Updating" : `Generating ${exportStatus?.progress || 0}%`)
+    : exportStatus?.status === "complete"
+      ? "Update vault"
+      : exportStatus?.status === "failed"
+        ? "Retry"
+        : "Export vault";
+  // beside an open note the bar is too narrow for words on both buttons
+  const iconOnly = "md:@max-[630px]:w-[30px] md:@max-[630px]:px-0";
   const barButton = "flex items-center justify-center gap-[7px] h-[30px] px-3 shrink-0 border border-border rounded-md font-medium whitespace-nowrap hover:bg-muted transition-colors";
 
   return (
@@ -284,8 +293,8 @@ export default function ProjectDashboard({ crumbSlot }: { crumbSlot: HTMLElement
           {/* under the note on a phone, so out of tab order and out of a screen reader's reach there */}
           <section className={`flex-1 min-w-0 flex flex-col ${selectedNodeId && !noteHidden ? "max-md:invisible" : ""}`}>
             {projectGraph && (
-              <div className="flex flex-wrap items-center gap-2 min-h-14 px-4 py-2">
-                <div className="w-full md:w-[220px]">
+              <div className="@container flex flex-wrap md:flex-nowrap items-center gap-2 min-h-14 px-4 py-2">
+                <div className="w-full md:w-[220px] md:min-w-[110px]">
                   <SearchBar
                     data={projectGraph}
                     search={search}
@@ -294,7 +303,7 @@ export default function ProjectDashboard({ crumbSlot }: { crumbSlot: HTMLElement
                     inputRef={searchInputRef}
                   />
                 </div>
-                <span className="pl-1 text-muted-foreground whitespace-nowrap">
+                <span className="pl-1 shrink-0 text-muted-foreground whitespace-nowrap">
                   {projectGraph.nodes.length} {projectGraph.nodes.length === 1 ? "concept" : "concepts"}
                 </span>
 
@@ -325,17 +334,12 @@ export default function ProjectDashboard({ crumbSlot }: { crumbSlot: HTMLElement
                 <button
                   onClick={handleExport}
                   disabled={exportLoading && (!exportStatus || exportStatus.status === "pending")}
-                  className={`${barButton} ${exportLoading || exportStatus?.status === "generating" ? "animate-pulse" : ""}`}
+                  aria-label={vaultLabel}
+                  className={`${barButton} ${iconOnly} ${exportLoading || exportStatus?.status === "generating" ? "animate-pulse" : ""}`}
                   title={exportStatus?.status === "generating" ? "Click to force retry if stuck" : "Export this graph to Obsidian"}
                 >
                   <ObsidianLogo className="w-4 h-4 text-obsidian" />
-                  {exporting
-                    ? (exportStatus?.download_url ? "Updating" : `Generating ${exportStatus?.progress || 0}%`)
-                    : exportStatus?.status === "complete"
-                      ? "Update vault"
-                      : exportStatus?.status === "failed"
-                        ? "Retry"
-                        : "Export vault"}
+                  <span className="md:@max-[630px]:hidden">{vaultLabel}</span>
                 </button>
 
                 {exportStatus?.download_url && (
@@ -344,10 +348,10 @@ export default function ProjectDashboard({ crumbSlot }: { crumbSlot: HTMLElement
                     disabled={exportLoading || exportStatus?.status === "generating"}
                     aria-label="Download"
                     title="Download the vault"
-                    className={`${barButton} max-md:px-0 max-md:w-[30px] disabled:text-muted-foreground disabled:cursor-not-allowed disabled:hover:bg-transparent`}
+                    className={`${barButton} ${iconOnly} max-md:px-0 max-md:w-[30px] disabled:text-muted-foreground disabled:cursor-not-allowed disabled:hover:bg-transparent`}
                   >
                     <IconDownload className="w-4 h-4" stroke={1.75} />
-                    <span className="max-md:hidden">Download</span>
+                    <span className="max-md:hidden md:@max-[630px]:hidden">Download</span>
                   </button>
                 )}
               </div>
