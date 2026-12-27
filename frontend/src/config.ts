@@ -5,6 +5,7 @@ export const API_BASE = import.meta.env.VITE_API_BASE_URL || "http://localhost:8
 export const SESSION_ID_KEY = "brainlattice_session_id";
 export const SPOTLIGHT_DISMISSED_KEY = "bl_spotlight_dismissed";
 export const CLI_COPY_COUNTED_KEY = "bl_cli_copy_counted";
+export const HOME_HINT_KEY = "bl_home_hint";
 
 export function getSessionId(): string {
   let sessionId = localStorage.getItem(SESSION_ID_KEY);
