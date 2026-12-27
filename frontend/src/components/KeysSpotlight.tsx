@@ -71,7 +71,7 @@ export function KeysSpotlight({ targetSelector, onDismiss }: KeysSpotlightProps)
           left: rect.left - 6,
           width: rect.width + 12,
           height: rect.height + 12,
-          boxShadow: "0 0 0 9999px color-mix(in srgb, var(--background) 88%, transparent)",
+          boxShadow: "0 0 0 9999px color-mix(in srgb, var(--background) 60%, transparent)",
         }}
       >
         <div 
