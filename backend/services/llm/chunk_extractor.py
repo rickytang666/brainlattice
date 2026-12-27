@@ -10,7 +10,7 @@ from typing import List, Optional
 
 from pydantic import ValidationError
 from schemas.graph import GraphData
-from core.errors import UserFacingError, rate_limit
+from core.errors import UNREADABLE_REPLY_MESSAGE, UserFacingError, rate_limit
 from core.llm_key import LLMKey
 from services.llm.model_resolver import text_agent
 from services.llm.prompt_service import get_prompt_service
@@ -33,7 +33,7 @@ class ExtractionParseError(UserFacingError):
     """the model answered, but not with a graph we can read"""
 
     def __init__(self):
-        super().__init__("the ai model's reply couldn't be read. try again.")
+        super().__init__(UNREADABLE_REPLY_MESSAGE)
 
 
 class ChunkExtractor:

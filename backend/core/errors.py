@@ -18,6 +18,38 @@ RETRYING_MESSAGE = "retrying after a temporary error"
 
 DAILY_QUOTA_MESSAGE = "your api key's daily quota is used up. try again tomorrow."
 NO_QUOTA_MESSAGE = "your api key has no quota left. check your plan and billing."
+EMPTY_PDF_MESSAGE = "the PDF is empty. Please ensure it contains searchable text."
+UNREADABLE_PDF_MESSAGE = "this pdf couldn't be read. it may be damaged."
+UNREADABLE_REPLY_MESSAGE = "the ai model's reply couldn't be read. try again."
+MISSING_KEY_MESSAGE = "an ai provider api key is required. add one in your settings."
+INGEST_STOPPED_MESSAGE = "processing stopped before it finished. please try again."
+QUEUE_FAILED_MESSAGE = "the job couldn't be queued. try again shortly."
+TIMED_OUT_MESSAGE = "timed out"
+CONNECTION_ERROR_MESSAGE = "connection error"
+INGEST_FAILED_MESSAGE = "processing failed. please try again."
+
+_REJECTED = "the ai provider rejected the request (http {status}). check your api key and credit."
+_PROVIDER_STATUS = "provider returned http {status}"
+_STORAGE_STATUS = "file storage returned http {status}"
+
+_SHOWN_REASONS = frozenset({
+    DAILY_QUOTA_MESSAGE,
+    NO_QUOTA_MESSAGE,
+    EMPTY_PDF_MESSAGE,
+    UNREADABLE_PDF_MESSAGE,
+    UNREADABLE_REPLY_MESSAGE,
+    MISSING_KEY_MESSAGE,
+    INGEST_STOPPED_MESSAGE,
+    QUEUE_FAILED_MESSAGE,
+    TIMED_OUT_MESSAGE,
+    CONNECTION_ERROR_MESSAGE,
+})
+_SHOWN_STATUS_REASONS = re.compile(
+    "|".join(
+        re.escape(template).replace(re.escape("{status}"), r"\d{3}")
+        for template in (_REJECTED, _PROVIDER_STATUS, _STORAGE_STATUS)
+    )
+)
 
 # openai "requests per day (RPD)", openrouter "free-models-per-day"
 _PER_DAY = re.compile(r"per[ -]day|\b[RT]PD\b", re.IGNORECASE)
@@ -223,7 +255,7 @@ def ai_rejection(error: BaseException) -> Optional[str]:
     status = provider_status(error, ai_only=True)
     if status is None or not 400 <= status <= 404:
         return None
-    return f"the ai provider rejected the request (http {status}). check your api key and credit."
+    return _REJECTED.format(status=status)
 
 
 def describe_error(error: BaseException) -> str:
@@ -236,20 +268,27 @@ def describe_error(error: BaseException) -> str:
         return rejection
     status = provider_status(error, ai_only=True)
     if status is not None:
-        return f"provider returned http {status}"
+        return _PROVIDER_STATUS.format(status=status)
     status = provider_status(error)
     if status is not None:
-        return f"file storage returned http {status}"
+        return _STORAGE_STATUS.format(status=status)
     for e in iter_causes(error):
         if isinstance(e, (TimeoutError, asyncio.TimeoutError)) or "Timeout" in type(e).__name__:
-            return "timed out"
+            return TIMED_OUT_MESSAGE
         if _is_network_error(e):
-            return "connection error"
+            return CONNECTION_ERROR_MESSAGE
     causes = list(iter_causes(error))
     for e in causes:
         if isinstance(e, UserFacingError):
             return str(e)
     return user_message(causes[-1]) or type(causes[-1]).__name__
+
+
+def shown_failure_reason(saved: Any) -> str:
+    """a failed job's saved reason if it is one of our fixed messages; old rows hold raw exception text"""
+    if isinstance(saved, str) and (saved in _SHOWN_REASONS or _SHOWN_STATUS_REASONS.fullmatch(saved)):
+        return saved
+    return INGEST_FAILED_MESSAGE
 
 
 def to_http_error(error: BaseException, action: str) -> "HTTPException":

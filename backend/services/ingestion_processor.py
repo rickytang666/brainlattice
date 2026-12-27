@@ -7,7 +7,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
-from core.errors import RETRYING_MESSAGE, describe_error, is_transient
+from core.errors import EMPTY_PDF_MESSAGE, RETRYING_MESSAGE, describe_error, is_transient
 from core.llm_key import LLMKey, require_llm_key
 
 from services.storage_service import get_storage_service
@@ -150,7 +150,7 @@ class IngestionProcessor:
             markdown_content = await _run_heavy(self.pdf_service.extract_content, file_bytes)
             
             if not markdown_content.strip():
-                raise ValueError("the PDF is empty. Please ensure it contains searchable text.")
+                raise ValueError(EMPTY_PDF_MESSAGE)
                 
             db_file.content = markdown_content
             db.commit()

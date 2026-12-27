@@ -4,7 +4,7 @@ import io
 import re
 import logging
 
-from core.errors import UserFacingError
+from core.errors import UNREADABLE_PDF_MESSAGE, UserFacingError
 
 logger = logging.getLogger(__name__)
 
@@ -73,7 +73,7 @@ def extract_text_from_pdf(pdf_content: bytes) -> str:
         md_text = pymupdf4llm.to_markdown(doc, hdr_info=heading_marker(doc))
     # pymupdf raises plain RuntimeErrors for some damaged files
     except (RuntimeError, fitz.mupdf.FzErrorBase) as e:
-        raise UserFacingError("this pdf couldn't be read. it may be damaged.") from e
+        raise UserFacingError(UNREADABLE_PDF_MESSAGE) from e
     return clean_markdown(lift_headings_out_of_code(md_text))
 
 class PDFService:
