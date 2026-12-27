@@ -1,5 +1,5 @@
 import { readLLMKey } from "./llmKey";
-import { readStored, writeStored } from "./safeStorage";
+import { readStored, removeStored, writeStored } from "./safeStorage";
 
 export const API_BASE = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000/api";
 
@@ -14,6 +14,12 @@ let unsavedSessionId: string | null = null;
 
 export function peekSessionId(): string | null {
   return readStored(SESSION_ID_KEY) ?? unsavedSessionId;
+}
+
+// once the anonymous projects have moved to an account, the id must not come back after a sign-out
+export function forgetSessionId() {
+  removeStored(SESSION_ID_KEY);
+  unsavedSessionId = null;
 }
 
 export function getSessionId(): string {

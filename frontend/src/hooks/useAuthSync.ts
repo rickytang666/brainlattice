@@ -1,8 +1,7 @@
 import { useEffect } from "react";
 import { useSafeAuth } from "./useSafeAuth";
-import { API_BASE, SESSION_ID_KEY, apiFetch, peekSessionId } from "../config";
+import { API_BASE, apiFetch, forgetSessionId, peekSessionId } from "../config";
 import { dropSavedForOthers } from "../homeView";
-import { removeStored } from "../safeStorage";
 
 export function useAuthSync() {
   const { userId, isLoaded } = useSafeAuth();
@@ -25,7 +24,7 @@ export function useAuthSync() {
       .then(res => {
         if (res.ok) {
           console.log("[useAuthSync] migration complete, clearing anonymous session map.");
-          removeStored(SESSION_ID_KEY);
+          forgetSessionId();
         } else {
           console.error("[useAuthSync] migration request returned non-ok status.");
         }
