@@ -84,7 +84,7 @@ function fade(color: string, background: string, amount: number) {
 
 type GraphNode = ForceGraphNode & { degree: number; radius: number; order: number };
 type GraphLinkType = ForceGraphLink | { source: ForceGraphNode; target: ForceGraphNode };
-type NodeState = "open" | "strong" | "plain" | "faded";
+type NodeState = "open" | "hovered" | "strong" | "plain" | "faded";
 
 const NODE_R_BASE = 3;
 const NODE_R_EXTRA = 5; // more connected = bigger (range 3 to 8)
@@ -189,9 +189,8 @@ export default function KnowledgeGraph({
 
   const stateOf = (id: string): NodeState => {
     if (id === selectedId) return "open";
-    if (hoverId) {
-      return id === hoverId || graph.neighbors.get(hoverId)?.has(id) ? "strong" : "faded";
-    }
+    if (id === hoverId) return "hovered";
+    if (hoverId) return graph.neighbors.get(hoverId)?.has(id) ? "strong" : "faded";
     if (matchSet) return matchSet.has(id) ? "strong" : "faded";
     if (selectedId && graph.neighbors.get(selectedId)?.has(id)) return "strong";
     return "plain";
@@ -220,7 +219,7 @@ export default function KnowledgeGraph({
     ctx.beginPath();
     ctx.arc(node.x, node.y, node.radius + (state === "open" ? OPEN_R_EXTRA : 0), 0, 2 * Math.PI, false);
     ctx.fillStyle =
-      state === "open" ? palette.primary
+      state === "open" || state === "hovered" ? palette.primary
       : state === "strong" ? palette.graphDotNear
       : state === "faded" ? palette.dotFaded
       : palette.graphDot;
