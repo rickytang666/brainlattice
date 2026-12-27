@@ -99,7 +99,6 @@ export function readHint(): HomeHint | null {
 
 // the anonymous id's list is kept after signing in, since the transfer check reads it and those rows move to the account
 export function dropSavedForOthers(userId: string | null | undefined) {
-  if (readStored(SAVED_PROJECTS_KEY) === null) return;
   const id = readSaved()?.id;
   if (!id || (id !== userId && id !== peekSessionId())) removeStored(SAVED_PROJECTS_KEY);
 }
