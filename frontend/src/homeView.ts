@@ -104,6 +104,13 @@ export function dropSavedForOthers(userId: string | null | undefined) {
   if (!id || (id !== userId && id !== peekSessionId())) removeStored(SAVED_PROJECTS_KEY);
 }
 
+// like renameSaved, only changes a list that already holds the project
+export function forgetSaved(projectId: string) {
+  const saved = readSaved();
+  if (!saved?.projects.some((p) => p.id === projectId)) return;
+  writeSaved({ ...saved, projects: saved.projects.filter((p) => p.id !== projectId) });
+}
+
 // only changes a row that is already saved, so a late reply can't create or retag a list
 export function renameSaved(projectId: string, title: string) {
   const saved = readSaved();

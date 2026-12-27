@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { API_BASE, apiFetch, getSessionId, peekSessionId } from "../config";
-import { awaitsTransfer, readHint, readSaved, writeSaved, type SavedList } from "../homeView";
+import { awaitsTransfer, forgetSaved, readHint, readSaved, writeSaved, type SavedList } from "../homeView";
 import { useSafeAuth } from "./useSafeAuth";
 
 // the fields after created_at are missing from a backend that hasn't been updated yet
@@ -115,6 +115,8 @@ export function useProjectList(uploading: boolean) {
     // a reply sent before the delete would bring the row back
     requests.current.shown = ++requests.current.sent;
     setLoaded((current) => current && { ...current, projects: current.projects.filter((p) => p.id !== id) });
+    // the delete can be answered after the page is left, when the state above no longer reaches the saved list
+    forgetSaved(id);
   };
 
   return {
