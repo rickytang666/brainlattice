@@ -21,6 +21,12 @@ export function useFileDrop(onDrop: (files: File[]) => void, showOverlay: boolea
     const over = (e: DragEvent) => {
       if (hasFiles(e)) e.preventDefault();
     };
+    // a layer above the overlay, or a drag that leaves before it is drawn, keeps the overlay's own dragleave from firing
+    const leave = (e: DragEvent) => {
+      const outside =
+        e.clientX <= 0 || e.clientY <= 0 || e.clientX >= window.innerWidth || e.clientY >= window.innerHeight;
+      if (outside) setDragging(false);
+    };
     const drop = (e: DragEvent) => {
       if (!hasFiles(e)) return;
       e.preventDefault();
@@ -28,10 +34,12 @@ export function useFileDrop(onDrop: (files: File[]) => void, showOverlay: boolea
       latest.current.onDrop([...(e.dataTransfer?.files ?? [])]);
     };
     window.addEventListener("dragenter", enter);
+    window.addEventListener("dragleave", leave);
     window.addEventListener("dragover", over);
     window.addEventListener("drop", drop);
     return () => {
       window.removeEventListener("dragenter", enter);
+      window.removeEventListener("dragleave", leave);
       window.removeEventListener("dragover", over);
       window.removeEventListener("drop", drop);
     };
