@@ -373,7 +373,7 @@ export default function LandingPage() {
       >
         {/* Hero Typewriter & Badge */}
         <div className="mb-8 flex flex-col items-center justify-center min-h-[60px]">
-          <h1 className="text-lg sm:text-2xl font-semibold tracking-tight text-foreground/90 font-serif text-center">
+          <h1 className="text-lg sm:text-2xl font-medium tracking-tight text-foreground/90 font-serif text-center">
             {heroText}
             <span className="animate-pulse text-primary ml-0.5">_</span>
           </h1>
@@ -645,7 +645,7 @@ export default function LandingPage() {
                           </button>
                           <button
                             onClick={() => handleDeleteProject(p.id)}
-                            className="text-xs px-2 py-1 bg-destructive/10 text-destructive hover:bg-destructive hover:text-destructive-foreground rounded font-semibold transition-colors"
+                            className="text-xs px-2 py-1 bg-destructive/10 text-destructive hover:bg-destructive hover:text-background rounded font-semibold transition-colors"
                           >
                             Delete
                           </button>

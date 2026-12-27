@@ -81,7 +81,7 @@ export function ProjectCommandPalette({
       />
       
       {/* command palette */}
-      <div className={`relative w-full max-w-lg overflow-hidden rounded-xl border border-border shadow-2xl bg-popover transition-all duration-300 ${open ? "translate-y-0 scale-100" : "-translate-y-8 scale-95"}`}>
+      <div className={`relative w-full max-w-lg overflow-hidden rounded-xl border border-border shadow-2xl bg-card transition-all duration-300 ${open ? "translate-y-0 scale-100" : "-translate-y-8 scale-95"}`}>
         <Command label="Command menu" filter={matchesEveryWord} className="w-full flex flex-col">
           <Command.Input 
             ref={inputRef}

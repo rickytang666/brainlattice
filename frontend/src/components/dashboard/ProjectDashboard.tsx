@@ -462,7 +462,7 @@ export default function ProjectDashboard() {
 
               {/* overlay info */}
               {projectGraph && (
-                <div className="absolute bottom-6 right-6 flex items-center gap-4 text-xs font-medium text-muted-foreground bg-popover px-4 py-2 rounded-full border border-border shadow-sm z-10 pointer-events-none">
+                <div className="absolute bottom-6 right-6 flex items-center gap-4 text-xs font-medium text-muted-foreground bg-card px-4 py-2 rounded-full border border-border shadow-sm z-10 pointer-events-none">
                   <span>{projectGraph.nodes.length} concepts</span>
                 </div>
               )}

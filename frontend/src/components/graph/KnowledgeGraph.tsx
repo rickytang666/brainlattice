@@ -39,21 +39,21 @@ interface KnowledgeGraphProps {
   onFocusComplete?: () => void;
 }
 
-// static theme palette
+// the canvas can't read CSS variables, so these must match index.css
 const THEME_COLORS = {
   light: {
-    background: "#e7e5e4",
-    foreground: "#1e293b",
-    primary: "#069eb9",
-    mutedForeground: "#6b7280",
-    border: "#d6d3d1",
+    background: "#f3f5f5",
+    foreground: "#1b2427",
+    primary: "#06768b",
+    mutedForeground: "#5a676b",
+    border: "#d9dfe0",
   },
   dark: {
-    background: "#1e1b18",
-    foreground: "#e2e8f0",
-    primary: "#07b7d6",
-    mutedForeground: "#9ca3af",
-    border: "#3a3633",
+    background: "#161a1b",
+    foreground: "#e5eaeb",
+    primary: "#4cc3da",
+    mutedForeground: "#96a3a7",
+    border: "#2c3335",
   },
 };
 
@@ -249,7 +249,7 @@ export default function KnowledgeGraph({
             : node.id === hoverNode;
 
           if (showLabel) {
-            ctx.font = `${fontSize}px Sans-Serif`;
+            ctx.font = `${fontSize}px Geist, sans-serif`;
             ctx.textAlign = "center";
             ctx.textBaseline = "middle";
 
