@@ -57,7 +57,8 @@ async function sendPdf(file: File, userId: string | null | undefined, onProject:
   // direct upload to r2 (bypasses lambda 6mb limit)
   const uploadRes = await fetch(upload_url, {
     method: "PUT",
-    headers: { "Content-Type": file.type },
+    // the upload url is signed for this type, and some systems report none for a PDF
+    headers: { "Content-Type": "application/pdf" },
     body: file,
   });
   if (!uploadRes.ok) throw new Error("failed to upload file to processing engine");
