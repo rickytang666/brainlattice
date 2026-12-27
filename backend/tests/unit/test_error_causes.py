@@ -1,6 +1,10 @@
 """every failure leaves its cause in the logs once, without quoting a token, the ai provider or its reply."""
 import asyncio
 import base64
+import json
+import os
+import subprocess
+import sys
 import types
 
 import jwt
@@ -226,3 +230,19 @@ class TestRejectedTokens:
         with pytest.raises(auth.InvalidToken) as exc:
             auth.verify_clerk_token(token)
         assert token[:20] not in str(exc.value) and SECRET not in str(exc.value)
+
+
+def test_classifying_an_error_loads_no_ai_library():
+    script = """
+import json, sys
+from core.errors import describe_error, is_transient, to_http_error
+error = ValueError("the PDF is empty")
+results = [is_transient(error), describe_error(error), to_http_error(error, "upload").status_code]
+loaded = [m for m in ("anthropic", "openai", "google.genai", "pydantic_ai", "httpx2") if m in sys.modules]
+print(json.dumps([results, loaded]))
+"""
+    done = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, env=os.environ, check=True)
+    results, loaded = json.loads(done.stdout.splitlines()[-1])
+
+    assert results == [False, "the PDF is empty", 400]
+    assert loaded == []

@@ -1,9 +1,14 @@
 """classify pipeline failures as transient (worth retrying) or permanent."""
 import asyncio
 import re
+import sys
 import time
 from dataclasses import dataclass
 from typing import Any, Iterator, Optional
+
+_PYDANTIC_AI_ERROR = "pydantic_ai.exceptions.ModelHTTPError"
+_GEMINI_ERROR = "google.genai.errors.APIError"
+_STATUS_ERRORS = ("openai.APIStatusError", "anthropic.APIStatusError")
 
 # provider statuses that mean "try again later" rather than "this request is wrong"
 TRANSIENT_STATUSES = {408, 429}
@@ -58,21 +63,22 @@ def iter_causes(error: BaseException, max_depth: int = 8) -> Iterator[BaseExcept
             current = current.__cause__ or current.__context__
 
 
+def _loaded(*names: str) -> tuple[type, ...]:
+    """the named error classes whose library is already loaded; an error can't come from one that isn't"""
+    # never import these here: loading a provider's library takes over 10 seconds on cloud run and stalls every request
+    classes = (getattr(sys.modules.get(module), name, None) for module, name in (n.rsplit(".", 1) for n in names))
+    return tuple(c for c in classes if c is not None)
+
+
 def provider_status(error: BaseException, ai_only: bool = False) -> Optional[int]:
     """http status returned by an upstream provider (ai providers, and r2 unless ai_only)"""
-    import anthropic
     import httpx
-    import openai
     from botocore.exceptions import ClientError as BotoClientError
-    from google.genai import errors as genai_errors
-    from pydantic_ai.exceptions import ModelHTTPError
 
     for e in iter_causes(error):
-        if isinstance(e, ModelHTTPError):
+        if isinstance(e, _loaded(*_STATUS_ERRORS, _PYDANTIC_AI_ERROR)):
             return e.status_code
-        if isinstance(e, (openai.APIStatusError, anthropic.APIStatusError)):
-            return e.status_code
-        if isinstance(e, genai_errors.APIError):
+        if isinstance(e, _loaded(_GEMINI_ERROR)):
             return e.code
         if isinstance(e, httpx.HTTPStatusError):
             return e.response.status_code
@@ -83,20 +89,15 @@ def provider_status(error: BaseException, ai_only: bool = False) -> Optional[int
 
 def rate_limit(error: BaseException) -> Optional[RateLimit]:
     """the 429 an ai provider returned somewhere in this error's chain"""
-    import anthropic
-    import openai
-    from google.genai import errors as genai_errors
-    from pydantic_ai.exceptions import ModelHTTPError
-
     causes = list(iter_causes(error))
     # pydantic ai raises ModelHTTPError from the sdk error, which is the one that carries the headers
     for e in causes:
-        if isinstance(e, genai_errors.APIError) and e.code == 429:
+        if isinstance(e, _loaded(_GEMINI_ERROR)) and e.code == 429:
             return _gemini_rate_limit(e)
-        if isinstance(e, (openai.APIStatusError, anthropic.APIStatusError)) and e.status_code == 429:
+        if isinstance(e, _loaded(*_STATUS_ERRORS)) and e.status_code == 429:
             return _openai_rate_limit(e)
     for e in causes:
-        if isinstance(e, ModelHTTPError) and e.status_code == 429:
+        if isinstance(e, _loaded(_PYDANTIC_AI_ERROR)) and e.status_code == 429:
             return _body_rate_limit(e.body)
     return None
 
@@ -181,10 +182,7 @@ def _retry_in(message: str) -> Optional[float]:
 
 
 def _is_network_error(e: BaseException) -> bool:
-    import anthropic
     import httpx
-    import httpx2
-    import openai
     from botocore import exceptions as boto_errors
     from sqlalchemy import exc as sa_errors
 
@@ -195,9 +193,11 @@ def _is_network_error(e: BaseException) -> bool:
             asyncio.TimeoutError,
             ConnectionError,
             httpx.TransportError,
-            httpx2.TransportError,  # the gemini client raises these unwrapped
-            openai.APIConnectionError,  # includes APITimeoutError
-            anthropic.APIConnectionError,
+            *_loaded(
+                "httpx2.TransportError",  # the gemini client raises these unwrapped
+                "openai.APIConnectionError",  # includes APITimeoutError
+                "anthropic.APIConnectionError",
+            ),
             boto_errors.ConnectionError,
             boto_errors.HTTPClientError,
             sa_errors.OperationalError,
