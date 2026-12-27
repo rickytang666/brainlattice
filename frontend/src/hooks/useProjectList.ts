@@ -63,7 +63,7 @@ export function useProjectList(uploading: boolean) {
         return null;
       }
       writeHint({ id, some: data.length > 0 });
-      keepPolling.current = data.some((p) => p.status === "processing");
+      keepPolling.current = data.some((p) => p.status === "processing" || p.vault?.state === "exporting");
       setLoaded({ who, projects: data });
       setFailedFor((failed) => (failed === who ? null : failed));
       return data;
