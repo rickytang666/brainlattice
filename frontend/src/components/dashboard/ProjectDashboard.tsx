@@ -27,6 +27,11 @@ interface Project {
   created_at: string;
 }
 
+// waits for the render that shows the target, since a hidden element can't take focus
+const focusNext = (target: () => HTMLElement | null | undefined) => {
+  requestAnimationFrame(() => target()?.focus());
+};
+
 export default function ProjectDashboard({ crumbSlot }: { crumbSlot: HTMLElement | null }) {
   const { userId, isLoaded } = useSafeAuth();
   const { projectId: projectIdFromUrl } = useParams<{ projectId?: string }>();
@@ -45,6 +50,9 @@ export default function ProjectDashboard({ crumbSlot }: { crumbSlot: HTMLElement
   const [noteHidden, setNoteHidden] = useState(false);
   const graphRef = useRef<KnowledgeGraphHandle>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const fitButtonRef = useRef<HTMLButtonElement>(null);
+  const backButtonRef = useRef<HTMLButtonElement>(null);
+  const noteRef = useRef<HTMLElement>(null);
 
   // any selection empties the search field, so the graph never stays faded behind a note
   const openConcept = useCallback((id: string | null) => {
@@ -273,7 +281,8 @@ export default function ProjectDashboard({ crumbSlot }: { crumbSlot: HTMLElement
 
       {selectedProjectId && (
         <div className="flex-1 flex min-w-0 min-h-0 relative">
-          <section className="flex-1 min-w-0 flex flex-col">
+          {/* under the note on a phone, so out of tab order and out of a screen reader's reach there */}
+          <section className={`flex-1 min-w-0 flex flex-col ${selectedNodeId && !noteHidden ? "max-md:invisible" : ""}`}>
             {projectGraph && (
               <div className="flex flex-wrap items-center gap-2 min-h-14 px-4 py-2">
                 <div className="w-full md:w-[220px]">
@@ -304,6 +313,7 @@ export default function ProjectDashboard({ crumbSlot }: { crumbSlot: HTMLElement
                 </div>
 
                 <button
+                  ref={fitButtonRef}
                   onClick={() => graphRef.current?.fit()}
                   aria-label="Show the whole graph"
                   title="Show the whole graph"
@@ -367,7 +377,11 @@ export default function ProjectDashboard({ crumbSlot }: { crumbSlot: HTMLElement
 
               {selectedNodeId && noteHidden && (
                 <button
-                  onClick={() => setNoteHidden(false)}
+                  ref={backButtonRef}
+                  onClick={() => {
+                    setNoteHidden(false);
+                    focusNext(() => noteRef.current?.querySelector("button"));
+                  }}
                   className={`${barButton} md:hidden absolute bottom-4 left-1/2 -translate-x-1/2 max-w-[calc(100%-2rem)] bg-card`}
                 >
                   <IconBook className="w-4 h-4 shrink-0 text-muted-foreground" stroke={1.75} />
@@ -379,6 +393,7 @@ export default function ProjectDashboard({ crumbSlot }: { crumbSlot: HTMLElement
 
           {selectedNodeId && (
             <aside
+              ref={noteRef}
               className={`absolute inset-0 z-20 md:relative md:inset-auto md:shrink-0 md:w-[min(520px,50%)] md:border-l border-border bg-card ${
                 noteHidden ? "max-md:invisible" : ""
               }`}
@@ -395,8 +410,14 @@ export default function ProjectDashboard({ crumbSlot }: { crumbSlot: HTMLElement
                     ? new Map(projectGraph.nodes.map((n) => [n.id.toLowerCase(), n.id]))
                     : undefined
                 }
-                onClose={() => setSelectedNodeId(null)}
-                onShowGraph={() => setNoteHidden(true)}
+                onClose={() => {
+                  setSelectedNodeId(null);
+                  focusNext(() => fitButtonRef.current);
+                }}
+                onShowGraph={() => {
+                  setNoteHidden(true);
+                  focusNext(() => backButtonRef.current);
+                }}
                 onNodeSelect={openConcept}
               />
             </aside>
@@ -420,7 +441,10 @@ export default function ProjectDashboard({ crumbSlot }: { crumbSlot: HTMLElement
         setOpen={setCmdOpen}
         onHome={() => navigate("/")}
         onRename={() => setEditingTitle(true)}
-        onFocusSearch={() => searchInputRef.current?.focus()}
+        onFocusSearch={() => {
+          setNoteHidden(true);
+          focusNext(() => searchInputRef.current);
+        }}
         onExport={handleExport}
         onDownload={handleDownloadVault}
         exportStatus={exportStatus}
