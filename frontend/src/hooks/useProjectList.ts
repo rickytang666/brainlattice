@@ -55,7 +55,8 @@ export function useProjectList(uploading: boolean) {
       const res = await apiFetch(`${API_BASE}/projects/list`, undefined, userId);
       if (!res.ok) throw new Error(`http error! status: ${res.status}`);
       const data: Project[] = await res.json();
-      if (isOutdated()) return null;
+      // a newer list is already shown, so this one is only handed back to the caller
+      if (isOutdated()) return data;
       requests.current.shown = request;
       if (data.length === 0 && transferPolls.current < TRANSFER_POLLS && transferPending) {
         transferPolls.current++;

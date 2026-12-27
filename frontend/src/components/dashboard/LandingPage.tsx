@@ -203,9 +203,9 @@ function usePdfUpload(
     // a drop made while this upload was starting left its message behind
     setNotice(null);
     if (!replaces) return;
-    const old = fresh?.find((p) => p.id === replaces);
-    if (fresh && old?.status !== "failed") return;
-    if (!fresh || (await deleteProject(replaces))) setNotice(KEPT_FAILED_PROJECT);
+    const stillFailed = fresh?.find((p) => p.id === replaces)?.status === "failed";
+    if (fresh && !stillFailed) return;
+    if (!fresh || (await deleteProject(replaces)) !== null) setNotice(KEPT_FAILED_PROJECT);
   };
 
   return { notice, upload, remove: async (id: string) => setNotice(await deleteProject(id)) };
