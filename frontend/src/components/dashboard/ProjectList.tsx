@@ -208,9 +208,7 @@ export function ProjectList({ rows, loading, canUpload, onReplace, onDelete, ...
               )}
               {!complete && !failed && <p className="text-primary">{progressLine(p)}</p>}
               {deleteError?.id === p.id && (
-                <p role="alert" className="text-destructive">
-                  {deleteError.reason}
-                </p>
+                <ErrorMessage>{deleteError.reason}</ErrorMessage>
               )}
             </div>
 
