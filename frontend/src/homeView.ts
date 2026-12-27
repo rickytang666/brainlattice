@@ -1,4 +1,4 @@
-import { HOME_HINT_KEY, SESSION_ID_KEY } from "./config";
+import { HOME_HINT_KEY } from "./config";
 
 // whether an id had projects at its last reply, so a returning user's first paint is the list
 export interface HomeHint {
@@ -38,14 +38,6 @@ export function awaitsTransfer(
   hint: HomeHint | null,
 ): boolean {
   return !!userId && !!sessionId && !!hint?.some && hint.id === sessionId;
-}
-
-export function peekSessionId(): string | null {
-  try {
-    return localStorage.getItem(SESSION_ID_KEY);
-  } catch {
-    return null;
-  }
 }
 
 export function readHint(): HomeHint | null {

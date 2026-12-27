@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { API_BASE, apiFetch, getSessionId } from "../config";
-import { awaitsTransfer, peekSessionId, readHint, writeHint } from "../homeView";
+import { API_BASE, apiFetch, getSessionId, peekSessionId } from "../config";
+import { awaitsTransfer, readHint, writeHint } from "../homeView";
 import { useSafeAuth } from "./useSafeAuth";
 
 // the fields after created_at are missing from a backend that hasn't been updated yet

@@ -1,4 +1,5 @@
 import { readLLMKey } from "./llmKey";
+import { readStored, writeStored } from "./safeStorage";
 
 export const API_BASE = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000/api";
 
@@ -7,11 +8,18 @@ export const SPOTLIGHT_DISMISSED_KEY = "bl_spotlight_dismissed";
 export const CLI_COPY_COUNTED_KEY = "bl_cli_copy_counted";
 export const HOME_HINT_KEY = "bl_home_hint";
 
+// used when storage can't keep the id, so one visit's requests still share one
+let unsavedSessionId: string | null = null;
+
+export function peekSessionId(): string | null {
+  return readStored(SESSION_ID_KEY) ?? unsavedSessionId;
+}
+
 export function getSessionId(): string {
-  let sessionId = localStorage.getItem(SESSION_ID_KEY);
+  let sessionId = peekSessionId();
   if (!sessionId) {
     sessionId = crypto.randomUUID();
-    localStorage.setItem(SESSION_ID_KEY, sessionId);
+    if (!writeStored(SESSION_ID_KEY, sessionId)) unsavedSessionId = sessionId;
   }
   return sessionId;
 }
@@ -59,6 +67,7 @@ export async function apiFetchWithLLMKey(input: RequestInfo | URL, init?: Reques
   return apiFetch(input, { ...init, headers }, clerkUserId);
 }
 
+// asks for a write first: a browser that can't remember the dismissal would show it on every visit
 export function shouldShowSpotlight(): boolean {
-  return !localStorage.getItem(SPOTLIGHT_DISMISSED_KEY);
+  return !readStored(SPOTLIGHT_DISMISSED_KEY) && writeStored(SPOTLIGHT_DISMISSED_KEY, "");
 }

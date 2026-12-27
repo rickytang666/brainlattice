@@ -1,3 +1,5 @@
+import { readStored, removeStored, writeStored } from "./safeStorage";
+
 export type Provider = "anthropic" | "openai" | "gemini" | "openrouter";
 
 export interface LLMKey {
@@ -63,13 +65,13 @@ export function cleanKey(value: string | null): string {
 }
 
 export function readLLMKey(): LLMKey | null {
-  const provider = PROVIDERS.find((p) => p.id === localStorage.getItem(PROVIDER_STORAGE))?.id;
-  const apiKey = cleanKey(localStorage.getItem(KEY_STORAGE));
+  const provider = PROVIDERS.find((p) => p.id === readStored(PROVIDER_STORAGE))?.id;
+  const apiKey = cleanKey(readStored(KEY_STORAGE));
   if (provider && apiKey) return { provider, apiKey };
 
-  const oldOpenRouter = cleanKey(localStorage.getItem(OLD_OPENROUTER_STORAGE));
+  const oldOpenRouter = cleanKey(readStored(OLD_OPENROUTER_STORAGE));
   if (oldOpenRouter) return { provider: "openrouter", apiKey: oldOpenRouter };
-  const oldGemini = cleanKey(localStorage.getItem(OLD_GEMINI_STORAGE));
+  const oldGemini = cleanKey(readStored(OLD_GEMINI_STORAGE));
   if (oldGemini) return { provider: "gemini", apiKey: oldGemini };
   return null;
 }
@@ -78,15 +80,15 @@ export function readLLMKey(): LLMKey | null {
 export function saveLLMKey(provider: Provider | null, value: string) {
   const apiKey = cleanKey(value);
   if (provider && apiKey) {
-    localStorage.setItem(PROVIDER_STORAGE, provider);
-    localStorage.setItem(KEY_STORAGE, apiKey);
+    writeStored(PROVIDER_STORAGE, provider);
+    writeStored(KEY_STORAGE, apiKey);
   } else {
-    localStorage.removeItem(PROVIDER_STORAGE);
-    localStorage.removeItem(KEY_STORAGE);
+    removeStored(PROVIDER_STORAGE);
+    removeStored(KEY_STORAGE);
   }
   // otherwise a cleared key would fall back to an old one the user can no longer see
   for (const key of [OLD_GEMINI_STORAGE, OLD_OPENAI_STORAGE, OLD_OPENROUTER_STORAGE]) {
-    localStorage.removeItem(key);
+    removeStored(key);
   }
 }
 
