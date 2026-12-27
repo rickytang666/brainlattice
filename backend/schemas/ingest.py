@@ -1,3 +1,5 @@
+from uuid import UUID
+
 from pydantic import BaseModel
 from typing import Optional
 
@@ -8,3 +10,6 @@ class FinalizeUploadRequest(BaseModel):
     project_id: str
     s3_key: str
     filename: str
+
+class AbandonUploadRequest(BaseModel):
+    project_id: UUID

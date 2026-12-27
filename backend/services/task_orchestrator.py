@@ -176,7 +176,8 @@ class TaskOrchestrator:
         from db import models
         db = SessionLocal()
         try:
-            project = db.query(models.Project).filter(models.Project.id == project_id).first()
+            # locked, so an abandon at the same moment can't leave a project with a running job marked failed
+            project = db.query(models.Project).filter(models.Project.id == project_id).with_for_update().first()
             if not project or project.user_id != user_id:
                 raise ProjectNotFound(project_id)
             # callers can send the id in uppercase, but jobs are matched to projects by its exact text
@@ -217,6 +218,25 @@ class TaskOrchestrator:
             "msg_id": msg_id,
             "project_id": project_id
         }
+
+    def abandon_upload(self, project_id: str, user_id: str):
+        """fails a project whose client couldn't upload the file, unless the upload was finalized after all"""
+        from db import models
+        from db.session import SessionLocal
+
+        with SessionLocal() as db:
+            owned = db.query(models.Project).filter(models.Project.id == project_id, models.Project.user_id == user_id)
+            if owned.first() is None:
+                raise ProjectNotFound(project_id)
+            # the client can lose the reply to a finalize that worked, and then the project has a job
+            has_job = db.query(models.Job.id).filter(models.Job.job_metadata["project_id"].astext == project_id).exists()
+            owned.filter(
+                models.Project.status == "processing",
+                # finalize saves the id before the job itself, and a direct upload saves only the job
+                models.Project.project_metadata["job_id"].astext.is_(None),
+                ~has_job,
+            ).update({"status": "failed"}, synchronize_session=False)
+            db.commit()
 
     async def init_ingestion(
         self, 

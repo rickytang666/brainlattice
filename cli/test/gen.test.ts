@@ -19,7 +19,7 @@ const extracted = {
 };
 const exported = { status: 'complete', progress: 100, message: 'vault assembly complete.' };
 
-function startBackend(replies: { projects?: unknown[]; slot?: Reply; upload?: Reply; job?: Reply[]; export?: Reply[] } = {}, onRequest?: (route: string) => void) {
+function startBackend(replies: { projects?: unknown[]; slot?: Reply; upload?: Reply; abandon?: Reply; job?: Reply[]; export?: Reply[] } = {}, onRequest?: (route: string) => void) {
   return startApi((baseUrl) => ({
     'GET /api/projects/list': { body: replies.projects ?? [] },
     'POST /api/ingest/request-upload': replies.slot ?? {
@@ -27,6 +27,7 @@ function startBackend(replies: { projects?: unknown[]; slot?: Reply; upload?: Re
     },
     'PUT /storage/upload': replies.upload ?? { body: '' },
     'POST /api/ingest/finalize-upload': { body: { job_id: 'j1' } },
+    'POST /api/ingest/abandon-upload': replies.abandon ?? { body: { success: true } },
     'GET /api/ingest/status/j1': replies.job ?? [
       { body: { status: 'processing', progress: 20, metadata: {}, result: null } },
       { body: extracted },
@@ -199,6 +200,24 @@ describe('gen', () => {
     const api = await startBackend({}, (sent) => sent === 'PUT /storage/upload' && process.emit('SIGINT'));
     expect(await gen()).toContain('Nothing is running');
     expect(api.sent()).not.toContain('POST /api/ingest/finalize-upload');
+    await vi.waitFor(() => expect(api.sent()).toContain('POST /api/ingest/abandon-upload'));
+  });
+
+  it.each([
+    ['the server knows', { body: { success: true } }],
+    ["the server can't be told", { status: 500, body: {} }],
+  ])('shows why the upload failed when %s', async (_name, abandon) => {
+    const api = await startBackend({ upload: { status: 403, body: '' }, abandon });
+    expect(await gen()).toContain('Could not upload the pdf (http 403)');
+    expect(process.exitCode).toBe(1);
+    const report = await vi.waitUntil(() => api.requests.find(({ path }) => path === '/api/ingest/abandon-upload'));
+    expect(JSON.parse(report.body.toString())).toEqual({ project_id: 'p1' });
+  });
+
+  it('reports nothing when the upload works', async () => {
+    const api = await startBackend();
+    await gen();
+    expect(api.sent()).not.toContain('POST /api/ingest/abandon-upload');
   });
 
   it.each([

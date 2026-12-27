@@ -12,6 +12,8 @@ import { formatElapsed, step } from '../utils/spinner.js';
 import { closeRail, done, openRail } from '../utils/ui.js';
 import { baseName, confirmReplace, displayPath, exportVault, resumeCommand, type VaultTarget } from '../utils/vault.js';
 
+const STOPPED_EARLY = 'Stopped before processing started. Nothing is running.';
+const ABANDON_TIMEOUT_MS = 5000;
 const POLL_INTERVAL_MS = 2000;
 // no command downloads the graph of a project that already exists
 const GRAPH_NEXT_STEP = "If you're signed in, you can see the graph on the BrainLattice website once it's done.";
@@ -80,17 +82,22 @@ async function generate(api: ApiClient, pdfPath: string, vault: VaultTarget | nu
 }
 
 async function upload(api: ApiClient, pdfPath: string, filename: string, signal: AbortSignal): Promise<{ projectId: string; jobId: string }> {
-  const slot = await explainStop(signal, 'Stopped before processing started. Nothing is running.', async () => {
-    const uploadSlot = await api.postWithLLMKey('ingest/request-upload', { filename });
-    await uploadPdf(uploadSlot.upload_url, fs.readFileSync(pdfPath), signal);
-    return uploadSlot;
-  });
-  const { job_id: jobId } = await explainStop(
-    signal,
-    'Stopped, but the server may have started processing the PDF. `brainlattice list` shows whether it did.',
-    () => api.postWithLLMKey('ingest/finalize-upload', { project_id: slot.project_id, s3_key: slot.s3_key, filename }),
-  );
-  return { projectId: slot.project_id, jobId };
+  const pdf = fs.readFileSync(pdfPath);
+  const slot = await explainStop(signal, STOPPED_EARLY, () => api.postWithLLMKey('ingest/request-upload', { filename }));
+  const projectId: string = slot.project_id;
+  try {
+    await explainStop(signal, STOPPED_EARLY, () => uploadPdf(slot.upload_url, pdf, signal));
+    const { job_id: jobId } = await explainStop(
+      signal,
+      'Stopped, but the server may have started processing the PDF. `brainlattice list` shows whether it did.',
+      () => api.postWithLLMKey('ingest/finalize-upload', { project_id: projectId, s3_key: slot.s3_key, filename }),
+    );
+    return { projectId, jobId };
+  } catch (error) {
+    // not awaited, so the reason shows at once; if this fails, the server gives up on the upload after 10 minutes
+    api.post('ingest/abandon-upload', { project_id: projectId }, ABANDON_TIMEOUT_MS).catch(() => {});
+    throw error;
+  }
 }
 
 async function waitForExtraction(api: ApiClient, jobId: string, signal: AbortSignal): Promise<any> {

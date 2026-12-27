@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ErrorMessage } from "../Message";
 import { Link } from "react-router-dom";
 import { IconFileUpload, IconLoader2 } from "@tabler/icons-react";
@@ -17,6 +17,11 @@ const KEPT_FAILED_PROJECT =
   "Your new upload started, but the failed project wasn't removed. You can delete it from its menu.";
 // each delete holds a database connection while its files are removed
 const DELETES_AT_ONCE = 3;
+const REPORT_RETRY_MS = 5000;
+// by then the server marks the project as failed by itself
+const SERVER_GIVES_UP_MS = 10 * 60 * 1000;
+// longer than the key check the server runs before it starts processing
+const LATE_START_MS = 8000;
 const EXAMPLE_LINK = "text-foreground underline decoration-logo underline-offset-4";
 
 // an error whose message is written for the user, unlike a failed fetch
@@ -75,6 +80,36 @@ async function sendPdf(file: File, userId: string | null | undefined, onProject:
     userId,
   );
   if (!res.ok) throw await uploadError(res);
+}
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// tells the server the file isn't coming; the upload often failed because the connection dropped, so this keeps trying
+async function reportFailedUpload(
+  projectId: string,
+  uploadedAs: string | null | undefined,
+  currentUser: () => string | null | undefined,
+) {
+  const giveUpAt = Date.now() + SERVER_GIVES_UP_MS;
+  while (Date.now() < giveUpAt) {
+    try {
+      const res = await apiFetch(
+        `${API_BASE}/ingest/abandon-upload`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ project_id: projectId }),
+        },
+        currentUser(),
+      );
+      // after a sign-in the project isn't found until it has moved to the account
+      const mayStillMove = res.status === 404 && currentUser() !== uploadedAs;
+      if (res.status < 500 && !mayStillMove) return;
+    } catch (err) {
+      console.error(err);
+    }
+    await sleep(REPORT_RETRY_MS);
+  }
 }
 
 interface PendingUpload {
@@ -169,6 +204,20 @@ function usePdfUpload(
   const [deleting, setDeleting] = useState<ReadonlySet<string>>(new Set());
   const [deleteErrors, setDeleteErrors] = useState<Record<string, string>>({});
 
+  // the user can sign in while an upload runs, and its failure must then be handled as the account
+  const latest = useRef({ userId, refresh });
+  useEffect(() => {
+    latest.current = { userId, refresh };
+  }, [userId, refresh]);
+
+  const failUpload = async (id: string) => {
+    await reportFailedUpload(id, userId, () => latest.current.userId);
+    await latest.current.refresh();
+    // when only the server's reply was lost, processing can still start after the project showed as failed
+    await sleep(LATE_START_MS);
+    await latest.current.refresh();
+  };
+
   // returns what went wrong, or null once the project is gone
   const deleteProject = async (id: string): Promise<string | null> => {
     try {
@@ -215,12 +264,17 @@ function usePdfUpload(
     const row = { id: null, title: file.name, created_at: new Date().toISOString() };
     setNotice(null);
     setPending(row);
+    let projectId: string | null = null;
     try {
-      await sendPdf(file, userId, (id) => setPending({ ...row, id }));
+      await sendPdf(file, userId, (id) => {
+        projectId = id;
+        setPending({ ...row, id });
+      });
     } catch (err) {
       console.error(err);
       setNotice(err instanceof UploadError ? err.message : "Couldn't reach the server. Check your connection and try again.");
       setPending(null);
+      if (projectId) failUpload(projectId);
       return;
     }
     const fresh = await refresh();

@@ -10,7 +10,7 @@ export const BACKEND_URL = rawUrl.endsWith('/') ? rawUrl : `${rawUrl}/`;
 
 export interface ApiClient {
   get(path: string): Promise<any>;
-  post(path: string, body?: unknown): Promise<any>;
+  post(path: string, body?: unknown, timeoutMs?: number): Promise<any>;
   postWithLLMKey(path: string, body?: unknown): Promise<any>;
   delete(path: string): Promise<any>;
 }
@@ -22,7 +22,7 @@ export function createApiClient(signal?: AbortSignal): ApiClient {
   if (config.user_id) headers['X-User-Id'] = config.user_id;
   if (config.session_token) headers['Authorization'] = `Bearer ${config.session_token}`;
 
-  async function request(method: string, path: string, body?: unknown, extraHeaders?: Record<string, string>): Promise<any> {
+  async function request(method: string, path: string, body?: unknown, extraHeaders?: Record<string, string>, stop?: AbortSignal): Promise<any> {
     let res: Response;
     let text: string;
     try {
@@ -30,7 +30,7 @@ export function createApiClient(signal?: AbortSignal): ApiClient {
         method,
         headers: { ...headers, ...extraHeaders },
         body: body === undefined ? undefined : JSON.stringify(body),
-        signal: method === 'GET' ? signal : undefined,
+        signal: stop,
       });
       text = await res.text();
     } catch {
@@ -44,8 +44,9 @@ export function createApiClient(signal?: AbortSignal): ApiClient {
   }
 
   return {
-    get: (path) => request('GET', path),
-    post: (path, body) => request('POST', path, body),
+    get: (path) => request('GET', path, undefined, undefined, signal),
+    post: (path, body, timeoutMs) =>
+      request('POST', path, body, undefined, timeoutMs === undefined ? undefined : AbortSignal.timeout(timeoutMs)),
     // only for routes that use the key, so it isn't exposed on any other
     postWithLLMKey: (path, body) => request('POST', path, body, llmKeyHeaders(config)),
     delete: (path) => request('DELETE', path),
