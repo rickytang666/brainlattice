@@ -276,6 +276,11 @@ export default function ProjectDashboard({ crumbSlot }: { crumbSlot: HTMLElement
       : exportStatus?.status === "failed"
         ? "Retry"
         : "Export vault";
+  const failedNotes = exportStatus?.status === "complete" ? exportStatus.failed_notes ?? 0 : 0;
+  const vaultStatus =
+    exporting && exportStatus?.retrying ? { text: exportStatus.message, failed: false }
+    : failedNotes ? { text: `${failedNotes} ${failedNotes === 1 ? "note" : "notes"} failed`, failed: true }
+    : null;
   // beside an open note the bar is too narrow for words on both buttons
   const iconOnly = "md:@max-[630px]:w-[30px] md:@max-[630px]:px-0";
   const barButton = "flex items-center justify-center gap-[7px] h-[30px] px-3 shrink-0 border border-border rounded-md font-medium whitespace-nowrap hover:bg-muted transition-colors";
@@ -321,16 +326,11 @@ export default function ProjectDashboard({ crumbSlot }: { crumbSlot: HTMLElement
                   {projectGraph.nodes.length} {projectGraph.nodes.length === 1 ? "concept" : "concepts"}
                 </span>
 
-                {/* takes the free space, so the buttons stay at the right */}
-                <div className="flex-1 min-w-0 flex justify-end max-md:has-[span]:order-last max-md:has-[span]:basis-full max-md:has-[span]:justify-start">
-                  {exporting && exportStatus.retrying && (
-                    <span className="truncate text-muted-foreground" title={exportStatus.message}>
-                      {exportStatus.message}
-                    </span>
-                  )}
-                  {exportStatus?.status === "complete" && !!exportStatus.failed_notes && (
-                    <span className="truncate text-destructive" title={exportStatus.message}>
-                      {exportStatus.failed_notes} {exportStatus.failed_notes === 1 ? "note" : "notes"} failed
+                {/* takes the free space, so the buttons stay at the right; on a phone a status gets its own row */}
+                <div className={`flex-1 min-w-0 flex justify-end ${vaultStatus ? "max-md:order-last max-md:basis-full max-md:justify-start" : ""}`}>
+                  {vaultStatus && (
+                    <span className={`truncate ${vaultStatus.failed ? "text-destructive" : "text-muted-foreground"}`} title={exportStatus?.message}>
+                      {vaultStatus.text}
                     </span>
                   )}
                 </div>
@@ -417,6 +417,7 @@ export default function ProjectDashboard({ crumbSlot }: { crumbSlot: HTMLElement
               }`}
             >
               <NoteSidebar
+                key={selectedNodeId}
                 projectId={selectedProjectId}
                 conceptId={selectedNodeId}
                 aliases={noteAliases}

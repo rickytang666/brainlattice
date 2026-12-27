@@ -44,7 +44,7 @@ function NoteSidebar({
 }: NoteSidebarProps) {
   const { userId } = useSafeAuth();
   const [content, setContent] = useState<string | null>(null);
-  // the panel only exists while a concept is open, so it always starts by loading
+  // the page makes a new panel per concept, so it always starts by loading, at the top
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -66,17 +66,7 @@ function NoteSidebar({
     return md;
   }, [content]);
 
-  // sync state with props during render to avoid cascading effect renders
-  const [prevProps, setPrevProps] = useState({ projectId, conceptId });
-  if (prevProps.conceptId !== conceptId || prevProps.projectId !== projectId) {
-    setPrevProps({ projectId, conceptId });
-    setContent(null);
-    setError(null);
-    setLoading(!!conceptId && !!projectId);
-  }
-
   const fetchNote = (regenerate = false) => {
-    if (!conceptId || !projectId) return;
     setError(null);
     setLoading(true);
 
@@ -102,7 +92,6 @@ function NoteSidebar({
   };
 
   useEffect(() => {
-    if (!conceptId || !projectId) return;
     console.log(`[Interaction] fetch_note: ${conceptId}`);
     let ignore = false;
 
@@ -138,8 +127,7 @@ function NoteSidebar({
   const iconButton = "flex items-center justify-center w-[30px] h-[30px] rounded-md bg-card text-muted-foreground hover:bg-muted hover:text-foreground transition-colors";
 
   return (
-    // a new element per concept, so every note starts at the top
-    <div key={conceptId} className="absolute inset-0 overflow-y-auto bg-card">
+    <div className="absolute inset-0 overflow-y-auto bg-card">
       {/* no height from md up, so the buttons float over the corner and the title starts at the top */}
       <div className="sticky top-0 z-10 flex items-start gap-1 h-[52px] md:h-0 px-3.5 max-md:bg-card max-md:border-b max-md:border-border">
         <button

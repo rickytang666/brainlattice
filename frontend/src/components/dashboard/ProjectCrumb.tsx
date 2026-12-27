@@ -67,6 +67,7 @@ export function ProjectCrumb({ title, editing, onEditingChange, onRename }: Proj
           ref={nameRef}
           onClick={() => onEditingChange(true)}
           title="Rename project"
+          aria-label={`Rename project, ${title}`}
           className="min-w-0 truncate rounded-md px-2 -mx-2 h-[30px] text-foreground font-[550] hover:bg-muted"
         >
           {title}

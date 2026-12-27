@@ -20,7 +20,7 @@ const EDGE = 4;
 // how long a label stays away after losing its place, so one passing dot doesn't make it blink
 export const REST_MS = 350;
 
-// screen pixels throughout; dots holds x, y, radius per dot (negative radius: a faded dot), and lastSpots is replaced with this frame's choices (negative: resting until that time)
+// a negative radius in dots marks a faded dot, and a negative spot in lastSpots a label resting until that time
 export function placeLabels(
   candidates: LabelCandidate[],
   dots: Float64Array,
@@ -52,11 +52,9 @@ export function placeLabels(
     const x = dots[c.dot * 3], y = dots[c.dot * 3 + 1], rad = Math.abs(dots[c.dot * 3 + 2]);
     const half = c.width / 2;
     const known = lastSpots.get(c.id);
-    if (known !== undefined && known < 0 && !c.forced) {
-      if (-known > now) {
-        spots.set(c.id, known);
-        continue;
-      }
+    if (!c.forced && known !== undefined && known < 0 && -known > now) {
+      spots.set(c.id, known);
+      continue;
     }
     const last = known !== undefined && known >= 0 ? known : undefined;
     let chosen = -1, cx = 0, cy = 0;
