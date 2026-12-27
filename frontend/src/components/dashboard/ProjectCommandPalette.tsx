@@ -95,7 +95,7 @@ export function ProjectCommandPalette({
             placeholder="Type a command or search..." 
             className="w-full h-11 px-3.5 bg-transparent border-b border-border text-foreground placeholder:text-muted-foreground outline-none"
           />
-          <Command.List className="max-h-[300px] overflow-y-auto p-2">
+          <Command.List className="max-h-[min(300px,calc(100dvh-80px))] overflow-y-auto p-2">
             <Command.Empty className="px-2 py-3 text-muted-foreground">
               No commands match.
             </Command.Empty>
