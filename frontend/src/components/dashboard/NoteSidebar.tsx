@@ -47,6 +47,8 @@ function NoteSidebar({
   // the page makes a new panel per concept, so it always starts by loading, at the top
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // a failed rewrite must be retried as a rewrite, or the stored note comes back and looks rewritten
+  const [failedRewrite, setFailedRewrite] = useState(false);
 
   // process content to handle [[obsidian-links]] -> markdown links
   // use angle brackets <href> so concepts with spaces parse correctly
@@ -69,6 +71,7 @@ function NoteSidebar({
   const fetchNote = (regenerate = false) => {
     setError(null);
     setLoading(true);
+    setFailedRewrite(regenerate);
 
     const enc = encodeURIComponent(conceptId);
     const url = regenerate
@@ -170,7 +173,7 @@ function NoteSidebar({
             <LoadingMessage className="pt-4">Writing this note</LoadingMessage>
           </div>
         ) : error ? (
-          <ErrorMessage action="Try again" onAction={() => fetchNote()}>
+          <ErrorMessage action="Try again" onAction={() => fetchNote(failedRewrite)}>
             {error}
           </ErrorMessage>
         ) : content ? (
