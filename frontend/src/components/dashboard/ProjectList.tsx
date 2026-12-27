@@ -75,13 +75,15 @@ interface ProjectListProps extends ListStatusProps {
   loading: boolean;
   canUpload: boolean;
   onReplace: (id: string) => void;
-  onDelete: (id: string) => void;
+  // resolves to what went wrong, or null once the project is gone
+  onDelete: (id: string) => Promise<string | null>;
 }
 
 export function ProjectList({ rows, loading, canUpload, onReplace, onDelete, ...status }: ProjectListProps) {
   const [query, setQuery] = useState("");
   // one value for the whole list, so only one menu or confirmation is open at a time
   const [open, setOpen] = useState<{ id: string; kind: "menu" | "confirm" } | null>(null);
+  const [deleteError, setDeleteError] = useState<{ id: string; reason: string } | null>(null);
   const searchInput = useRef<HTMLInputElement>(null);
   const moreButtons = useRef(new Map<string, HTMLButtonElement>());
   const menuId = open?.kind === "menu" ? open.id : null;
@@ -109,6 +111,16 @@ export function ProjectList({ rows, loading, canUpload, onReplace, onDelete, ...
   const closeTo = (id: string) => {
     setOpen(null);
     moreButtons.current.get(id)?.focus();
+  };
+
+  const confirmDelete = async (id: string) => {
+    // closed first, so a double click can't send a second delete
+    closeTo(id);
+    setDeleteError(null);
+    const reason = await onDelete(id);
+    if (reason) setDeleteError({ id, reason });
+    // the row is gone, and scrolling to the search field would jump a long list to the top
+    else searchInput.current?.focus({ preventScroll: true });
   };
 
   const visible = rows.filter((p) => p.title.toLowerCase().includes(query.trim().toLowerCase()));
@@ -196,6 +208,11 @@ export function ProjectList({ rows, loading, canUpload, onReplace, onDelete, ...
                 </p>
               )}
               {!complete && !failed && <p className="text-primary">{progressLine(p)}</p>}
+              {deleteError?.id === p.id && (
+                <p role="alert" className="text-destructive">
+                  {deleteError.reason}
+                </p>
+              )}
             </div>
 
             <span className="max-sm:hidden">
@@ -274,12 +291,7 @@ export function ProjectList({ rows, loading, canUpload, onReplace, onDelete, ...
                   Cancel
                 </button>
                 <button
-                  onClick={() => {
-                    // closed first, so a double click can't send a second delete
-                    setOpen(null);
-                    searchInput.current?.focus();
-                    onDelete(p.id);
-                  }}
+                  onClick={() => confirmDelete(p.id)}
                   className="rounded-md bg-destructive px-2.5 py-1 font-medium text-background"
                 >
                   Delete

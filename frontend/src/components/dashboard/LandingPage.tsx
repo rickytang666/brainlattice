@@ -208,14 +208,14 @@ function usePdfUpload(
     if (!fresh || (await deleteProject(replaces)) !== null) setNotice(KEPT_FAILED_PROJECT);
   };
 
-  return { notice, upload, remove: async (id: string) => setNotice(await deleteProject(id)) };
+  return { notice, upload, deleteProject };
 }
 
 export default function LandingPage() {
   const [pending, setPending] = useState<PendingUpload | null>(null);
   const list = useProjectList(pending !== null);
   const { userId, isLoaded, projects, status } = list;
-  const { notice, upload, remove } = usePdfUpload(list, pending, setPending);
+  const { notice, upload, deleteProject } = usePdfUpload(list, pending, setPending);
   const [sessionIdAtOpen] = useState(peekSessionId);
   const fileInput = useRef<HTMLInputElement>(null);
   // the failed project the open file picker is for; only the input's change handler reads it
@@ -268,7 +268,7 @@ export default function LandingPage() {
           loading={view === "list-loading" && !status.loadFailed}
           canUpload={canUpload}
           onReplace={openPicker}
-          onDelete={remove}
+          onDelete={deleteProject}
           {...status}
         />
       )}
