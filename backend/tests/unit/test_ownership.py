@@ -181,6 +181,9 @@ class FakeProjectQuery:
     def filter(self, *_):
         return self
 
+    def with_for_update(self):
+        return self
+
     def first(self):
         return self.project
 

@@ -39,6 +39,9 @@ class FakeQuery:
     def filter(self, *args):
         return self
 
+    def with_for_update(self):
+        return self
+
     def limit(self, n):
         return FakeQuery(self.rows[:n])
 

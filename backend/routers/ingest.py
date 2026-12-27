@@ -9,7 +9,7 @@ from services.job_service import get_job_service
 from services.llm.key_check import check_llm_key
 
 from core.config import get_settings
-from schemas.ingest import RequestUploadRequest, FinalizeUploadRequest
+from schemas.ingest import AbandonUploadRequest, FinalizeUploadRequest, RequestUploadRequest
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -59,6 +59,22 @@ async def finalize_upload(
         raise HTTPException(status_code=404, detail="project not found")
     except Exception as e:
         raise to_http_error(e, "finalize")
+
+@router.post("/ingest/abandon-upload")
+def abandon_upload(
+    request: AbandonUploadRequest,
+    context: UserContext = Depends(get_user_context)
+):
+    """marks a project failed when its file never arrived. a project that is already being processed is left alone."""
+    from services.task_orchestrator import ProjectNotFound, TaskOrchestrator
+
+    try:
+        TaskOrchestrator().abandon_upload(str(request.project_id), user_id=context.user_id)
+        return {"success": True}
+    except ProjectNotFound:
+        raise HTTPException(status_code=404, detail="project not found")
+    except Exception as e:
+        raise to_http_error(e, "abandon upload")
 
 @router.post("/ingest/upload")
 async def upload_file(
