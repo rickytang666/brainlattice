@@ -36,8 +36,9 @@ function ConfigForm({ onClose, onConfigSaved }: ConfigFormProps) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[color-mix(in_srgb,var(--background)_88%,transparent)]">
-      <div className="bg-card border border-border rounded-lg w-full max-w-md">
+    // above the top bar, which it reaches on a phone held sideways
+    <div className="fixed inset-0 z-[60] flex overflow-y-auto p-4 bg-[color-mix(in_srgb,var(--background)_88%,transparent)]">
+      <div className="m-auto bg-card border border-border rounded-lg w-full max-w-md">
         <div className="flex items-center justify-between py-2.5 pl-5 pr-3 border-b border-border">
           <h3 className="text-[15px] font-semibold">API configuration</h3>
           <button

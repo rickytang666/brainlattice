@@ -4,7 +4,7 @@ export function Footer() {
   const currentYear = new Date().getFullYear();
 
   return (
-    <footer className="mx-auto mt-auto flex w-full max-w-[960px] items-center justify-between gap-4 px-4 py-4 text-muted-foreground sm:px-8">
+    <footer className="mx-auto mt-auto flex w-full max-w-[960px] items-center justify-between gap-2 px-4 py-4 text-muted-foreground max-sm:text-[13px] sm:px-8">
       <p>&copy; {currentYear} BrainLattice. All rights reserved.</p>
       <div className="flex items-center gap-1.5">
         <a

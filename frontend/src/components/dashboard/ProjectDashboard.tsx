@@ -297,8 +297,8 @@ export default function ProjectDashboard({ crumbSlot }: { crumbSlot: HTMLElement
     exporting && exportStatus?.retrying ? { text: exportStatus.message, failed: false }
     : failedNotes ? { text: `${failedNotes} ${failedNotes === 1 ? "note" : "notes"} failed`, failed: true }
     : null;
-  // beside an open note the bar is too narrow for words on both buttons
-  const iconOnly = "md:@max-[630px]:w-[30px] md:@max-[630px]:px-0";
+  // beside an open note or on a very small phone the bar is too narrow for words on both buttons
+  const iconOnly = "max-[359px]:w-[30px] max-[359px]:px-0 md:@max-[630px]:w-[30px] md:@max-[630px]:px-0";
   const barButton = "flex items-center justify-center gap-[7px] h-[30px] px-3 shrink-0 border border-border rounded-md font-medium whitespace-nowrap hover:bg-muted transition-colors";
 
   return (
@@ -325,7 +325,7 @@ export default function ProjectDashboard({ crumbSlot }: { crumbSlot: HTMLElement
                     inputRef={searchInputRef}
                   />
                 </div>
-                <span className="pl-1 shrink-0 text-muted-foreground whitespace-nowrap">
+                <span className="pl-1 shrink-0 md:@max-[400px]:hidden text-muted-foreground whitespace-nowrap">
                   {projectGraph.nodes.length} {projectGraph.nodes.length === 1 ? "concept" : "concepts"}
                 </span>
 
@@ -356,7 +356,7 @@ export default function ProjectDashboard({ crumbSlot }: { crumbSlot: HTMLElement
                   title={exportStatus?.status === "generating" ? "Click to force retry if stuck" : "Export this graph to Obsidian"}
                 >
                   <ObsidianLogo className="w-4 h-4 text-obsidian" />
-                  <span className="md:@max-[630px]:hidden">{vaultLabel}</span>
+                  <span className="max-[359px]:hidden md:@max-[630px]:hidden">{vaultLabel}</span>
                 </button>
 
                 {exportStatus?.download_url && (

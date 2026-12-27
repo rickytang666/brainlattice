@@ -103,7 +103,8 @@ function HomeHero({ isNew, uploading, canUpload, notice, onChoose }: HomeHeroPro
   return (
     <div
       className={`flex flex-col items-center text-center ${
-        isNew ? "min-h-[calc(100dvh-150px)] justify-center pb-16 pt-5" : "mb-[52px] pt-7"
+        // 122px is the page's top padding plus the footer, so a tall enough window never scrolls
+        isNew ? "min-h-[calc(100dvh-122px)] justify-center py-5" : "mb-[52px] pt-7"
       }`}
     >
       <h1
@@ -237,7 +238,7 @@ export default function LandingPage() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-[960px] px-4 pb-9 pt-[60px] sm:px-8">
+    <div className={`mx-auto w-full max-w-[960px] px-4 pt-[60px] sm:px-8 ${view === "new" ? "" : "pb-9"}`}>
       <HomeHero
         isNew={view === "new"}
         uploading={pending !== null}
