@@ -10,8 +10,9 @@ interface ErrorMessageProps {
 
 export function ErrorMessage({ children, action, onAction, className = "" }: ErrorMessageProps) {
   return (
-    <p role="alert" className={`text-[14px] leading-[21px] text-destructive ${className}`}>
-      {children}
+    <p className={`text-[14px] leading-[21px] text-destructive ${className}`}>
+      {/* the button stays outside, or a change of its label makes a screen reader read the line again */}
+      <span role="alert">{children}</span>
       {action && (
         <>
           {" "}
