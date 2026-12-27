@@ -15,6 +15,12 @@ interface ExportStatus {
   download_url?: string;
 }
 
+// cmdk's own filter matches scattered letters, so typing "delete" would select the export command
+function matchesEveryWord(value: string, search: string): number {
+  const words = search.toLowerCase().match(/[a-z]+/g);
+  return words?.every((word) => value.includes(word)) ? 1 : 0;
+}
+
 interface ProjectCommandPaletteProps {
   open: boolean;
   setOpen: (open: boolean) => void;
@@ -76,7 +82,7 @@ export function ProjectCommandPalette({
       
       {/* command palette */}
       <div className={`relative w-full max-w-lg overflow-hidden rounded-xl border border-border shadow-2xl bg-popover transition-all duration-300 ${open ? "translate-y-0 scale-100" : "-translate-y-8 scale-95"}`}>
-        <Command label="Command Menu" className="w-full flex flex-col">
+        <Command label="Command Menu" filter={matchesEveryWord} className="w-full flex flex-col">
           <Command.Input 
             ref={inputRef}
             value={searchValue}
@@ -89,11 +95,12 @@ export function ProjectCommandPalette({
               no results found :(
             </Command.Empty>
 
+            {/* search only looks at the value, so it needs every word of the visible label */}
             <Command.Group heading="navigation" className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground">
               <Command.Item 
                 onSelect={() => { onHome(); setOpen(false); }}
                 className="flex items-center gap-2 px-2 py-2 text-sm rounded-md cursor-pointer text-foreground aria-selected:bg-muted aria-selected:text-foreground transition-colors"
-                value="home back dashboard return"
+                value="back to home dashboard return"
               >
                 <IconArrowLeft className="w-4 h-4 text-muted-foreground" />
                 <span>back to home</span>
@@ -109,7 +116,7 @@ export function ProjectCommandPalette({
                   }, 50);
                 }}
                 className="flex items-center gap-2 px-2 py-2 text-sm rounded-md cursor-pointer text-foreground aria-selected:bg-muted aria-selected:text-foreground transition-colors"
-                value="search find node focus"
+                value="search graph nodes find focus"
               >
                 <IconSearch className="w-4 h-4 text-muted-foreground" />
                 <span>search graph nodes</span>
@@ -120,7 +127,7 @@ export function ProjectCommandPalette({
               <Command.Item 
                 onSelect={() => { onRename(); setOpen(false); }}
                 className="flex items-center gap-2 px-2 py-2 text-sm rounded-md cursor-pointer text-foreground aria-selected:bg-muted aria-selected:text-foreground transition-colors"
-                value="rename edit title"
+                value="rename project edit title"
               >
                 <IconPencil className="w-4 h-4 text-muted-foreground" />
                 <span>rename project</span>
@@ -141,7 +148,7 @@ export function ProjectCommandPalette({
                   ? "opacity-50 pointer-events-none text-muted-foreground" 
                   : "text-foreground aria-selected:bg-muted aria-selected:text-obsidian"
                 }`}
-                value="export obsidian sync vault update trigger"
+                value="export to obsidian update updating generating vault sync trigger"
               >
                 <ObsidianLogo className="w-4 h-4" />
                 <span>
@@ -158,7 +165,7 @@ export function ProjectCommandPalette({
                 <Command.Item 
                   onSelect={() => { onDownload(); setOpen(false); }}
                   className="flex items-center gap-2 px-2 py-2 text-sm rounded-md cursor-pointer text-foreground aria-selected:bg-muted aria-selected:text-foreground transition-colors"
-                  value="download zip save local"
+                  value="download obsidian vault zip save local"
                 >
                   <IconDownload className="w-4 h-4 text-muted-foreground" />
                   <span>download obsidian vault (.zip)</span>
