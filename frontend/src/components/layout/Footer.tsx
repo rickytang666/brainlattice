@@ -4,36 +4,27 @@ export function Footer() {
   const currentYear = new Date().getFullYear();
 
   return (
-    <footer className="w-full py-4 pb-8 sm:pb-4 mt-auto border-t border-border/20 bg-background/50 backdrop-blur-sm z-10">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col md:flex-row items-center justify-between gap-4 sm:gap-6">
-        <div className="flex flex-col items-center md:items-start gap-2">
-          <p className="text-xs text-muted-foreground font-medium text-center">
-            &copy; {currentYear} BrainLattice. All rights reserved.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-8">
-          <div className="flex items-center gap-4">
-            <a 
-              href="https://github.com/rickytang666" 
-              target="_blank" 
-              rel="noopener noreferrer"
-              className="text-muted-foreground hover:text-foreground transition-colors"
-              title="View author's GitHub"
-            >
-              <IconBrandGithub className="w-5 h-5" />
-            </a>
-            <a 
-              href="https://x.com/_rickytang" 
-              target="_blank" 
-              rel="noopener noreferrer"
-              className="text-muted-foreground hover:text-foreground transition-colors"
-              title="Follow author on X"
-            >
-              <IconBrandX className="w-5 h-5" />
-            </a>
-          </div>
-        </div>
+    <footer className="mx-auto mt-auto flex w-full max-w-[960px] items-center justify-between gap-4 px-4 py-4 text-muted-foreground sm:px-8">
+      <p>&copy; {currentYear} BrainLattice. All rights reserved.</p>
+      <div className="flex items-center gap-1.5">
+        <a
+          href="https://github.com/rickytang666"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="flex h-[30px] w-[30px] items-center justify-center rounded-md transition-colors hover:bg-muted hover:text-foreground"
+          title="View author's GitHub"
+        >
+          <IconBrandGithub className="h-4 w-4" stroke={1.75} />
+        </a>
+        <a
+          href="https://x.com/_rickytang"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="flex h-[30px] w-[30px] items-center justify-center rounded-md transition-colors hover:bg-muted hover:text-foreground"
+          title="Follow author on X"
+        >
+          <IconBrandX className="h-4 w-4" stroke={1.75} />
+        </a>
       </div>
     </footer>
   );
