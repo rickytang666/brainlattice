@@ -29,7 +29,7 @@ export const genCommand = new Command('gen')
   .description('generate an Obsidian vault from a local PDF')
   .argument('<pdf_path>', 'path to the local pdf file')
   .option('-v, --vault <vault_path>', 'destination obsidian vault')
-  .option('--graph-only', 'only export the graph.json file (import the json to scratchpad on brainlattice web to visualize)')
+  .option('--graph-only', 'only save the graph as a JSON file')
   .action(async (pdfPathRaw, options) => {
     try {
       const config = getConfig();
