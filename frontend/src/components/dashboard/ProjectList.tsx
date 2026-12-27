@@ -15,8 +15,10 @@ const STEP_NAMES: Record<string, string> = {
 
 function progressLine(p: Project): string {
   if (p.status === "uploading") return "Uploading";
+  // the only message the server sends says the job is waiting on a retry, so the step isn't moving
+  if (p.message) return sentenceCase(p.message);
   const step = p.step;
-  if (!step) return p.message ? sentenceCase(p.message) : "Processing";
+  if (!step) return "Processing";
   const name = STEP_NAMES[step.name];
   let line = `Step ${step.number} of ${step.of}${name ? `: ${name}` : ""}`;
   if (step.parts_done != null && step.parts_total) {
