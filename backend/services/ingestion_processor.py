@@ -1,10 +1,11 @@
-import os
 import re
 import json
 import asyncio
+import contextvars
 import logging
 import time
-from typing import Dict, Any, List, Optional, Tuple
+from concurrent.futures import ThreadPoolExecutor
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from core.errors import RETRYING_MESSAGE, describe_error, is_transient
 from core.llm_key import LLMKey, require_llm_key
@@ -18,6 +19,7 @@ from services.llm.seed_extractor import SeedExtractor
 from services.llm.chunk_extractor import ChunkExtractor
 from services.llm.orphan_link_service import OrphanLinkService
 from services.llm.concept_validator import ConceptValidator
+from services.llm.model_resolver import text_agent
 from services.graph.builder import GraphBuilder
 from services.graph.connector import GraphConnector
 from services.graph.node_filter import get_date_like_ids, filter_invalid_nodes
@@ -28,6 +30,16 @@ from db import models
 logger = logging.getLogger(__name__)
 
 EXTRACTION_STAT_KEYS = ("extraction_chunks", "failed_chunks")
+
+# one thread for all ingests: pymupdf can crash when used from several at once, and parallel embedding could run out of memory
+_heavy_thread = ThreadPoolExecutor(max_workers=1, thread_name_prefix="ingest-heavy")
+
+
+async def _run_heavy(step: Callable, *args) -> Any:
+    """runs a slow local step off the event loop, so the server keeps answering requests"""
+    # carries the job's log fields into the thread
+    context = contextvars.copy_context()
+    return await asyncio.get_running_loop().run_in_executor(_heavy_thread, context.run, step, *args)
 
 
 def extract_headers_for_seed(text: str) -> str:
@@ -69,7 +81,6 @@ class IngestionProcessor:
     async def process(self) -> Dict[str, Any]:
         """runs the full pipeline asynchronously"""
         db = SessionLocal()
-        temp_path = f"/tmp/{self.job_id}.pdf"
         self.timings = {}
         pipeline_start = time.time()
         project_id = None  # bound early so the except block can always read it
@@ -89,9 +100,8 @@ class IngestionProcessor:
 
             # download file from storage
             logger.info(f"downloading the pdf of project {project_id}")
-            file_bytes = self.storage.download_file(self.file_key)
+            file_bytes = await asyncio.to_thread(self.storage.download_file, self.file_key)
             self.jobs.update_progress(self.job_id, "processing", 20)
-            await asyncio.sleep(0.1) # yield to event loop
             
             if metadata.get("message"):
                 # a new attempt is running, so the previous attempt's retry notice no longer applies
@@ -131,13 +141,13 @@ class IngestionProcessor:
             else:
                 logger.info(f"file {db_file.id} already exists in project {project_id}, skipping duplicate creation.")
 
+            # another ingest can hold the heavy thread for minutes, too long to keep a transaction and its connection
+            db.commit()
+
             # parse pdf to markdown
             logger.info("parsing pdf...")
             parse_start = time.time()
-            with open(temp_path, "wb") as f:
-                f.write(file_bytes)
-            
-            markdown_content = self.pdf_service.extract_content(temp_path)
+            markdown_content = await _run_heavy(self.pdf_service.extract_content, file_bytes)
             
             if not markdown_content.strip():
                 raise ValueError("the PDF is empty. Please ensure it contains searchable text.")
@@ -146,20 +156,20 @@ class IngestionProcessor:
             db.commit()
             self.timings['pdf_parsing'] = time.time() - parse_start
             self.jobs.update_progress(self.job_id, "processing", 40)
-            await asyncio.sleep(0.1) # yield after heavy pdf parsing
 
             # chunk text and generate embeddings
             logger.info("chunking and embedding...")
             embed_start = time.time()
             chunks = self.splitter.split_text(markdown_content)
-            self._save_chunks(db, db_file.id, chunks)
+            await self._save_chunks(db, db_file.id, chunks)
             self.timings['chunking_and_embedding'] = time.time() - embed_start
             self.jobs.update_progress(self.job_id, "processing", 60)
-            await asyncio.sleep(0.1) # yield after heavy embeddings
 
             # extract conceptual graph (stateful windowing)
             logger.info("extracting conceptual graph...")
             extract_start = time.time()
+            # the first client for a provider loads its library, which takes seconds; the steps below then build theirs at once
+            await asyncio.to_thread(text_agent, llm)
             
             # check for cached results first
             cached_extraction = self.jobs.get_extraction_cache(self.job_id)
@@ -178,11 +188,10 @@ class IngestionProcessor:
                 
             self.timings['total_extraction'] = time.time() - extract_start
             self.jobs.update_progress(self.job_id, "processing", 80)
-            await asyncio.sleep(0.1)
             
             # resolve and merge concepts
             logger.info("resolving concepts...")
-            resolved_graph = self.builder.build(graph_data)
+            resolved_graph = await _run_heavy(self.builder.build, graph_data)
 
             # filter invalid nodes (date regex + llm validation)
             logger.info("filtering invalid concepts...")
@@ -197,7 +206,7 @@ class IngestionProcessor:
 
             # connectivity phase: ensure graph is a single connected component
             logger.info("connecting orphan components...")
-            connected_graph = self.connector.connect_orphans(filtered_graph)
+            connected_graph = await _run_heavy(self.connector.connect_orphans, filtered_graph)
 
             # fix degree-0 nodes
             logger.info("fixing degree-0 nodes...")
@@ -267,10 +276,8 @@ class IngestionProcessor:
             raise e
         finally:
             db.close()
-            if os.path.exists(temp_path):
-                os.remove(temp_path)
 
-    def _save_chunks(self, db, file_id, chunks) -> None:
+    async def _save_chunks(self, db, file_id, chunks) -> None:
         """embeds and stores chunks unless a previous attempt already saved this exact set"""
         chunk_texts = [c.page_content for c in chunks]
         chunk_filter = models.Chunk.file_id == file_id
@@ -282,12 +289,15 @@ class IngestionProcessor:
             logger.info(f"reusing {len(stored)} saved chunks for file {file_id}")
             return
 
-        vectors = self.embedder.get_embeddings(chunk_texts)
+        # same reason as before parsing: the wait for the heavy thread can be long
+        db.commit()
+        vectors = await _run_heavy(self.embedder.get_embeddings, chunk_texts)
 
         if stored:
             logger.warning(f"replacing {len(stored)} stale chunks for file {file_id}")
-            # same transaction as the insert, so a failed attempt never leaves a partial or mixed set
-            db.query(models.Chunk).filter(chunk_filter).delete(synchronize_session=False)
+        # even when none were stored above: another run of this job may have saved its own during the wait
+        # same transaction as the insert, so a failed attempt never leaves a partial or mixed set
+        db.query(models.Chunk).filter(chunk_filter).delete(synchronize_session=False)
 
         db.add_all([
             models.Chunk(

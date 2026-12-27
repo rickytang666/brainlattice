@@ -31,7 +31,7 @@ def main():
         sys.exit(1)
 
     print(f"parsing {pdf_path}...")
-    markdown_content = PDFService().extract_content(str(pdf_path))
+    markdown_content = PDFService().extract_content(pdf_path.read_bytes())
     
     output_path = pdf_path.with_suffix(".md")
     with open(output_path, "w") as f:
