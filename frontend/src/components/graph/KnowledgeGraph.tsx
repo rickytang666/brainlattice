@@ -92,6 +92,9 @@ const OPEN_R_EXTRA = 2;
 const MAX_LABELS = 30;
 const LABEL_MIN_DEGREE = 3;
 const ZOOM_ALL_LABELS = 2;
+// closer than this, a concept with one near neighbor or none becomes a giant dot
+const MAX_ZOOM = 2.5;
+const FRAME_PAD = 60;
 
 const endId = (end: string | ForceGraphNode) => (typeof end === "object" ? end.id : end);
 
@@ -306,9 +309,20 @@ export default function KnowledgeGraph({
     }
   };
 
+  // centers on a point and zooms until the given reach around it fits
+  const frame = useCallback((x: number, y: number, reachX: number, reachY: number, minZoom: number) => {
+    const box = containerRef.current;
+    if (!box || !fgRef.current) return;
+    // read from the page, since the size in state is a render behind when a note opens beside the graph
+    const fit = Math.min((box.clientWidth / 2 - FRAME_PAD) / reachX, (box.clientHeight / 2 - FRAME_PAD) / reachY);
+    fgRef.current.centerAt(x, y, 400);
+    fgRef.current.zoom(Math.max(minZoom, Math.min(MAX_ZOOM, fit)), 400);
+  }, [containerRef]);
+
   useImperativeHandle(ref, () => ({
     fit: () => {
-      fgRef.current?.zoomToFit(400, 46);
+      const box = fgRef.current?.getGraphBbox();
+      if (box) frame((box.x[0] + box.x[1]) / 2, (box.y[0] + box.y[1]) / 2, (box.x[1] - box.x[0]) / 2, (box.y[1] - box.y[0]) / 2, 0);
     },
   }));
 
@@ -322,18 +336,24 @@ export default function KnowledgeGraph({
     }
   }, []);
 
-  // focus on node when focusNodeId is set
+  // an opened concept is shown with its neighbors around it
   useEffect(() => {
-    if (!focusNodeId || !fgRef.current) return;
+    if (!focusNodeId) return;
     const node = graph.byId.get(focusNodeId);
     if (!node || node.x == null || node.y == null) return;
+    const { x, y } = node;
 
-    const zoomLevel = 5;
-    const duration = 400;
-    fgRef.current.centerAt(node.x, node.y, duration);
-    fgRef.current.zoom(zoomLevel, duration);
+    let reachX = 0, reachY = 0;
+    graph.neighbors.get(focusNodeId)?.forEach((id) => {
+      const near = graph.byId.get(id);
+      if (near?.x == null || near.y == null) return;
+      reachX = Math.max(reachX, Math.abs(near.x - x));
+      reachY = Math.max(reachY, Math.abs(near.y - y));
+    });
+    // never so far out that the concept itself is hard to see, even if a neighbor then falls outside
+    frame(x, y, reachX, reachY, 1);
     onFocusComplete?.();
-  }, [focusNodeId, graph, onFocusComplete]);
+  }, [focusNodeId, graph, onFocusComplete, frame]);
 
   return (
     <div
