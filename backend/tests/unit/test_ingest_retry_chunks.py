@@ -58,10 +58,12 @@ class FakeDB:
         self.project = models.Project(id=PROJECT_ID, status="processing")
         self.save_error = None
         self.needs_rollback = False
+        self.in_transaction = False
 
     def query(self, *entities):
         if self.needs_rollback:
             raise PendingRollbackError("roll back first")
+        self.in_transaction = True
         return FakeQuery(self, entities)
 
     def add(self, row):
@@ -76,7 +78,9 @@ class FakeDB:
         pass
 
     def commit(self):
-        if self.save_error:
+        self.in_transaction = False
+        # only saving the chunks fails, not the commits before it
+        if self.save_error and self.chunks:
             error, self.save_error = self.save_error, None
             self.needs_rollback = True
             raise error
@@ -184,20 +188,26 @@ def pipeline(monkeypatch):
     monkeypatch.setattr(ingestion_processor, "OrphanLinkService", FakeOrphans)
     monkeypatch.setattr(ingestion_processor, "GraphPersistenceService", FakePersistence)
 
-    def run(extraction_error=None, failed_chunks=0):
+    def run(extraction_error=None, failed_chunks=0, at_once=1):
         async def extract(self, text, llm):
             if extraction_error:
                 raise extraction_error
             return [], {"extraction_chunks": 1, "failed_chunks": failed_chunks}
 
         monkeypatch.setattr(ingestion_processor.IngestionProcessor, "_run_graph_extraction", extract)
-        processor = ingestion_processor.IngestionProcessor(
-            job_id=f"job-{uuid.uuid4()}",
-            file_key=FILE_KEY,
-            llm=LLMKey("anthropic", "test-key"),
-            retry_pending=True,
-        )
-        return asyncio.run(processor.process())
+
+        def process():
+            return ingestion_processor.IngestionProcessor(
+                job_id=f"job-{uuid.uuid4()}",
+                file_key=FILE_KEY,
+                llm=LLMKey("anthropic", "test-key"),
+                retry_pending=True,
+            ).process()
+
+        async def together():
+            return await asyncio.gather(*(process() for _ in range(at_once)))
+
+        return asyncio.run(process() if at_once == 1 else together())
 
     return db, jobs, run
 
@@ -335,3 +345,27 @@ class TestRetriedIngest:
 
         assert stored_texts(db) == expected_texts()
         assert {c.embedding_model for c in db.chunks} == {"local-model"}
+
+
+def test_two_runs_at_once_store_the_chunks_once(pipeline):
+    db, _, run = pipeline
+
+    run(at_once=2)
+
+    assert stored_texts(db) == expected_texts()
+    assert len(db.files) == 1
+
+
+@pytest.mark.parametrize(("owner", "step"), [(FakePDF, "extract_content"), (FakeEmbedder, "get_embeddings")])
+def test_no_transaction_stays_open_during_a_slow_step(pipeline, monkeypatch, owner, step):
+    db, _, run = pipeline
+    real, open_during = getattr(owner, step), []
+
+    def watched(*args):
+        open_during.append(db.in_transaction)
+        return real(*args)
+
+    monkeypatch.setattr(owner, step, watched)
+    run()
+
+    assert open_during == [False]

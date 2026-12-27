@@ -79,7 +79,5 @@ def extract_text_from_pdf(pdf_content: bytes) -> str:
 class PDFService:
     """service wrapper for pdf extraction"""
 
-    def extract_content(self, file_path: str) -> str:
-        """extract markdown from pdf file at path"""
-        with open(file_path, "rb") as f:
-            return extract_text_from_pdf(f.read())
+    def extract_content(self, pdf: bytes) -> str:
+        return extract_text_from_pdf(pdf)

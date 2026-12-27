@@ -5,7 +5,7 @@ from fastapi import APIRouter, HTTPException, Depends, Query
 from core.errors import to_http_error
 from core.dependencies import get_user_context, UserContext
 from core.auth import is_anonymous_id
-from core.llm_key import require_llm_key
+from core.llm_key import LLMKey, require_llm_key
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 from db.session import get_db
@@ -218,6 +218,13 @@ async def get_project_graph(
     except Exception as e:
         raise to_http_error(e, "graph get")
 
+def _build_note_service(llm: LLMKey):
+    # imported on first use, off the event loop: loading the ai libraries takes seconds on a fresh server
+    from services.llm.note_service import NodeNoteService
+
+    return NodeNoteService(llm)
+
+
 @router.get("/project/{project_id}/node/{concept_id}/note")
 async def get_node_note(
     project_id: str,
@@ -252,8 +259,7 @@ async def get_node_note(
             }
             
         # generate note (RAG always, no cache)
-        from services.llm.note_service import NodeNoteService
-        note_service = NodeNoteService(require_llm_key(context.llm))
+        note_service = await asyncio.to_thread(_build_note_service, require_llm_key(context.llm))
 
         # off the event loop: it runs the local embedding model and opens its own session
         (context_chunks,) = await asyncio.to_thread(note_service.prepare_contexts, project_id, [concept_id])
