@@ -128,7 +128,8 @@ export function ProjectList({ rows, loading, canUpload, onReplace, onDelete, ...
   const visible = rows.filter((p) => p.title.toLowerCase().includes(query.trim().toLowerCase()));
 
   return (
-    <section>
+    // leaves room for the last row's menu above the footer
+    <section className="pb-7">
       <div className="mb-3 flex items-center justify-between gap-4">
         <h2 className="text-[15px] font-semibold">Projects</h2>
         <label className="flex h-[30px] w-[220px] min-w-0 items-center gap-2 rounded-md border border-border bg-card px-2.5 text-muted-foreground focus-within:border-primary">

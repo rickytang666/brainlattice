@@ -40,7 +40,6 @@ function rejection(files: File[]): string | null {
 
 // resolves once processing has started; onProject reports the row the server made for it
 async function sendPdf(file: File, userId: string | null | undefined, onProject: (id: string) => void) {
-  // request pre-signed url and pre-allocate project
   const requestRes = await apiFetchWithLLMKey(
     `${API_BASE}/ingest/request-upload`,
     {
@@ -63,7 +62,6 @@ async function sendPdf(file: File, userId: string | null | undefined, onProject:
   });
   if (!uploadRes.ok) throw new Error("failed to upload file to processing engine");
 
-  // finalize and trigger worker
   const res = await apiFetchWithLLMKey(
     `${API_BASE}/ingest/finalize-upload`,
     {

@@ -8,7 +8,6 @@ export interface Project {
   id: string;
   title: string;
   status: string;
-  progress?: number;
   message?: string;
   created_at: string;
   concept_count?: number | null;

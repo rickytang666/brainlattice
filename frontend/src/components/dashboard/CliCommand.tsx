@@ -39,10 +39,8 @@ export function CliCommand({ className = "" }: { className?: string }) {
 
     if (!claimCopyCount()) return;
 
-    // instant local update
     setTotalDownloads((prev) => (prev !== null ? prev + 1 : 1));
 
-    // fire and forget tracking
     apiFetch(`${API_BASE}/stats/copy`, { method: "POST" }).catch((err) =>
       console.error("failed to track copy:", err),
     );
