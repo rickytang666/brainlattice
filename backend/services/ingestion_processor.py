@@ -7,7 +7,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
-from core.errors import RETRYING_MESSAGE, describe_error, is_transient
+from core.errors import EMPTY_PDF_MESSAGE, RETRYING_MESSAGE, describe_error, is_transient
 from core.llm_key import LLMKey, require_llm_key
 
 from services.storage_service import get_storage_service
@@ -150,7 +150,7 @@ class IngestionProcessor:
             markdown_content = await _run_heavy(self.pdf_service.extract_content, file_bytes)
             
             if not markdown_content.strip():
-                raise ValueError("the PDF is empty. Please ensure it contains searchable text.")
+                raise ValueError(EMPTY_PDF_MESSAGE)
                 
             db_file.content = markdown_content
             db.commit()
@@ -163,6 +163,8 @@ class IngestionProcessor:
             chunks = self.splitter.split_text(markdown_content)
             await self._save_chunks(db, db_file.id, chunks)
             self.timings['chunking_and_embedding'] = time.time() - embed_start
+            # before progress reaches 60, where the project list starts showing counts: a retry still holds the last attempt's
+            self.jobs.update_metadata(self.job_id, {"extraction_done": None})
             self.jobs.update_progress(self.job_id, "processing", 60)
 
             # extract conceptual graph (stateful windowing)
@@ -317,6 +319,10 @@ class IngestionProcessor:
     ) -> Tuple[List[Any], Dict[str, int]]:
         """runs per-chunk extraction (step 1 seed + step 2 map). returns graphs and chunk counts."""
 
+        extraction_chunks = create_extraction_chunks(text, chunk_size=8000, overlap=200)
+        # before the seed call, so the list shows 0 of the total while the seed is found
+        self._save_parts_done(0, len(extraction_chunks))
+
         # step 1: global seed from headers (h1/h2/h3)
         header_text = self._extract_headers(text)
         seed_ids: List[str] = []
@@ -332,16 +338,17 @@ class IngestionProcessor:
             except Exception as e:
                 logger.warning(f"seed extraction failed, continuing without seed: {describe_error(e)}")
 
-        # step 2: create extraction chunks (~8k chars) and extract from each
-        extraction_chunks = create_extraction_chunks(text, chunk_size=8000, overlap=200)
+        # step 2: extract from each chunk (~8k chars)
         logger.info(f"extracting graph from {len(extraction_chunks)} chunks...")
 
         chunk_extractor = ChunkExtractor(llm)
         sem = asyncio.Semaphore(5)  # limit concurrent provider calls
 
         failures: List[Exception] = []
+        done = 0
 
         async def extract_one(chunk_obj, idx: int):
+            nonlocal done
             async with sem:
                 logger.info(f"extracting chunk {idx + 1}/{len(extraction_chunks)}...")
                 try:
@@ -355,6 +362,9 @@ class IngestionProcessor:
                     )
                     failures.append(e)
                     return None
+                finally:
+                    done += 1
+                    self._save_parts_done(done, len(extraction_chunks))
 
         extracted_graphs = await asyncio.gather(
             *(
@@ -369,6 +379,14 @@ class IngestionProcessor:
 
         stats = {"extraction_chunks": len(extraction_chunks), "failed_chunks": len(failures)}
         return [g for g in extracted_graphs if g and g.nodes], stats
+
+    def _save_parts_done(self, done: int, total: int) -> None:
+        """progress the project list shows; a failed part counts as done"""
+        # called on the event loop, never from a thread: the write replaces the whole metadata, so a late one would undo newer values
+        try:
+            self.jobs.update_metadata(self.job_id, {"extraction_chunks": total, "extraction_done": done})
+        except Exception as e:
+            logger.warning(f"could not save extraction progress: {describe_error(e)}")
 
     def _extract_headers(self, text: str) -> str:
         """extracts h1/h2/h3 headers for seed extraction (regex)"""

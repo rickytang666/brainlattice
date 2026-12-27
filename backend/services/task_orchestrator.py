@@ -9,7 +9,7 @@ from services.job_service import get_job_service
 from services.queue_service import get_queue_service
 from core.auth import BYOK_FIELDS
 from core.config import get_settings
-from core.errors import UserFacingError
+from core.errors import QUEUE_FAILED_MESSAGE, UserFacingError
 from core.llm_key import LLMKey
 
 settings = get_settings()
@@ -18,8 +18,6 @@ logger = logging.getLogger(__name__)
 class ProjectNotFound(Exception):
     """the project doesn't exist or belongs to another user"""
 
-
-QUEUE_FAILED_MESSAGE = "the job couldn't be queued. try again shortly."
 
 # strong refs: the event loop holds only weak refs to tasks, so an unreferenced one can be collected mid-run
 _local_tasks: Set[asyncio.Task] = set()

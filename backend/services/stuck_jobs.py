@@ -9,7 +9,7 @@ from sqlalchemy import String, cast, exists, func, or_, text, update
 from sqlalchemy.orm import Session
 
 from core.config import get_settings
-from core.errors import UserFacingError
+from core.errors import INGEST_STOPPED_MESSAGE, UserFacingError
 from core.logger import log_job_failed, task_log_fields
 from db import models
 from db.session import SessionLocal
@@ -27,7 +27,6 @@ CHECK_EVERY_SECONDS = 300
 # cloud run can pause the server mid-check; postgres then drops the check, so its row locks can't block a user
 PAUSED_CHECK_LIMIT = "5s"
 
-INGEST_STOPPED_MESSAGE = "processing stopped before it finished. please try again."
 EXPORT_STOPPED_MESSAGE = "the export stopped before it finished. export again to continue from the notes already written."
 
 Project, Job = models.Project, models.Job

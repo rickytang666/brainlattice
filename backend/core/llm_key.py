@@ -2,7 +2,7 @@
 from dataclasses import dataclass, field
 from typing import Dict, Optional
 
-from core.errors import UserFacingError
+from core.errors import MISSING_KEY_MESSAGE, UserFacingError
 
 # the names clients send in X-LLM-Provider
 PROVIDERS = ("anthropic", "openai", "gemini", "openrouter")
@@ -34,5 +34,5 @@ def read_llm_key(provider: Optional[str], api_key: Optional[str]) -> Optional[LL
 
 def require_llm_key(llm: Optional[LLMKey]) -> LLMKey:
     if llm is None:
-        raise UserFacingError("an ai provider api key is required. add one in your settings.")
+        raise UserFacingError(MISSING_KEY_MESSAGE)
     return llm

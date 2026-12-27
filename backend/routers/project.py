@@ -1,18 +1,19 @@
 import asyncio
 import logging
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, HTTPException, Depends, Query
-from core.errors import to_http_error
+from core.errors import shown_failure_reason, to_http_error
 from core.dependencies import get_user_context, UserContext
 from core.auth import is_anonymous_id
 from core.llm_key import LLMKey, require_llm_key
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 from db.session import get_db
 from db import models
 from schemas.project import ProjectSaveRequest, ProjectSaveResponse, ProjectGetResponse, UpdateTitleRequest, ProjectTransferRequest, ProjectTransferResponse
 from services import project_deletion, stuck_jobs
-from services.job_service import get_job_service
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -59,6 +60,28 @@ async def save_project(
         db.rollback()
         raise to_http_error(e, "save")
 
+STEP_NAMES = ("reading_pdf", "finding_concepts", "linking_concepts")
+VAULT_STATES = {"pending": "exporting", "generating": "exporting", "complete": "ready", "failed": "failed"}
+
+
+def _step(job) -> dict:
+    """which of the three steps an ingest is on, from the progress it saves as it goes"""
+    number = 1 if job.progress < 60 else 2 if job.progress < 80 else 3
+    counted = number == 2 and job.parts_done is not None and job.parts_total is not None
+    return {
+        "number": number,
+        "of": len(STEP_NAMES),
+        "name": STEP_NAMES[number - 1],
+        "parts_done": int(job.parts_done) if counted else None,
+        "parts_total": int(job.parts_total) if counted else None,
+    }
+
+
+def _vault(export_status, failed_notes) -> dict:
+    state = VAULT_STATES.get(export_status, "not_exported")
+    return {"state": state, "failed_notes": int(failed_notes or 0) if state == "ready" else 0}
+
+
 @router.get("/projects/list")
 async def list_all_projects(
     db: Session = Depends(get_db),
@@ -67,15 +90,45 @@ async def list_all_projects(
     """list all projects for the caller, with live job progress"""
     stuck_jobs.check_in_background()
     try:
-        projects = db.query(models.Project).filter(
+        # clients poll this every 2 seconds, so it reads single values, never a whole json column, in at most 3 queries
+        metadata = models.Project.project_metadata
+        projects = db.query(
+            models.Project.id,
+            models.Project.title,
+            models.Project.status,
+            models.Project.created_at,
+            metadata["job_id"].astext.label("job_id"),
+            metadata["export"]["status"].astext.label("export_status"),
+            metadata["export"]["failed_notes"].astext.label("failed_notes"),
+        ).filter(
             models.Project.user_id == context.user_id
         ).order_by(models.Project.created_at.desc()).all()
+
+        job_ids = [p.job_id for p in projects if p.job_id and p.status in ("processing", "failed")]
+        jobs = {
+            job.id: job
+            for job in db.query(
+                models.Job.id,
+                models.Job.status,
+                models.Job.progress,
+                models.Job.job_metadata["message"].astext.label("message"),
+                models.Job.job_metadata["extraction_done"].astext.label("parts_done"),
+                models.Job.job_metadata["extraction_chunks"].astext.label("parts_total"),
+                models.Job.result["error"].astext.label("error"),
+            ).filter(models.Job.id.in_(job_ids)).all()
+        } if job_ids else {}
+
+        complete_ids = [p.id for p in projects if p.status == "complete"]
+        concept_counts = dict(
+            db.query(models.GraphNode.project_id, func.count())
+            .filter(models.GraphNode.project_id.in_(complete_ids))
+            .group_by(models.GraphNode.project_id)
+            .all()
+        ) if complete_ids else {}
+
         formatted = []
-        jobs = get_job_service()
-        
-        from datetime import datetime, timezone
         now = datetime.now(timezone.utc)
-        
+
         for p in projects:
             base_p = {
                 "id": str(p.id), 
@@ -83,21 +136,17 @@ async def list_all_projects(
                 "status": p.status, 
                 "created_at": p.created_at
             }
-            
+            job = jobs.get(p.job_id)
+
             if p.status == "processing":
-                metadata = p.project_metadata or {}
-                job_id = metadata.get("job_id")
-                
-                if job_id:
-                    job = jobs.get_job(job_id)
+                if p.job_id:
                     if job:
-                        base_p["progress"] = job.get("progress", 0)
-                        message = (job.get("metadata") or {}).get("message")
-                        if message:
-                            base_p["message"] = message
+                        base_p["progress"] = job.progress
+                        if job.message:
+                            base_p["message"] = job.message
                         
                         # job failed but the project row hasn't caught up yet
-                        if job.get("status") == "failed":
+                        if job.status == "failed":
                             base_p["status"] = "failed"
                 else:
                     # check if project is stale (pre-allocated but phase 3 never reached)
@@ -110,7 +159,15 @@ async def list_all_projects(
                             
                         if (now - p_created) > project_deletion.UPLOAD_WINDOW:
                             base_p["status"] = "failed"
-            
+
+            status = base_p["status"]
+            complete = status == "complete"
+            failed_job = job if job and job.status == "failed" else None
+            base_p["concept_count"] = concept_counts.get(p.id, 0) if complete else None
+            base_p["vault"] = _vault(p.export_status, p.failed_notes) if complete else None
+            base_p["step"] = _step(job) if status == "processing" and job else None
+            base_p["error"] = shown_failure_reason(failed_job and failed_job.error) if status == "failed" else None
+
             formatted.append(base_p)
             
         return formatted
