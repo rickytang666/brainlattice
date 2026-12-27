@@ -281,7 +281,6 @@ class TestBackgroundCheck:
             main.app.dependency_overrides, get_user_context, lambda: UserContext(user_id="u", is_anonymous=False)
         )
         monkeypatch.setattr("routers.ingest.get_job_service", LocalJobService)
-        monkeypatch.setattr("routers.project.get_job_service", LocalJobService)
 
         client = TestClient(main.app)
         started = time.monotonic()
