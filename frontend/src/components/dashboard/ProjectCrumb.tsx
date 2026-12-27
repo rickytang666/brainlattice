@@ -11,6 +11,8 @@ interface ProjectCrumbProps {
 function RenameField({ title, onDone }: { title: string; onDone: (title: string | null) => void }) {
   // Enter and Escape remove the field, and the blur that follows must not save again
   const done = useRef(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+  useEffect(() => inputRef.current?.focus(), []);
   const finish = (next: string | null) => {
     if (done.current) return;
     done.current = true;
@@ -19,11 +21,11 @@ function RenameField({ title, onDone }: { title: string; onDone: (title: string 
 
   return (
     <input
+      ref={inputRef}
       type="text"
       defaultValue={title}
       aria-label="Project title"
       className="min-w-0 flex-1 sm:flex-none sm:w-80 h-[30px] px-2 -mx-2 bg-card border border-primary rounded-md text-foreground font-[550] outline-none"
-      autoFocus
       onFocus={(e) => e.target.select()}
       onBlur={(e) => finish(e.target.value)}
       onKeyDown={(e) => {
