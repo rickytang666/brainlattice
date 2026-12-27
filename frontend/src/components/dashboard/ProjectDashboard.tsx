@@ -228,17 +228,13 @@ export default function ProjectDashboard({ crumbSlot }: { crumbSlot: HTMLElement
   }, [projectIdFromUrl, userId, isLoaded]);
 
   const handleRename = async (newTitle: string) => {
-    if (
-      !selectedProjectId ||
-      !newTitle.trim() ||
-      newTitle === currentProject?.title
-    ) {
-      return;
-    }
+    if (!currentProject || !newTitle.trim() || newTitle === currentProject.title) return;
+    // shown at once, so the old name doesn't come back while the save is on its way
+    setCurrentProject({ ...currentProject, title: newTitle });
 
     try {
       const res = await apiFetch(
-        `${API_BASE}/project/${selectedProjectId}/title`,
+        `${API_BASE}/project/${currentProject.id}/title`,
         {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
@@ -246,13 +242,11 @@ export default function ProjectDashboard({ crumbSlot }: { crumbSlot: HTMLElement
         },
         userId
       );
-      if (res.ok) {
-        if (currentProject) {
-          setCurrentProject({ ...currentProject, title: newTitle });
-        }
-      }
+      if (!res.ok) throw new Error(`rename failed: ${res.status}`);
     } catch (err) {
       console.error(err);
+      setCurrentProject(currentProject);
+      setError("Failed to rename project.");
     }
   };
 
