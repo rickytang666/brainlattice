@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { IconCheck, IconCopy } from "@tabler/icons-react";
-import { API_BASE, CLI_COPY_COUNTED_KEY, apiFetch } from "../../config";
+import { API_BASE, CLI_COPY_COUNTED_KEY, DOWNLOADS_KEY, apiFetch } from "../../config";
+import { readStored, writeStored } from "../../safeStorage";
 
 const COMMAND = "npm i -g brainlattice";
 
@@ -15,16 +16,25 @@ function claimCopyCount(): boolean {
   return true;
 }
 
+// the last count the server sent, shown while it wakes up
+function savedDownloads(): number | null {
+  const total = Number(readStored(DOWNLOADS_KEY));
+  return Number.isSafeInteger(total) && total > 0 ? total : null;
+}
+
 export function CliCommand({ className = "" }: { className?: string }) {
   const [copied, setCopied] = useState(false);
-  const [totalDownloads, setTotalDownloads] = useState<number | null>(null);
+  const [totalDownloads, setTotalDownloads] = useState(savedDownloads);
 
   useEffect(() => {
     const fetchStats = async () => {
       try {
         const res = await apiFetch(`${API_BASE}/stats/downloads`);
         const data = await res.json();
-        if (data && typeof data.total === "number") setTotalDownloads(data.total);
+        if (data && typeof data.total === "number") {
+          setTotalDownloads(data.total);
+          writeStored(DOWNLOADS_KEY, String(data.total));
+        }
       } catch (err) {
         console.error("failed to fetch download stats:", err);
       }
