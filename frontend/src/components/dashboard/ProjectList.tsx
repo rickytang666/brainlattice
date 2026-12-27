@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { IconAlertCircle, IconCircleCheck, IconDots, IconLoader2, IconSearch } from "@tabler/icons-react";
 import type { Project } from "../../hooks/useProjectList";
+import { ErrorMessage, LoadingMessage } from "../Message";
 import { sentenceCase } from "../../sentenceCase";
 
 const ROW =
@@ -53,19 +54,14 @@ export function ListStatus({ slow, loadFailed, retrying, retry }: ListStatusProp
   // checked first, so the button keeps keyboard focus during a retry
   if (loadFailed) {
     return (
-      <div className="flex items-center gap-3 px-2 py-2 text-muted-foreground">
-        <span role="alert">Couldn't load your projects.</span>
-        <button onClick={retry} className="font-medium text-foreground underline underline-offset-[3px]">
-          {retrying ? "Trying..." : "Try again"}
-        </button>
-      </div>
+      <ErrorMessage className="px-2 py-2" action={retrying ? "Trying..." : "Try again"} onAction={retry}>
+        Couldn't load your projects.
+      </ErrorMessage>
     );
   }
   if (slow) {
     return (
-      <p role="status" className="px-2 py-2 text-muted-foreground">
-        Waking the server, this can take a few seconds.
-      </p>
+      <LoadingMessage className="px-2 py-2">Waking the server, this can take a few seconds.</LoadingMessage>
     );
   }
   return null;
@@ -212,9 +208,7 @@ export function ProjectList({ rows, loading, canUpload, onReplace, onDelete, ...
               )}
               {!complete && !failed && <p className="text-primary">{progressLine(p)}</p>}
               {deleteError?.id === p.id && (
-                <p role="alert" className="text-destructive">
-                  {deleteError.reason}
-                </p>
+                <ErrorMessage>{deleteError.reason}</ErrorMessage>
               )}
             </div>
 

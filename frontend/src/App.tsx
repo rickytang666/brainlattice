@@ -47,7 +47,7 @@ function App() {
 
       <main className="flex-1 w-full relative">
         <Routes>
-          <Route path="/examples/:exampleId" element={<ExampleGraph />} />
+          <Route path="/examples/:exampleId" element={<ExampleGraph crumbSlot={crumbSlot} />} />
           <Route path="/scratchpad" element={<OldExampleRedirect />} />
           <Route path="/cli-auth" element={<CliAuthRoute />} />
           <Route path="/" element={<LandingPage />} />

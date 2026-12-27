@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { X, Key, Eye, EyeOff, TriangleAlert } from "lucide-react";
+import { IconAlertTriangle, IconEye, IconEyeOff, IconX } from "@tabler/icons-react";
 import { ProviderSelect } from "./ProviderSelect";
 import { cleanKey, keyMismatch, providerInfo, readLLMKey, saveLLMKey } from "../../llmKey";
 
@@ -36,34 +36,31 @@ function ConfigForm({ onClose, onConfigSaved }: ConfigFormProps) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm">
-      <div className="bg-card border border-border rounded-xl w-full max-w-md shadow-2xl shadow-black/20 overflow-hidden">
-        <div className="flex items-center justify-between p-4 border-b border-border">
-          <div className="flex items-center gap-2 text-primary">
-            <Key className="w-4 h-4" />
-            <h3 className="font-semibold text-base">API configuration</h3>
-          </div>
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[color-mix(in_srgb,var(--background)_88%,transparent)]">
+      <div className="bg-card border border-border rounded-lg w-full max-w-md">
+        <div className="flex items-center justify-between py-2.5 pl-5 pr-3 border-b border-border">
+          <h3 className="text-[15px] font-semibold">API configuration</h3>
           <button
             onClick={onClose}
             aria-label="Close"
-            className="p-1 text-muted-foreground hover:text-destructive transition-colors rounded"
+            className="flex items-center justify-center w-[30px] h-[30px] rounded-md text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
           >
-            <X className="w-4 h-4" />
+            <IconX className="w-4 h-4" stroke={1.75} />
           </button>
         </div>
-        <div className="p-6">
-          <span id={`${id}-provider`} className="block text-sm font-medium text-foreground mb-2">
+        <div className="p-5">
+          <span id={`${id}-provider`} className="block font-medium mb-1.5">
             Provider
           </span>
           <ProviderSelect value={provider} onChange={setProvider} labelId={`${id}-provider`} />
-          <div className="flex items-center justify-between text-sm font-medium text-foreground mb-2 mt-4">
-            <label htmlFor={`${id}-key`}>API key</label>
+          <div className="flex items-center justify-between mb-1.5 mt-4">
+            <label htmlFor={`${id}-key`} className="font-medium">API key</label>
             {info && (
               <a
                 href={info.keysUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-xs font-normal text-primary hover:underline"
+                className="text-primary hover:underline"
               >
                 Get a key
               </a>
@@ -78,7 +75,7 @@ function ConfigForm({ onClose, onConfigSaved }: ConfigFormProps) {
               placeholder={info?.placeholder}
               autoComplete="off"
               aria-describedby={`${id}-hint`}
-              className="w-full bg-background border border-border rounded-lg px-3 py-2 pr-10 text-sm text-foreground focus:outline-none focus:border-primary transition-colors font-mono"
+              className="w-full h-[30px] bg-card border border-border rounded-md pl-2.5 pr-9 font-mono text-[13px] text-foreground placeholder:text-muted-foreground outline-none focus:border-primary"
               onKeyDown={(e) => {
                 if (e.key === "Enter") handleSave();
                 if (e.key === "Escape") onClose();
@@ -87,40 +84,40 @@ function ConfigForm({ onClose, onConfigSaved }: ConfigFormProps) {
             <button
               type="button"
               onClick={() => setShowKey((v) => !v)}
-              className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-muted-foreground hover:text-foreground transition-colors"
+              className="absolute right-0 top-0 flex items-center justify-center w-[30px] h-[30px] text-muted-foreground hover:text-foreground transition-colors"
               title={showKey ? "Hide" : "Show"}
             >
-              {showKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              {showKey ? <IconEyeOff className="w-4 h-4" stroke={1.75} /> : <IconEye className="w-4 h-4" stroke={1.75} />}
             </button>
           </div>
-          <div id={`${id}-hint`} role="status" className="text-xs leading-relaxed">
+          <div id={`${id}-hint`} role="status">
             {(warning || needsProvider) && (
-              <p className="flex gap-1.5 mt-2 text-foreground">
-                <TriangleAlert className="w-3.5 h-3.5 mt-0.5 shrink-0" />
+              <p className="flex gap-1.5 mt-2">
+                <IconAlertTriangle className="w-4 h-4 mt-0.5 shrink-0" stroke={1.75} />
                 {needsProvider ? "Choose the provider this key is from." : warning}
               </p>
             )}
           </div>
-          <p className="text-xs text-muted-foreground mt-4 mb-6 leading-relaxed">
+          <p className="text-muted-foreground mt-4 mb-5">
             Your API key is stored in your browser and sent to our server only
             when you upload a PDF, open a note or export. It is kept there
             only while a job runs.{" "}
-            <span className="text-foreground font-medium tracking-wide">
+            <span className="text-foreground font-medium">
               Clearing your browser cache will remove this key and your
               anonymous project history.
             </span>
           </p>
-          <div className="flex justify-end gap-3">
+          <div className="flex justify-end gap-2">
             <button
               onClick={onClose}
-              className="px-4 py-2 rounded-lg text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
+              className="h-[30px] px-3 rounded-md font-medium text-muted-foreground hover:text-foreground transition-colors"
             >
               Cancel
             </button>
             <button
               onClick={handleSave}
               disabled={needsProvider}
-              className="px-4 py-2 bg-primary hover:bg-primary/80 disabled:opacity-50 disabled:pointer-events-none text-primary-foreground rounded-lg text-sm font-bold transition-colors shadow-lg shadow-primary/20"
+              className="h-[30px] px-3 rounded-md bg-primary font-medium text-primary-foreground transition-colors hover:bg-[color-mix(in_srgb,var(--primary)_88%,var(--foreground))] disabled:bg-muted disabled:text-muted-foreground disabled:cursor-not-allowed"
             >
               Save key
             </button>

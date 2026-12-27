@@ -3,7 +3,6 @@ import { createPortal } from "react-dom";
 import { SPOTLIGHT_DISMISSED_KEY } from "../config";
 
 const PAGE_GAP = 24;
-const POINTER_HALF_WIDTH = 8;
 
 interface KeysSpotlightProps {
   targetSelector: string;
@@ -66,13 +65,13 @@ export function KeysSpotlight({ targetSelector, onDismiss }: KeysSpotlightProps)
 
       {/* highlight cut out */}
       <div
-        className="fixed z-[201] rounded-[10px] pointer-events-none transition-all duration-300"
+        className="fixed z-[201] rounded-lg pointer-events-none"
         style={{
           top: rect.top - 6,
           left: rect.left - 6,
           width: rect.width + 12,
           height: rect.height + 12,
-          boxShadow: "0 0 0 9999px rgba(0,0,0,0.6)",
+          boxShadow: "0 0 0 9999px color-mix(in srgb, var(--background) 60%, transparent)",
         }}
       >
         <div 
@@ -83,7 +82,7 @@ export function KeysSpotlight({ targetSelector, onDismiss }: KeysSpotlightProps)
 
       {/* ring */}
       <div
-        className="fixed z-[201] rounded-[10px] border-2 border-primary/50 pointer-events-none"
+        className="fixed z-[201] rounded-lg border border-primary pointer-events-none"
         style={{
           top: rect.top - 6,
           left: rect.left - 6,
@@ -94,34 +93,25 @@ export function KeysSpotlight({ targetSelector, onDismiss }: KeysSpotlightProps)
 
       {/* tool tip card */}
       <div
-        className="fixed z-[202] pointer-events-auto flex flex-col animate-in fade-in slide-in-from-top-2 duration-500"
-        style={{ top: rect.bottom + 16, left: cardLeft, width: cardWidth }}
+        className="fixed z-[202] bg-card border border-border rounded-lg p-4"
+        style={{ top: rect.bottom + 14, left: cardLeft, width: cardWidth }}
       >
-        {/* pointer triangle element */}
-        <div
-          className="w-0 h-0 border-l-[8px] border-r-[8px] border-b-[8px] border-l-transparent border-r-transparent border-b-primary relative top-[1px]"
-          style={{ marginLeft: targetCenter - cardLeft - POINTER_HALF_WIDTH }}
-        />
-        
-        {/* content */}
-        <div className="bg-card border-2 border-primary/50 rounded-xl shadow-2xl p-4">
-          <p className="text-xs leading-relaxed mb-4">
-            You'll need an API key to start processing documents. Bring one from Anthropic, OpenAI, Gemini or OpenRouter.
-          </p>
-          <div className="flex justify-end gap-2">
-            <button
-              onClick={dismiss}
-              className="text-xs font-medium text-muted-foreground hover:text-foreground px-3 py-1.5 rounded-md transition-colors"
-            >
-              Skip
-            </button>
-            <button
-              onClick={handleClickThrough}
-              className="text-xs font-medium bg-primary text-primary-foreground hover:brightness-110 px-3 py-1.5 rounded-md transition-colors shadow-sm"
-            >
-              Add key
-            </button>
-          </div>
+        <p className="mb-4">
+          You'll need an API key to start processing documents. Bring one from Anthropic, OpenAI, Gemini or OpenRouter.
+        </p>
+        <div className="flex justify-end gap-2">
+          <button
+            onClick={dismiss}
+            className="h-[30px] px-3 rounded-md font-medium text-muted-foreground hover:text-foreground transition-colors"
+          >
+            Skip
+          </button>
+          <button
+            onClick={handleClickThrough}
+            className="h-[30px] px-3 rounded-md bg-primary font-medium text-primary-foreground transition-colors hover:bg-[color-mix(in_srgb,var(--primary)_88%,var(--foreground))]"
+          >
+            Add key
+          </button>
         </div>
       </div>
     </>,

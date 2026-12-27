@@ -15,6 +15,9 @@ interface ExportStatus {
   download_url?: string;
 }
 
+const GROUP = "[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-muted-foreground";
+const ITEM = "flex items-center gap-2 px-2 py-1.5 rounded-md cursor-pointer text-foreground aria-selected:bg-muted data-[disabled=true]:cursor-default data-[disabled=true]:text-muted-foreground";
+
 // cmdk's own filter matches scattered letters, so typing "delete" would select the export command
 function matchesEveryWord(value: string, search: string): number {
   const words = search.toLowerCase().match(/[a-z]+/g);
@@ -47,13 +50,9 @@ export function ProjectCommandPalette({
   const inputRef = useRef<HTMLInputElement>(null);
   const [searchValue, setSearchValue] = useState("");
 
-  // focus input and clear search when open
   useEffect(() => {
     if (!open) return;
-    const timeoutId = setTimeout(() => {
-      setSearchValue("");
-      inputRef.current?.focus();
-    }, 50);
+    const timeoutId = setTimeout(() => inputRef.current?.focus(), 50);
     return () => clearTimeout(timeoutId);
   }, [open]);
 
@@ -62,6 +61,8 @@ export function ProjectCommandPalette({
     const down = (e: KeyboardEvent) => {
       if (e.key === "k" && (e.metaKey || e.ctrlKey)) {
         e.preventDefault();
+        // in the same render as the opening, so the last search never shows
+        if (!open) setSearchValue("");
         setOpen(!open);
       }
       if (e.key === "Escape" && open) {
@@ -74,34 +75,36 @@ export function ProjectCommandPalette({
     return () => document.removeEventListener("keydown", down);
   }, [open, setOpen]);
 
+  if (!open) return null;
+
   return (
-    <div className={`fixed inset-0 z-[200] flex items-center justify-center p-4 transition-all duration-300 ${open ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"}`}>
+    <div className="fixed inset-0 z-[200] flex items-center justify-center p-4">
       {/* backdrop */}
       <div 
-        className="absolute inset-0 bg-background/50 backdrop-blur-sm"
+        className="absolute inset-0 bg-[color-mix(in_srgb,var(--background)_88%,transparent)]"
         onClick={() => setOpen(false)}
       />
       
       {/* command palette */}
-      <div className={`relative w-full max-w-lg overflow-hidden rounded-xl border border-border shadow-2xl bg-card transition-all duration-300 ${open ? "translate-y-0 scale-100" : "-translate-y-8 scale-95"}`}>
+      <div className="relative w-full max-w-lg overflow-hidden rounded-lg border border-border bg-card">
         <Command label="Command menu" filter={matchesEveryWord} className="w-full flex flex-col">
           <Command.Input 
             ref={inputRef}
             value={searchValue}
             onValueChange={setSearchValue}
             placeholder="Type a command or search..." 
-            className="w-full px-4 py-4 text-base bg-transparent border-b border-border text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-0"
+            className="w-full h-11 px-3.5 bg-transparent border-b border-border text-foreground placeholder:text-muted-foreground outline-none"
           />
-          <Command.List className="max-h-[300px] overflow-y-auto p-2 scrollbar-thin">
-            <Command.Empty className="p-6 text-center text-sm text-muted-foreground">
-              No results found :(
+          <Command.List className="max-h-[300px] overflow-y-auto p-2">
+            <Command.Empty className="px-2 py-3 text-muted-foreground">
+              No commands match.
             </Command.Empty>
 
             {/* search only looks at the value, so it needs every word of the visible label */}
-            <Command.Group heading="Navigation" className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground">
+            <Command.Group heading="Navigation" className={GROUP}>
               <Command.Item 
                 onSelect={() => { onHome(); setOpen(false); }}
-                className="flex items-center gap-2 px-2 py-2 text-sm rounded-md cursor-pointer text-foreground aria-selected:bg-muted aria-selected:text-foreground transition-colors"
+                className={ITEM}
                 value="back to home dashboard return"
               >
                 <IconArrowLeft className="w-4 h-4 text-muted-foreground" />
@@ -114,7 +117,7 @@ export function ProjectCommandPalette({
                   // slight delay to allow palette to close before focusing another input
                   setTimeout(onFocusSearch, 50);
                 }}
-                className="flex items-center gap-2 px-2 py-2 text-sm rounded-md cursor-pointer text-foreground aria-selected:bg-muted aria-selected:text-foreground transition-colors"
+                className={ITEM}
                 value="find a concept search graph nodes focus"
               >
                 <IconSearch className="w-4 h-4 text-muted-foreground" />
@@ -122,10 +125,10 @@ export function ProjectCommandPalette({
               </Command.Item>
             </Command.Group>
 
-            <Command.Group heading="Project actions" className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground mt-2">
+            <Command.Group heading="Project actions" className={`${GROUP} mt-2`}>
               <Command.Item 
                 onSelect={() => { onRename(); setOpen(false); }}
-                className="flex items-center gap-2 px-2 py-2 text-sm rounded-md cursor-pointer text-foreground aria-selected:bg-muted aria-selected:text-foreground transition-colors"
+                className={ITEM}
                 value="rename project edit title"
               >
                 <IconPencil className="w-4 h-4 text-muted-foreground" />
@@ -133,7 +136,7 @@ export function ProjectCommandPalette({
               </Command.Item>
             </Command.Group>
 
-            <Command.Group heading="Integrations" className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground mt-2">
+            <Command.Group heading="Integrations" className={`${GROUP} mt-2`}>
               <Command.Item 
                 onSelect={() => { 
                   if (!exportLoading && exportStatus?.status !== "generating") {
@@ -142,11 +145,7 @@ export function ProjectCommandPalette({
                   }
                 }}
                 disabled={exportLoading || exportStatus?.status === "generating"}
-                className={`flex items-center gap-2 px-2 py-2 text-sm rounded-md cursor-pointer transition-colors ${
-                  exportLoading || exportStatus?.status === "generating" 
-                  ? "opacity-50 pointer-events-none text-muted-foreground" 
-                  : "text-foreground aria-selected:bg-muted aria-selected:text-foreground"
-                }`}
+                className={ITEM}
                 value="export to obsidian update updating generating vault sync trigger"
               >
                 <ObsidianLogo className="w-4 h-4 text-obsidian" />
@@ -163,7 +162,7 @@ export function ProjectCommandPalette({
               {exportStatus?.download_url && (
                 <Command.Item 
                   onSelect={() => { onDownload(); setOpen(false); }}
-                  className="flex items-center gap-2 px-2 py-2 text-sm rounded-md cursor-pointer text-foreground aria-selected:bg-muted aria-selected:text-foreground transition-colors"
+                  className={ITEM}
                   value="download obsidian vault zip save local"
                 >
                   <IconDownload className="w-4 h-4 text-muted-foreground" />
