@@ -15,6 +15,8 @@ import { ListStatus, ProjectList } from "./ProjectList";
 const MAX_PDF_BYTES = 25 * 1024 * 1024;
 const KEPT_FAILED_PROJECT =
   "Your new upload started, but the failed project wasn't removed. You can delete it from its menu.";
+// each delete holds a database connection while its files are removed
+const DELETES_AT_ONCE = 3;
 const EXAMPLE_LINK = "text-foreground underline decoration-logo underline-offset-4";
 
 // an error whose message is written for the user, unlike a failed fetch
@@ -164,6 +166,8 @@ function usePdfUpload(
   setPending: (pending: PendingUpload | null) => void,
 ) {
   const [notice, setNotice] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<ReadonlySet<string>>(new Set());
+  const [deleteErrors, setDeleteErrors] = useState<Record<string, string>>({});
 
   // returns what went wrong, or null once the project is gone
   const deleteProject = async (id: string): Promise<string | null> => {
@@ -176,6 +180,28 @@ function usePdfUpload(
       console.error(err);
       return "Couldn't reach the server. Refresh to see whether the project was deleted.";
     }
+  };
+
+  // returns whether every project is gone
+  const deleteProjects = async (ids: string[]): Promise<boolean> => {
+    setDeleteErrors({});
+    // all marked at once, so one that is still waiting its turn can't be opened or deleted again
+    setDeleting((current) => new Set([...current, ...ids]));
+    const waiting = [...ids];
+    let allDeleted = true;
+    const deleteNext = async () => {
+      for (let id = waiting.shift(); id; id = waiting.shift()) {
+        const done = id;
+        const reason = await deleteProject(done);
+        if (reason) {
+          allDeleted = false;
+          setDeleteErrors((errors) => ({ ...errors, [done]: reason }));
+        }
+        setDeleting((current) => new Set([...current].filter((other) => other !== done)));
+      }
+    };
+    await Promise.all(Array.from({ length: DELETES_AT_ONCE }, deleteNext));
+    return allDeleted;
   };
 
   // replaces a failed project only when a list fetched after the new upload started still says it failed
@@ -204,17 +230,17 @@ function usePdfUpload(
     if (!replaces) return;
     const stillFailed = fresh?.find((p) => p.id === replaces)?.status === "failed";
     if (fresh && !stillFailed) return;
-    if (!fresh || (await deleteProject(replaces)) !== null) setNotice(KEPT_FAILED_PROJECT);
+    if (!fresh || !(await deleteProjects([replaces]))) setNotice(KEPT_FAILED_PROJECT);
   };
 
-  return { notice, upload, deleteProject };
+  return { notice, upload, deleting, deleteErrors, deleteProjects };
 }
 
 export default function LandingPage() {
   const [pending, setPending] = useState<PendingUpload | null>(null);
   const list = useProjectList(pending !== null);
   const { userId, isLoaded, projects, stale, status } = list;
-  const { notice, upload, deleteProject } = usePdfUpload(list, pending, setPending);
+  const { notice, upload, deleting, deleteErrors, deleteProjects } = usePdfUpload(list, pending, setPending);
   const [sessionIdAtOpen] = useState(peekSessionId);
   const fileInput = useRef<HTMLInputElement>(null);
   // the failed project the open file picker is for; only the input's change handler reads it
@@ -268,7 +294,9 @@ export default function LandingPage() {
           stale={stale}
           canUpload={canUpload}
           onReplace={openPicker}
-          onDelete={deleteProject}
+          deleting={deleting}
+          deleteErrors={deleteErrors}
+          onDelete={deleteProjects}
           {...status}
         />
       )}
