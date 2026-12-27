@@ -49,17 +49,15 @@ export function useProjectList(uploading: boolean) {
     // replies can arrive out of order, and an old one must not replace a newer list
     const isOutdated = () => request < requests.current.shown;
     const id = userId ?? getSessionId();
+    // read before the request, since the saved session id is removed once the projects have moved
+    const transferPending = awaitsTransfer(userId, peekSessionId(), readHint());
     try {
       const res = await apiFetch(`${API_BASE}/projects/list`, undefined, userId);
       if (!res.ok) throw new Error(`http error! status: ${res.status}`);
       const data: Project[] = await res.json();
       if (isOutdated()) return null;
       requests.current.shown = request;
-      if (
-        data.length === 0 &&
-        transferPolls.current < TRANSFER_POLLS &&
-        awaitsTransfer(userId, peekSessionId(), readHint())
-      ) {
+      if (data.length === 0 && transferPolls.current < TRANSFER_POLLS && transferPending) {
         transferPolls.current++;
         keepPolling.current = true;
         return null;
