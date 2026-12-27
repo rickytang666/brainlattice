@@ -48,7 +48,6 @@ export function useProjectList(uploading: boolean) {
     const request = ++requests.current.sent;
     // replies can arrive out of order, and an old one must not replace a newer list
     const isOutdated = () => request < requests.current.shown;
-    const id = userId ?? getSessionId();
     // read before the request, since the saved session id is removed once the projects have moved
     const transferPending = awaitsTransfer(userId, peekSessionId(), readHint());
     try {
@@ -63,7 +62,6 @@ export function useProjectList(uploading: boolean) {
         keepPolling.current = true;
         return null;
       }
-      writeHint({ id, some: data.length > 0 });
       keepPolling.current = data.some((p) => p.status === "processing" || p.vault?.state === "exporting");
       setLoaded({ who, projects: data });
       setFailedFor((failed) => (failed === who ? null : failed));
@@ -84,6 +82,12 @@ export function useProjectList(uploading: boolean) {
     }, 2000);
     return () => clearInterval(interval);
   }, [refresh, who, uploading]);
+
+  // follows the shown list, so deleting the last project counts too
+  useEffect(() => {
+    if (!loaded || loaded.who !== who) return;
+    writeHint({ id: userId ?? getSessionId(), some: loaded.projects.length > 0 });
+  }, [loaded, who, userId]);
 
   const waiting = who !== null && projects === null && !loadFailed;
   useEffect(() => {
