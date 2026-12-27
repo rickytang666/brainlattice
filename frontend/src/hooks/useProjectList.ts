@@ -31,7 +31,7 @@ export function useProjectList(uploading: boolean) {
   const currentId = isLoaded ? (userId ?? peekSessionId()) : null;
 
   // kept with the id the request was sent for, so rows are never shown or saved under another id
-  const [loaded, setLoaded] = useState<SavedList | null>(null);
+  const [loaded, setLoaded] = useState<(SavedList & { reply: number }) | null>(null);
   const [saved] = useState(readSaved);
   const [failedFor, setFailedFor] = useState<string | null>(null);
   const [retrying, setRetrying] = useState(false);
@@ -70,7 +70,7 @@ export function useProjectList(uploading: boolean) {
         return null;
       }
       keepPolling.current = data.some((p) => p.status === "processing" || p.vault?.state === "exporting");
-      setLoaded({ id, projects: data });
+      setLoaded({ id, projects: data, reply: request });
       setFailedFor((failed) => (failed === id ? null : failed));
       return data;
     } catch (err) {
@@ -90,9 +90,12 @@ export function useProjectList(uploading: boolean) {
     return () => clearInterval(interval);
   }, [refresh, isLoaded, uploading]);
 
-  // follows the shown list, so deleting the last project counts too
+  // only a reply is written whole; a delete edits the saved list by id, so an older list here can't undo a newer one
+  const writtenReply = useRef(0);
   useEffect(() => {
-    if (loaded && loaded.id === currentId) writeSaved(loaded);
+    if (!loaded || loaded.id !== currentId || writtenReply.current === loaded.reply) return;
+    writtenReply.current = loaded.reply;
+    writeSaved(loaded);
   }, [loaded, currentId]);
 
   const waiting = isLoaded && fresh === null && !loadFailed;
