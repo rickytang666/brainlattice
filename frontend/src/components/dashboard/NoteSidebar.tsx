@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { memo, useState, useEffect, useMemo } from "react";
 
 function decodeConceptId(id: string | null): string | null {
   if (!id) return null;
@@ -33,7 +33,7 @@ interface NoteSidebarProps {
   onNodeSelect?: (id: string) => void;
 }
 
-export default function NoteSidebar({
+function NoteSidebar({
   projectId,
   conceptId,
   aliases = [],
@@ -313,3 +313,5 @@ export default function NoteSidebar({
     </div>
   );
 }
+
+export default memo(NoteSidebar);

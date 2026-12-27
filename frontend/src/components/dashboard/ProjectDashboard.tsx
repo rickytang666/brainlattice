@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { useParams, useNavigate } from "react-router-dom";
 import KnowledgeGraph, { type KnowledgeGraphHandle } from "../graph/KnowledgeGraph";
@@ -250,6 +250,24 @@ export default function ProjectDashboard({ crumbSlot }: { crumbSlot: HTMLElement
     }
   };
 
+  // the note's props keep their identity, so typing in the search doesn't parse the note again
+  const nodeIdsByLowercase = useMemo(
+    () => (projectGraph ? new Map(projectGraph.nodes.map((n) => [n.id.toLowerCase(), n.id])) : undefined),
+    [projectGraph],
+  );
+  const noteAliases = useMemo(
+    () => projectGraph?.nodes.find((n) => n.id === selectedNodeId)?.aliases ?? [],
+    [projectGraph, selectedNodeId],
+  );
+  const closeNote = useCallback(() => {
+    setSelectedNodeId(null);
+    focusNext(() => fitButtonRef.current);
+  }, []);
+  const showGraph = useCallback(() => {
+    setNoteHidden(true);
+    focusNext(() => backButtonRef.current);
+  }, []);
+
   const exporting = exportStatus?.status === "generating" || exportStatus?.status === "pending";
   const vaultLabel = exporting
     ? (exportStatus?.download_url ? "Updating" : `Generating ${exportStatus?.progress || 0}%`)
@@ -401,23 +419,10 @@ export default function ProjectDashboard({ crumbSlot }: { crumbSlot: HTMLElement
               <NoteSidebar
                 projectId={selectedProjectId}
                 conceptId={selectedNodeId}
-                aliases={
-                  projectGraph?.nodes.find((n) => n.id === selectedNodeId)
-                    ?.aliases ?? []
-                }
-                nodeIdsByLowercase={
-                  projectGraph
-                    ? new Map(projectGraph.nodes.map((n) => [n.id.toLowerCase(), n.id]))
-                    : undefined
-                }
-                onClose={() => {
-                  setSelectedNodeId(null);
-                  focusNext(() => fitButtonRef.current);
-                }}
-                onShowGraph={() => {
-                  setNoteHidden(true);
-                  focusNext(() => backButtonRef.current);
-                }}
+                aliases={noteAliases}
+                nodeIdsByLowercase={nodeIdsByLowercase}
+                onClose={closeNote}
+                onShowGraph={showGraph}
                 onNodeSelect={openConcept}
               />
             </aside>
