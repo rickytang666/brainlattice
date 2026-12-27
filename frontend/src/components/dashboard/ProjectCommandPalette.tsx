@@ -146,11 +146,11 @@ export function ProjectCommandPalette({
                 className={`flex items-center gap-2 px-2 py-2 text-sm rounded-md cursor-pointer transition-colors ${
                   exportLoading || exportStatus?.status === "generating" 
                   ? "opacity-50 pointer-events-none text-muted-foreground" 
-                  : "text-foreground aria-selected:bg-muted aria-selected:text-obsidian"
+                  : "text-foreground aria-selected:bg-muted aria-selected:text-foreground"
                 }`}
                 value="export to obsidian update updating generating vault sync trigger"
               >
-                <ObsidianLogo className="w-4 h-4" />
+                <ObsidianLogo className="w-4 h-4 text-obsidian" />
                 <span>
                  {(exportStatus?.status === "generating" || exportStatus?.status === "pending")
                     ? (exportStatus?.download_url ? "Updating vault..." : `Generating vault (${exportStatus?.progress || 0}%)`)

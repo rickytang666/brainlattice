@@ -197,7 +197,7 @@ export default function NoteSidebar({
             </div>
           </div>
         ) : error ? (
-          <div className="text-red-400 text-xs p-4 bg-red-400/5 border border-red-400/20 rounded-lg">
+          <div className="text-destructive text-xs p-4 bg-destructive/5 border border-destructive/20 rounded-lg">
             {error}
           </div>
         ) : content ? (

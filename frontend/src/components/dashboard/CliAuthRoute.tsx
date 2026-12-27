@@ -129,8 +129,8 @@ export default function CliAuthRoute() {
 
         {status === "error" && (
           <>
-            <XCircle className="h-16 w-16 text-destructive/80 mb-2" />
-            <h2 className="text-2xl font-serif font-medium text-destructive/90">Authentication failed</h2>
+            <XCircle className="h-16 w-16 text-destructive mb-2" />
+            <h2 className="text-2xl font-serif font-medium text-destructive">Authentication failed</h2>
             <p className="text-muted-foreground text-sm leading-relaxed">
               {errorMessage}
             </p>
