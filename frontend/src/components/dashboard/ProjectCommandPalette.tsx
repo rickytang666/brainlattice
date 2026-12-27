@@ -15,10 +15,10 @@ interface ExportStatus {
   download_url?: string;
 }
 
-// cmdk's own filter matches scattered letters, so typing "delete" would select the export command
 const GROUP = "[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-muted-foreground";
 const ITEM = "flex items-center gap-2 px-2 py-1.5 rounded-md cursor-pointer text-foreground aria-selected:bg-muted data-[disabled=true]:cursor-default data-[disabled=true]:text-muted-foreground";
 
+// cmdk's own filter matches scattered letters, so typing "delete" would select the export command
 function matchesEveryWord(value: string, search: string): number {
   const words = search.toLowerCase().match(/[a-z]+/g);
   return words?.every((word) => value.includes(word)) ? 1 : 0;
@@ -50,13 +50,9 @@ export function ProjectCommandPalette({
   const inputRef = useRef<HTMLInputElement>(null);
   const [searchValue, setSearchValue] = useState("");
 
-  // focus input and clear search when open
   useEffect(() => {
     if (!open) return;
-    const timeoutId = setTimeout(() => {
-      setSearchValue("");
-      inputRef.current?.focus();
-    }, 50);
+    const timeoutId = setTimeout(() => inputRef.current?.focus(), 50);
     return () => clearTimeout(timeoutId);
   }, [open]);
 
@@ -65,6 +61,8 @@ export function ProjectCommandPalette({
     const down = (e: KeyboardEvent) => {
       if (e.key === "k" && (e.metaKey || e.ctrlKey)) {
         e.preventDefault();
+        // in the same render as the opening, so the last search never shows
+        if (!open) setSearchValue("");
         setOpen(!open);
       }
       if (e.key === "Escape" && open) {
