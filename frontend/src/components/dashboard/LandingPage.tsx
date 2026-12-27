@@ -78,7 +78,7 @@ function ProjectListStatus({ loading, failed, empty, onRetry }: ProjectListStatu
   }
   if (empty) {
     return (
-      <div className="py-8 text-center text-muted-foreground/30 text-sm font-medium">
+      <div className="py-8 text-center text-muted-foreground text-sm font-medium">
         No projects yet.
       </div>
     );
@@ -373,7 +373,7 @@ export default function LandingPage() {
       >
         {/* Hero Typewriter & Badge */}
         <div className="mb-8 flex flex-col items-center justify-center min-h-[60px]">
-          <h1 className="text-lg sm:text-2xl font-semibold tracking-tight text-foreground/90 font-serif text-center">
+          <h1 className="text-lg sm:text-2xl font-medium tracking-tight text-foreground/90 font-serif text-center">
             {heroText}
             <span className="animate-pulse text-primary ml-0.5">_</span>
           </h1>
@@ -390,7 +390,7 @@ export default function LandingPage() {
             >
               <ObsidianLogo />
             </div>
-            <span className="text-xs font-medium tracking-wide text-muted-foreground/80">
+            <span className="text-xs font-medium tracking-wide text-muted-foreground">
               Native Obsidian vault export
             </span>
           </div>
@@ -412,7 +412,7 @@ export default function LandingPage() {
 
             <button
               onClick={copyCli}
-              className="p-1 text-muted-foreground/60 hover:text-foreground transition-colors"
+              className="p-1 text-muted-foreground hover:text-foreground transition-colors"
               title="Copy to clipboard"
             >
               {copied ? (
@@ -429,8 +429,8 @@ export default function LandingPage() {
                 isTypingComplete ? "opacity-100" : "opacity-0"
               }`}
             >
-              <span className="text-xs font-medium tracking-wide text-muted-foreground/80">
-                <span className="font-bold text-primary/90">{totalDownloads.toLocaleString()}</span> installs
+              <span className="text-xs font-medium tracking-wide text-muted-foreground">
+                <span className="font-bold text-primary">{totalDownloads.toLocaleString()}</span> installs
               </span>
             </div>
           )}
@@ -447,7 +447,7 @@ export default function LandingPage() {
               {uploading ? (
                 <IconLoader2 className="w-5 h-5 animate-spin" />
               ) : (
-                <IconSearch className="w-5 h-5 opacity-70" />
+                <IconSearch className="w-5 h-5" />
               )}
             </div>
             <input
@@ -465,14 +465,14 @@ export default function LandingPage() {
                 }
               }}
               placeholder="Search past projects, or type 'upload' and press Enter..."
-              className="w-full bg-transparent border-none py-3 sm:py-4 text-sm sm:text-base tracking-wide text-foreground placeholder-muted-foreground/40 focus:outline-none focus:ring-0 font-sans"
+              className="w-full bg-transparent border-none py-3 sm:py-4 text-sm sm:text-base tracking-wide text-foreground placeholder-muted-foreground focus:outline-none focus:ring-0 font-sans"
               autoFocus
             />
             <div className="pr-4 flex items-center gap-3">
               <button
                 onClick={() => fileInputRef.current?.click()}
                 disabled={uploading}
-                className="p-1.5 sm:p-2 rounded-xl bg-primary/5 text-primary/80 hover:text-primary hover:bg-primary/10 hover:scale-[1.02] active:scale-[0.98] transition-all duration-300"
+                className="p-1.5 sm:p-2 rounded-xl bg-primary/5 text-primary hover:bg-primary/10 hover:scale-[1.02] active:scale-[0.98] transition-all duration-300"
                 title="Upload PDF"
               >
                 <IconUpload className="w-4 h-4" />
@@ -495,7 +495,7 @@ export default function LandingPage() {
 
         {/* Demo Example Links */}
         <div className="flex items-center gap-3 mt-4 text-xs">
-          <span className="text-muted-foreground/60 font-medium">
+          <span className="text-muted-foreground font-medium">
             Try an example:
           </span>
           <Link
@@ -521,7 +521,7 @@ export default function LandingPage() {
             <button
               onClick={fetchProjects}
               aria-label="Refresh projects"
-              className="p-1 text-muted-foreground/40 hover:text-foreground transition-colors"
+              className="p-1 text-muted-foreground hover:text-foreground transition-colors"
             >
               <IconRefresh className="w-3 h-3" />
             </button>
@@ -550,7 +550,7 @@ export default function LandingPage() {
                     }`}
                   >
                     <div className="flex items-center gap-4 overflow-hidden pr-4 w-full">
-                      <span className="text-muted-foreground/60 text-[11px] w-12 shrink-0 tabular-nums">
+                      <span className="text-muted-foreground text-[11px] w-12 shrink-0 tabular-nums">
                         {new Date(p.created_at).toLocaleDateString("en-US", {
                           month: "short",
                           day: "numeric",
@@ -583,9 +583,9 @@ export default function LandingPage() {
                             </>
                           ) : (
                             <>
-                              <IconLoader2 className="w-3 h-3 animate-spin text-muted-foreground/50" />
+                              <IconLoader2 className="w-3 h-3 animate-spin text-muted-foreground" />
                               <div className="flex flex-col min-w-[120px] justify-center ml-1">
-                                <div className="flex items-center justify-between text-[11px] font-medium text-muted-foreground/80 mb-1.5">
+                                <div className="flex items-center justify-between text-[11px] font-medium text-muted-foreground mb-1.5">
                                   <span>
                                     {p.status === "uploading"
                                       ? "Uploading"
@@ -622,7 +622,7 @@ export default function LandingPage() {
                               p.status !== "complete"
                                 ? "opacity-0 group-hover:opacity-100"
                                 : "opacity-0 group-hover:opacity-100"
-                            } relative text-muted-foreground/40 hover:text-destructive transition-colors shrink-0`}
+                            } relative text-muted-foreground hover:text-destructive transition-colors shrink-0`}
                             title="Delete project"
                           >
                             <IconTrash className="w-4 h-4" />
@@ -645,7 +645,7 @@ export default function LandingPage() {
                           </button>
                           <button
                             onClick={() => handleDeleteProject(p.id)}
-                            className="text-xs px-2 py-1 bg-destructive/10 text-destructive hover:bg-destructive hover:text-destructive-foreground rounded font-semibold transition-colors"
+                            className="text-xs px-2 py-1 bg-destructive/10 text-destructive hover:bg-destructive hover:text-background rounded font-semibold transition-colors"
                           >
                             Delete
                           </button>

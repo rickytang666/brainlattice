@@ -18,7 +18,7 @@ export function Footer() {
               href="https://github.com/rickytang666" 
               target="_blank" 
               rel="noopener noreferrer"
-              className="text-muted-foreground/60 hover:text-foreground transition-colors"
+              className="text-muted-foreground hover:text-foreground transition-colors"
               title="View author's GitHub"
             >
               <IconBrandGithub className="w-5 h-5" />
@@ -27,7 +27,7 @@ export function Footer() {
               href="https://x.com/_rickytang" 
               target="_blank" 
               rel="noopener noreferrer"
-              className="text-muted-foreground/60 hover:text-foreground transition-colors"
+              className="text-muted-foreground hover:text-foreground transition-colors"
               title="Follow author on X"
             >
               <IconBrandX className="w-5 h-5" />

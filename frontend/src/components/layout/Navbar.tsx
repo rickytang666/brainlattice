@@ -1,7 +1,6 @@
 import { useLocation } from "react-router-dom";
 import { Show, SignInButton, UserButton } from "@clerk/react";
-import { IconSettings, IconStar, IconKey } from "@tabler/icons-react";
-import { FaGithub } from "react-icons/fa";
+import { IconBrandGithub, IconSettings, IconKey } from "@tabler/icons-react";
 import { ThemeToggle } from "../ThemeToggle";
 import { Logo } from "../Logo";
 
@@ -15,68 +14,55 @@ export function Navbar({ onOpenConfig, hasKey }: NavbarProps) {
   const isLanding = location.pathname === "/";
 
   return (
-    <div 
-      className={`absolute top-0 left-0 right-0 z-50 h-[60px] px-4 sm:px-6 flex items-center justify-between transition-colors duration-300 ${
-        isLanding 
-          ? "bg-transparent border-transparent" 
-          : "bg-background/80 backdrop-blur-md border-b border-border/50"
+    <div
+      className={`absolute top-0 left-0 right-0 z-50 h-[60px] px-6 flex items-center justify-between gap-4 ${
+        isLanding ? "" : "bg-background border-b border-border"
       }`}
     >
-      <a href="/">
-        <div className="flex items-center gap-2">
-          <Logo className="w-5 h-5 text-primary" />
-          <div 
-            className="font-bold text-primary text-base mt-0.5 hidden sm:block" 
-            style={{ fontFamily: '"Space Grotesk", sans-serif' }}
-          >
-            BrainLattice
-          </div>
-        </div>
-      </a>
-      
-      <div className="flex items-center gap-1 sm:gap-2">
-        <a 
-          href="https://github.com/rickytang666/brainlattice" 
-          target="_blank" 
+      <div className="flex items-center gap-4 min-w-0">
+        <a href="/" className="flex items-center gap-2 shrink-0 text-base font-semibold">
+          <Logo className="w-[22px] h-[22px] text-logo" />
+          BrainLattice
+        </a>
+      </div>
+
+      <div className="flex items-center gap-1.5 shrink-0 text-muted-foreground">
+        <a
+          href="https://github.com/rickytang666/brainlattice"
+          target="_blank"
           rel="noopener noreferrer"
-          className="flex items-center gap-1.5 p-1.5 sm:px-3 sm:py-1.5 rounded-full border border-border/50 bg-muted/30 text-muted-foreground hover:text-foreground hover:border-border transition-all group"
-          title="Star on GitHub"
+          className="hidden md:flex items-center gap-[7px] mr-1.5 py-[5px] pl-2.5 pr-[13px] rounded-full border border-border hover:bg-muted hover:text-foreground transition-colors"
         >
-          <FaGithub className="w-5 h-5 shrink-0" />
-          <span className="text-[11px] font-semibold tracking-wide hidden sm:block">Star us on GitHub!</span>
-          <IconStar className="w-4 h-4 group-hover:fill-yellow-500/40 group-hover:text-yellow-500 transition-colors hidden sm:block shrink-0" />
+          <IconBrandGithub className="w-[18px] h-[18px]" stroke={1.75} />
+          Star on GitHub
         </a>
 
         <ThemeToggle />
-        
+
         <button
           data-spotlight="key-button"
           onClick={onOpenConfig}
-          className={`p-1.5 rounded-md transition-all duration-500 ${
-            hasKey 
-              ? "text-muted-foreground hover:text-foreground" 
-              : "text-amber-500 animate-pulse"
-          }`}
-          title={hasKey ? "API key set" : "Missing API key"}
+          className="flex items-center justify-center w-[30px] h-[30px] rounded-md hover:bg-muted hover:text-foreground transition-colors"
+          title={hasKey ? "API key set" : "Add your API key"}
         >
           {hasKey ? (
-            <IconSettings className="w-5 h-5" />
+            <IconSettings className="w-4 h-4" stroke={1.75} />
           ) : (
-            <IconKey className="w-5 h-5" />
+            <IconKey className="w-4 h-4" stroke={1.75} />
           )}
         </button>
 
         {import.meta.env.VITE_CLERK_PUBLISHABLE_KEY && (
-          <div className="flex items-center border-l border-border/50 pl-2 ml-1 sm:pl-4 sm:ml-2">
+          <div className="flex items-center ml-2">
             <Show when="signed-out">
               <SignInButton mode="modal">
-                <button className="px-4 py-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground border border-border/50 hover:border-border hover:bg-muted/30 rounded-full transition-all tracking-wide">
+                <button className="h-[30px] px-3 rounded-full border border-border font-medium text-foreground hover:bg-muted transition-colors">
                   Sign in
                 </button>
               </SignInButton>
             </Show>
             <Show when="signed-in">
-              <UserButton appearance={{ elements: { avatarBox: "w-7 h-7 rounded border border-border/50 hover:border-primary/50 transition-colors" } }} />
+              <UserButton appearance={{ elements: { avatarBox: "w-[26px] h-[26px] rounded-full" } }} />
             </Show>
           </div>
         )}

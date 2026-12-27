@@ -2,6 +2,9 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { SPOTLIGHT_DISMISSED_KEY } from "../config";
 
+const PAGE_GAP = 24;
+const POINTER_HALF_WIDTH = 8;
+
 interface KeysSpotlightProps {
   targetSelector: string;
   onDismiss: () => void;
@@ -49,6 +52,11 @@ export function KeysSpotlight({ targetSelector, onDismiss }: KeysSpotlightProps)
 
   if (!rect) return null;
 
+  // the key button sits near the right edge, so a card centered on it would run off the window
+  const cardWidth = Math.min(280, window.innerWidth - 2 * PAGE_GAP);
+  const targetCenter = rect.left + rect.width / 2;
+  const cardLeft = Math.max(PAGE_GAP, Math.min(targetCenter - cardWidth / 2, window.innerWidth - PAGE_GAP - cardWidth));
+
   return createPortal(
     <>
       <div 
@@ -86,18 +94,17 @@ export function KeysSpotlight({ targetSelector, onDismiss }: KeysSpotlightProps)
 
       {/* tool tip card */}
       <div
-        className="fixed z-[202] pointer-events-auto flex flex-col items-center animate-in fade-in slide-in-from-top-2 duration-500"
-        style={{
-          top: rect.bottom + 16,
-          left: rect.left + rect.width / 2,
-          transform: "translateX(-50%)",
-        }}
+        className="fixed z-[202] pointer-events-auto flex flex-col animate-in fade-in slide-in-from-top-2 duration-500"
+        style={{ top: rect.bottom + 16, left: cardLeft, width: cardWidth }}
       >
         {/* pointer triangle element */}
-        <div className="w-0 h-0 border-l-[8px] border-r-[8px] border-b-[8px] border-l-transparent border-r-transparent border-b-primary relative top-[1px]" />
+        <div
+          className="w-0 h-0 border-l-[8px] border-r-[8px] border-b-[8px] border-l-transparent border-r-transparent border-b-primary relative top-[1px]"
+          style={{ marginLeft: targetCenter - cardLeft - POINTER_HALF_WIDTH }}
+        />
         
         {/* content */}
-        <div className="bg-card border-2 border-primary/50 rounded-xl shadow-2xl p-4 w-[280px]">
+        <div className="bg-card border-2 border-primary/50 rounded-xl shadow-2xl p-4">
           <p className="text-xs leading-relaxed mb-4">
             You'll need an API key to start processing documents. Bring one from Anthropic, OpenAI, Gemini or OpenRouter.
           </p>

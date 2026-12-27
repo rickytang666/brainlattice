@@ -112,7 +112,7 @@ export default function SearchBar({ data, onSelectNode }: SearchBarProps) {
 
       {/* dropdown results */}
       {isOpen && query && results.length > 0 && (
-        <div className="absolute top-full left-0 right-0 mt-2 bg-popover border border-border rounded-lg shadow-sm overflow-hidden max-h-96 overflow-y-auto">
+        <div className="absolute top-full left-0 right-0 mt-2 bg-card border border-border rounded-lg shadow-sm overflow-hidden max-h-96 overflow-y-auto">
           {results.map((result, index) => (
             <button
               key={result.item.id}
@@ -140,7 +140,7 @@ export default function SearchBar({ data, onSelectNode }: SearchBarProps) {
       )}
 
       {isOpen && query && results.length === 0 && (
-        <div className="absolute top-full left-0 right-0 mt-2 bg-popover border border-destructive/30 rounded-lg p-4 text-center shadow-sm">
+        <div className="absolute top-full left-0 right-0 mt-2 bg-card border border-destructive/30 rounded-lg p-4 text-center shadow-sm">
           <span className="text-destructive text-xs">No concepts found</span>
         </div>
       )}

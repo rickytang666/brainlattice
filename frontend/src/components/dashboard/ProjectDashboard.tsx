@@ -279,20 +279,20 @@ export default function ProjectDashboard() {
     <div className="flex h-full w-full bg-background overflow-hidden text-foreground font-sans relative pt-[60px]">
       {error && (
         <div className="absolute top-4 left-1/2 -translate-x-1/2 z-[100] w-full max-w-xl px-4 animate-in fade-in slide-in-from-top-4 duration-300">
-          <div className="bg-red-500/10 border border-red-500/30 rounded-xl p-4 flex items-start gap-4">
-            <div className="bg-red-500/20 p-2 rounded-lg">
-              <IconX className="w-5 h-5 text-red-400" />
+          <div className="bg-destructive/10 border border-destructive/30 rounded-xl p-4 flex items-start gap-4">
+            <div className="bg-destructive/20 p-2 rounded-lg">
+              <IconX className="w-5 h-5 text-destructive" />
             </div>
             <div className="flex-1 pt-0.5">
-              <h4 className="text-sm font-semibold text-red-200 mb-1">Attention required</h4>
-              <p className="text-sm text-red-300/90 leading-relaxed font-medium">
+              <h4 className="text-sm font-semibold text-destructive mb-1">Attention required</h4>
+              <p className="text-sm text-destructive leading-relaxed font-medium">
                 {error}
               </p>
             </div>
             <button 
               onClick={() => setError(null)}
               aria-label="Dismiss error"
-              className="p-1 text-red-400/50 hover:text-red-200 hover:bg-red-500/20 rounded transition-colors"
+              className="p-1 text-destructive hover:bg-destructive/20 rounded transition-colors"
             >
               <IconX className="w-4 h-4" />
             </button>
@@ -390,12 +390,12 @@ export default function ProjectDashboard() {
                       <button
                         onClick={handleExport}
                         disabled={exportLoading && (!exportStatus || exportStatus.status === "pending")}
-                        className={`flex items-center gap-1.5 px-2.5 py-1 bg-muted text-muted-foreground hover:text-obsidian text-[11px] font-medium rounded-md border border-border transition-all group ${
-                          (exportLoading || exportStatus?.status === "generating") ? "animate-pulse border-obsidian/30 text-obsidian" : ""
+                        className={`flex items-center gap-1.5 px-2.5 py-1 bg-muted text-muted-foreground hover:text-foreground text-[11px] font-medium rounded-md border border-border transition-all group ${
+                          (exportLoading || exportStatus?.status === "generating") ? "animate-pulse border-obsidian/30" : ""
                         }`}
                         title={exportStatus?.status === "generating" ? "Click to force retry if stuck" : "Export this graph to Obsidian"}
                       >
-                        <ObsidianLogo className="w-3.5 h-3.5" />
+                        <ObsidianLogo className="w-3.5 h-3.5 text-obsidian" />
                         {(exportStatus?.status === "generating" || exportStatus?.status === "pending")
                           ? (exportStatus?.download_url ? "Updating" : `Generating ${exportStatus?.progress || 0}%`)
                           : exportStatus?.status === "complete"
@@ -462,7 +462,7 @@ export default function ProjectDashboard() {
 
               {/* overlay info */}
               {projectGraph && (
-                <div className="absolute bottom-6 right-6 flex items-center gap-4 text-xs font-medium text-muted-foreground bg-popover px-4 py-2 rounded-full border border-border shadow-sm z-10 pointer-events-none">
+                <div className="absolute bottom-6 right-6 flex items-center gap-4 text-xs font-medium text-muted-foreground bg-card px-4 py-2 rounded-full border border-border shadow-sm z-10 pointer-events-none">
                   <span>{projectGraph.nodes.length} concepts</span>
                 </div>
               )}

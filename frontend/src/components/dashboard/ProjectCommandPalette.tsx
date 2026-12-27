@@ -81,7 +81,7 @@ export function ProjectCommandPalette({
       />
       
       {/* command palette */}
-      <div className={`relative w-full max-w-lg overflow-hidden rounded-xl border border-border shadow-2xl bg-popover transition-all duration-300 ${open ? "translate-y-0 scale-100" : "-translate-y-8 scale-95"}`}>
+      <div className={`relative w-full max-w-lg overflow-hidden rounded-xl border border-border shadow-2xl bg-card transition-all duration-300 ${open ? "translate-y-0 scale-100" : "-translate-y-8 scale-95"}`}>
         <Command label="Command menu" filter={matchesEveryWord} className="w-full flex flex-col">
           <Command.Input 
             ref={inputRef}
@@ -146,11 +146,11 @@ export function ProjectCommandPalette({
                 className={`flex items-center gap-2 px-2 py-2 text-sm rounded-md cursor-pointer transition-colors ${
                   exportLoading || exportStatus?.status === "generating" 
                   ? "opacity-50 pointer-events-none text-muted-foreground" 
-                  : "text-foreground aria-selected:bg-muted aria-selected:text-obsidian"
+                  : "text-foreground aria-selected:bg-muted aria-selected:text-foreground"
                 }`}
                 value="export to obsidian update updating generating vault sync trigger"
               >
-                <ObsidianLogo className="w-4 h-4" />
+                <ObsidianLogo className="w-4 h-4 text-obsidian" />
                 <span>
                  {(exportStatus?.status === "generating" || exportStatus?.status === "pending")
                     ? (exportStatus?.download_url ? "Updating vault..." : `Generating vault (${exportStatus?.progress || 0}%)`)

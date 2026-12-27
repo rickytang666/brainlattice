@@ -81,7 +81,7 @@ export default function CliAuthRoute() {
     return (
       <div className="flex flex-col h-screen w-full items-center justify-center bg-background p-4 animate-in fade-in duration-500">
         <div className="mb-10 text-center space-y-3">
-          <div className="text-muted-foreground font-serif italic text-lg mb-4">BrainLattice</div>
+          <div className="text-muted-foreground font-serif font-medium text-lg mb-4">BrainLattice</div>
           <h1 className="text-3xl font-serif font-medium tracking-tight">CLI authentication</h1>
           <p className="text-muted-foreground text-sm max-w-[380px] leading-relaxed">
             Please sign in to your account to authorize the command line interface.
@@ -129,8 +129,8 @@ export default function CliAuthRoute() {
 
         {status === "error" && (
           <>
-            <XCircle className="h-16 w-16 text-destructive/80 mb-2" />
-            <h2 className="text-2xl font-serif font-medium text-destructive/90">Authentication failed</h2>
+            <XCircle className="h-16 w-16 text-destructive mb-2" />
+            <h2 className="text-2xl font-serif font-medium text-destructive">Authentication failed</h2>
             <p className="text-muted-foreground text-sm leading-relaxed">
               {errorMessage}
             </p>

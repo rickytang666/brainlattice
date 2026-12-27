@@ -96,7 +96,7 @@ function ConfigForm({ onClose, onConfigSaved }: ConfigFormProps) {
           <div id={`${id}-hint`} role="status" className="text-xs leading-relaxed">
             {(warning || needsProvider) && (
               <p className="flex gap-1.5 mt-2 text-foreground">
-                <TriangleAlert className="w-3.5 h-3.5 mt-0.5 shrink-0 text-amber-500" />
+                <TriangleAlert className="w-3.5 h-3.5 mt-0.5 shrink-0" />
                 {needsProvider ? "Choose the provider this key is from." : warning}
               </p>
             )}
@@ -105,7 +105,7 @@ function ConfigForm({ onClose, onConfigSaved }: ConfigFormProps) {
             Your API key is stored in your browser and sent to our server only
             when you upload a PDF, open a note or export. It is kept there
             only while a job runs.{" "}
-            <span className="text-amber-500/80 font-medium tracking-wide">
+            <span className="text-foreground font-medium tracking-wide">
               Clearing your browser cache will remove this key and your
               anonymous project history.
             </span>

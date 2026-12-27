@@ -81,7 +81,7 @@ export function ProviderSelect({ value, onChange, labelId }: ProviderSelectProps
           id={`${id}-list`}
           role="listbox"
           aria-labelledby={labelId}
-          className="absolute z-10 left-0 right-0 top-full mt-1 p-1 bg-popover border border-border rounded-lg shadow-lg shadow-black/20"
+          className="absolute z-10 left-0 right-0 top-full mt-1 p-1 bg-card border border-border rounded-lg shadow-lg shadow-black/20"
         >
           {PROVIDERS.map((provider, index) => (
             <li

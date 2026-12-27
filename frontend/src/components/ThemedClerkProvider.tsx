@@ -17,7 +17,16 @@ export function ThemedClerkProvider({ children }: { children: React.ReactNode })
       afterSignOutUrl="/"
       appearance={{
         theme: isDark ? dark : undefined,
-        variables: { colorPrimary: '#069eb9' }
+        variables: {
+          colorPrimary: 'var(--primary)',
+          colorPrimaryForeground: 'var(--primary-foreground)',
+          colorBackground: 'var(--card)',
+          colorForeground: 'var(--foreground)',
+          colorMutedForeground: 'var(--muted-foreground)',
+          colorDanger: 'var(--destructive)',
+          borderRadius: '6px',
+          fontFamily: 'var(--font-sans)',
+        }
       }}
     >
       {children}
