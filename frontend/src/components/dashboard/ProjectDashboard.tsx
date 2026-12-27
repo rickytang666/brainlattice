@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react";
+import { createPortal } from "react-dom";
 import { useParams, useNavigate } from "react-router-dom";
 import KnowledgeGraph from "../graph/KnowledgeGraph";
 import NoteSidebar from "./NoteSidebar";
@@ -6,15 +7,13 @@ import SearchBar from "./SearchBar";
 import { NO_SEARCH, type GraphData } from "../../types/graph";
 import {
   IconLoader2,
-  IconArrowLeft,
-  IconPencil,
-  IconCheck,
   IconX,
   IconDownload,
 } from "@tabler/icons-react";
 import { ObsidianLogo } from "../Logo";
 import { useSafeAuth } from "../../hooks/useSafeAuth";
 import { ProjectCommandPalette } from "./ProjectCommandPalette";
+import { ProjectCrumb } from "./ProjectCrumb";
 
 import { API_BASE, apiFetch, apiFetchWithLLMKey } from "../../config";
 
@@ -26,7 +25,7 @@ interface Project {
   created_at: string;
 }
 
-export default function ProjectDashboard() {
+export default function ProjectDashboard({ crumbSlot }: { crumbSlot: HTMLElement | null }) {
   const { userId, isLoaded } = useSafeAuth();
   const { projectId: projectIdFromUrl } = useParams<{ projectId?: string }>();
   const navigate = useNavigate();
@@ -35,7 +34,6 @@ export default function ProjectDashboard() {
   const [projectGraph, setProjectGraph] = useState<GraphData | null>(null);
   const [graphLoading, setGraphLoading] = useState(false);
   const [editingTitle, setEditingTitle] = useState(false);
-  const [newTitle, setNewTitle] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [focusNodeId, setFocusNodeId] = useState<string | null>(null);
@@ -252,13 +250,12 @@ export default function ProjectDashboard() {
       });
   }, [projectIdFromUrl, userId, isLoaded]);
 
-  const handleRename = async () => {
+  const handleRename = async (newTitle: string) => {
     if (
       !selectedProjectId ||
       !newTitle.trim() ||
       newTitle === currentProject?.title
     ) {
-      setEditingTitle(false);
       return;
     }
 
@@ -279,8 +276,6 @@ export default function ProjectDashboard() {
       }
     } catch (err) {
       console.error(err);
-    } finally {
-      setEditingTitle(false);
     }
   };
 
@@ -323,63 +318,6 @@ export default function ProjectDashboard() {
           >
              {/* Header overlay - scoped to graph panel only */}
             <div className="absolute top-4 left-4 z-10 flex flex-wrap items-center gap-2">
-              <button
-                onClick={() => navigate("/")}
-                className="shrink-0 p-2 bg-card border border-border/50 shadow-sm rounded-full hover:bg-muted transition-colors"
-                title="Back to home"
-              >
-                <IconArrowLeft className="w-4 h-4 text-muted-foreground" />
-              </button>
-              
-              <div className="shrink-0 px-3 py-1.5 bg-card border border-border/50 shadow-sm rounded-full flex items-center gap-2">
-                {editingTitle ? (
-                  <div className="flex items-center gap-1.5">
-                    <input
-                      type="text"
-                      value={newTitle}
-                      onChange={(e) => setNewTitle(e.target.value)}
-                      aria-label="Project title"
-                      className="w-32 bg-muted border border-border rounded px-2 py-0.5 text-xs text-foreground outline-none focus:border-foreground font-sans normal-case"
-                      autoFocus
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") handleRename();
-                        if (e.key === "Escape") setEditingTitle(false);
-                      }}
-                    />
-                    <button
-                      onClick={handleRename}
-                      aria-label="Save title"
-                      className="text-foreground hover:text-muted-foreground"
-                    >
-                      <IconCheck className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      onClick={() => setEditingTitle(false)}
-                      aria-label="Cancel rename"
-                      className="text-muted-foreground hover:text-destructive"
-                    >
-                      <IconX className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                ) : (
-                  <div className="flex items-center gap-2 group">
-                    <span className="text-xs font-semibold text-foreground tracking-wide">
-                      {currentProject?.title}
-                    </span>
-                    <button
-                      onClick={() => {
-                        setNewTitle(currentProject?.title || "");
-                        setEditingTitle(true);
-                      }}
-                      aria-label="Rename project"
-                      className="opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-foreground"
-                    >
-                      <IconPencil className="w-3 h-3" />
-                    </button>
-                  </div>
-                )}
-              </div>
-
               {projectGraph && (
                 <>
                   <div className="shrink-0 px-2 py-1 bg-card border border-border/50 shadow-sm rounded-full flex items-center gap-3">
@@ -517,15 +455,22 @@ export default function ProjectDashboard() {
         </div>
       )}
 
+      {crumbSlot && currentProject && createPortal(
+        <ProjectCrumb
+          title={currentProject.title}
+          editing={editingTitle}
+          onEditingChange={setEditingTitle}
+          onRename={handleRename}
+        />,
+        crumbSlot,
+      )}
+
       {/* Command Palette Overlay */}
       <ProjectCommandPalette
         open={cmdOpen}
         setOpen={setCmdOpen}
         onHome={() => navigate("/")}
-        onRename={() => {
-          setNewTitle(currentProject?.title || "");
-          setEditingTitle(true);
-        }}
+        onRename={() => setEditingTitle(true)}
         onFocusSearch={() => searchInputRef.current?.focus()}
         onExport={handleExport}
         onDownload={handleDownloadVault}
