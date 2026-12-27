@@ -1,16 +1,19 @@
 import { useUser, useAuth, SignIn } from "@clerk/react";
 import { useEffect, useState } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
-import { Loader2, XCircle } from "lucide-react";
-import { clsx } from 'clsx';
-import { twMerge } from 'tailwind-merge';
+import { IconCircleCheck } from "@tabler/icons-react";
 import { parseCliCallback } from "../../cliCallback";
-
-function cn(...inputs: (string | undefined | null | false)[]) {
-  return twMerge(clsx(inputs));
-}
+import { ErrorMessage, LoadingMessage } from "../Message";
 
 const CLI_JWT_TEMPLATE = "cli";
+const PAGE = "flex h-full w-full flex-col items-center justify-center gap-3 px-4 pt-[60px] text-center";
+const HEADING = "font-serif text-[34px] font-medium leading-[40px] tracking-[-0.022em] text-balance";
+
+// a reload can only help when the same link might work a second time
+interface Failure {
+  message: string;
+  canRetry: boolean;
+}
 
 export default function CliAuthRoute() {
   const { user, isLoaded } = useUser();
@@ -20,47 +23,43 @@ export default function CliAuthRoute() {
   const redirectUri = searchParams.get("redirect_uri");
   
   const [status, setStatus] = useState<"processing" | "success" | "error">("processing");
-  const [errorMessage, setErrorMessage] = useState("");
+  const [failure, setFailure] = useState<Failure | null>(null);
 
   useEffect(() => {
     async function handoffToCli() {
       if (!isLoaded || !user) return;
-      if (!redirectUri) {
+      const fail = (message: string, canRetry = false) => {
         setStatus("error");
-        setErrorMessage("No redirect_uri provided. Did you run 'brainlattice login'?");
-        return;
+        setFailure({ message, canRetry });
+      };
+      if (!redirectUri) {
+        return fail("This page needs a link from the CLI. Run 'brainlattice login' in your terminal and use the page it opens.");
       }
 
       const callbackUrl = parseCliCallback(redirectUri);
       if (!callbackUrl) {
-        setStatus("error");
-        setErrorMessage("This link didn't come from the BrainLattice CLI. Run 'brainlattice login' and use the page it opens.");
-        return;
+        return fail("This link didn't come from the BrainLattice CLI. Run 'brainlattice login' and use the page it opens.");
       }
 
-      try {
-        // clerk's default token lives 60s, too short to store; the cli template extends it
-        const token = await getToken({ template: CLI_JWT_TEMPLATE }).catch(() => null);
-        if (!token) {
-          throw new Error(
-            `Could not mint a CLI token. Create a JWT template named "${CLI_JWT_TEMPLATE}" in the Clerk dashboard.`
-          );
-        }
-        
-        callbackUrl.searchParams.set("user_id", user.id);
-        callbackUrl.searchParams.set("token", token);
+      // clerk's default token lives 60s, too short to store; the cli template in the Clerk dashboard extends it
+      const token = await getToken({ template: CLI_JWT_TEMPLATE }).catch(() => null);
+      if (!token) return fail("Couldn't create a login for the CLI. Try again in a moment.", true);
 
-        // ping the cli in the background
-        const res = await fetch(callbackUrl.toString());
-        if (!res.ok) {
-          throw new Error("Your terminal didn't accept this login. Close this tab and use the newest one that 'brainlattice login' opened.");
-        }
+      callbackUrl.searchParams.set("user_id", user.id);
+      callbackUrl.searchParams.set("token", token);
 
-        setStatus("success");
-      } catch (e: unknown) {
-        setStatus("error");
-        setErrorMessage(e instanceof Error ? e.message : "Failed to hand off credentials to the CLI");
+      // ping the cli in the background
+      const res = await fetch(callbackUrl.toString()).catch(() => null);
+      if (!res) {
+        return fail(
+          "Couldn't reach your terminal. If 'brainlattice login' is still running, try again. If not, run it again and use the page it opens.",
+          true,
+        );
       }
+      if (!res.ok) {
+        return fail("Your terminal didn't accept this login. Close this tab and use the newest one that 'brainlattice login' opened.");
+      }
+      setStatus("success");
     }
 
     handoffToCli();
@@ -68,8 +67,8 @@ export default function CliAuthRoute() {
 
   if (!isLoaded) {
     return (
-      <div className="flex h-screen w-full items-center justify-center bg-background">
-        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+      <div className={PAGE}>
+        <LoadingMessage>Loading sign-in</LoadingMessage>
       </div>
     );
   }
@@ -79,70 +78,43 @@ export default function CliAuthRoute() {
     // clerk goes to the home page by default, and then the cli never hears back
     const thisPage = pathname + search;
     return (
-      <div className="flex flex-col h-screen w-full items-center justify-center bg-background p-4 animate-in fade-in duration-500">
-        <div className="mb-10 text-center space-y-3">
-          <div className="text-muted-foreground font-serif font-medium text-lg mb-4">BrainLattice</div>
-          <h1 className="text-3xl font-serif font-medium tracking-tight">CLI authentication</h1>
-          <p className="text-muted-foreground text-sm max-w-[380px] leading-relaxed">
-            Please sign in to your account to authorize the command line interface.
-          </p>
-        </div>
+      <div className={PAGE}>
+        <h1 className={HEADING}>Sign in to link your terminal</h1>
+        <p className="mb-5 text-muted-foreground">Sign in to let the BrainLattice CLI use your account.</p>
         <SignIn routing="hash" withSignUp forceRedirectUrl={thisPage} signUpForceRedirectUrl={thisPage} />
       </div>
     );
   }
 
   return (
-    <div className="flex h-screen w-full items-center justify-center bg-background p-4 font-sans">
-      <div className={cn(
-        "flex flex-col items-center justify-center p-10 rounded-2xl border max-w-md w-full text-center space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-700",
-        status === "success" ? "border-emerald-500/10 bg-emerald-500/5" : "border-border bg-card shadow-sm"
-      )}>
-        {status === "processing" && (
-          <>
-            <Loader2 className="h-10 w-10 animate-spin text-muted-foreground mb-2" />
-            <h2 className="text-2xl font-serif font-medium">Linking your account...</h2>
-            <p className="text-sm text-muted-foreground leading-relaxed">
-              Please wait while we securely transmit your credentials to your local terminal session.
-            </p>
-          </>
-        )}
+    <div className={PAGE}>
+      {status === "processing" && (
+        <>
+          <h1 className={HEADING}>Linking your terminal</h1>
+          <LoadingMessage>Sending your login to the terminal</LoadingMessage>
+        </>
+      )}
 
-        {status === "success" && (
-          <>
-            <div className="flex items-center justify-center mb-4">
-              <div className="relative">
-                <div className="absolute inset-0 blur-xl bg-emerald-500/20 rounded-full animate-pulse" />
-                <div className="relative p-3 bg-emerald-500/10 rounded-full border border-emerald-500/20">
-                  <div className="w-2 h-2 bg-emerald-500 rounded-full shadow-[0_0_8px_rgba(16,185,129,0.8)]" />
-                </div>
-              </div>
-            </div>
-            <h2 className="text-3xl font-serif font-medium">Authentication successful</h2>
-            <p className="text-muted-foreground text-sm leading-relaxed max-w-[320px]">
-              Your session has been securely linked to your terminal. 
-              <br/><br/>
-              <b>You can now close this tab.</b>
-            </p>
-          </>
-        )}
+      {status === "success" && (
+        <>
+          <IconCircleCheck className="h-7 w-7 text-primary" stroke={1.75} />
+          <h1 className={HEADING}>Your terminal is linked</h1>
+          <p className="text-muted-foreground">You can close this tab and go back to your terminal.</p>
+        </>
+      )}
 
-        {status === "error" && (
-          <>
-            <XCircle className="h-16 w-16 text-destructive mb-2" />
-            <h2 className="text-2xl font-serif font-medium text-destructive">Authentication failed</h2>
-            <p className="text-muted-foreground text-sm leading-relaxed">
-              {errorMessage}
-            </p>
-            <button 
-              onClick={() => window.location.reload()}
-              className="mt-4 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors"
-            >
-              Retry link
-            </button>
-          </>
-        )}
-      </div>
+      {status === "error" && failure && (
+        <>
+          <h1 className={HEADING}>Couldn't link your terminal</h1>
+          <ErrorMessage
+            className="max-w-[520px]"
+            action={failure.canRetry ? "Try again" : undefined}
+            onAction={() => window.location.reload()}
+          >
+            {failure.message}
+          </ErrorMessage>
+        </>
+      )}
     </div>
   );
 }
