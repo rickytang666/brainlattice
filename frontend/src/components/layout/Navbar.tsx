@@ -1,4 +1,4 @@
-import { NavLink, useLocation } from "react-router-dom";
+import { useLocation } from "react-router-dom";
 import { Show, SignInButton, UserButton } from "@clerk/react";
 import { IconSettings, IconStar, IconKey } from "@tabler/icons-react";
 import { FaGithub } from "react-icons/fa";
@@ -12,13 +12,12 @@ interface NavbarProps {
 
 export function Navbar({ onOpenConfig, hasKey }: NavbarProps) {
   const location = useLocation();
-  const isDashboard = location.pathname !== "/scratchpad";
   const isLanding = location.pathname === "/";
 
   return (
     <div 
       className={`absolute top-0 left-0 right-0 z-50 h-[60px] px-4 sm:px-6 flex items-center justify-between transition-colors duration-300 ${
-        isDashboard && isLanding 
+        isLanding 
           ? "bg-transparent border-transparent" 
           : "bg-background/80 backdrop-blur-md border-b border-border/50"
       }`}
@@ -66,16 +65,6 @@ export function Navbar({ onOpenConfig, hasKey }: NavbarProps) {
             <IconKey className="w-5 h-5" />
           )}
         </button>
-
-        <NavLink
-          to="/scratchpad"
-          className={({ isActive }) =>
-            `text-[11px] font-medium tracking-wide uppercase transition-colors ${isActive ? "text-primary/70" : "text-muted-foreground/60 hover:text-muted-foreground"}`
-          }
-          title="Open Graph Scratchpad"
-        >
-          Scratchpad
-        </NavLink>
 
         {import.meta.env.VITE_CLERK_PUBLISHABLE_KEY && (
           <div className="flex items-center border-l border-border/50 pl-2 ml-1 sm:pl-4 sm:ml-2">

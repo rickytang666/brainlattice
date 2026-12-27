@@ -1,7 +1,7 @@
 import { Routes, Route, useLocation } from "react-router-dom";
 import { useState, useCallback } from "react";
 import { Analytics } from '@vercel/analytics/react';
-import GraphScratchpad from "./components/scratchpad/GraphScratchpad";
+import ExampleGraph, { OldExampleRedirect } from "./components/dashboard/ExampleGraph";
 import ProjectDashboard from "./components/dashboard/ProjectDashboard";
 import LandingPage from "./components/dashboard/LandingPage";
 import ConfigModal from "./components/dashboard/ConfigModal";
@@ -46,7 +46,8 @@ function App() {
 
       <main className="flex-1 w-full relative">
         <Routes>
-          <Route path="/scratchpad" element={<GraphScratchpad />} />
+          <Route path="/examples/:exampleId" element={<ExampleGraph />} />
+          <Route path="/scratchpad" element={<OldExampleRedirect />} />
           <Route path="/cli-auth" element={<CliAuthRoute />} />
           <Route path="/" element={<LandingPage />} />
           <Route path="/:projectId" element={<ProjectDashboard />} />

@@ -499,13 +499,13 @@ export default function LandingPage() {
             try an example:
           </span>
           <Link
-            to="/scratchpad?example=calculus"
+            to="/examples/calculus"
             className="px-2.5 py-1 rounded bg-muted/40 text-muted-foreground hover:text-primary border border-border/30 transition-all"
           >
             calculus
           </Link>
           <Link
-            to="/scratchpad?example=linearAlgebra"
+            to="/examples/linear-algebra"
             className="px-2.5 py-1 rounded bg-muted/40 text-muted-foreground hover:text-primary border border-border/30 transition-all"
           >
             linear algebra
