@@ -117,9 +117,12 @@ export default function ProjectDashboard({ crumbSlot }: { crumbSlot: HTMLElement
     } catch (err) {
       console.error(err);
       setError("Failed to start export.");
-      setExportLoading(false);
-      // back to what it was, so an older vault can still be downloaded
-      setExportStatus(before);
+      // the server may have dropped the old vault, or finished an export, while the call was failing
+      const now = await apiFetch(`${API_BASE}/project/${projectIdFromUrl}/export/status`, undefined, userId)
+        .then((res) => (res.ok ? res.json() : before))
+        .catch(() => before);
+      setExportStatus(now?.status === "none" ? null : now);
+      setExportLoading(now?.status === "pending" || now?.status === "generating");
     }
   };
 
