@@ -56,7 +56,7 @@ export default function ExampleGraph() {
           className="absolute top-6 left-6 flex items-center gap-2 px-4 py-2 bg-popover text-muted-foreground hover:text-foreground border border-border rounded-full shadow-sm hover:shadow transition-[color,box-shadow]"
         >
           <ArrowLeft className="w-4 h-4" />
-          <span className="text-sm font-medium">Back to Home</span>
+          <span className="text-sm font-medium">Back to home</span>
         </Link>
       </div>
     </div>

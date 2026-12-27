@@ -57,7 +57,7 @@ export function Navbar({ onOpenConfig, hasKey }: NavbarProps) {
               ? "text-muted-foreground hover:text-foreground" 
               : "text-amber-500 animate-pulse"
           }`}
-          title={hasKey ? "api key set" : "missing api key"}
+          title={hasKey ? "API key set" : "Missing API key"}
         >
           {hasKey ? (
             <IconSettings className="w-5 h-5" />
@@ -71,7 +71,7 @@ export function Navbar({ onOpenConfig, hasKey }: NavbarProps) {
             <Show when="signed-out">
               <SignInButton mode="modal">
                 <button className="px-4 py-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground border border-border/50 hover:border-border hover:bg-muted/30 rounded-full transition-all tracking-wide">
-                  Sign In
+                  Sign in
                 </button>
               </SignInButton>
             </Show>

@@ -19,7 +19,7 @@ export function Footer() {
               target="_blank" 
               rel="noopener noreferrer"
               className="text-muted-foreground/60 hover:text-foreground transition-colors"
-              title="View Author's GitHub"
+              title="View author's GitHub"
             >
               <IconBrandGithub className="w-5 h-5" />
             </a>
@@ -28,7 +28,7 @@ export function Footer() {
               target="_blank" 
               rel="noopener noreferrer"
               className="text-muted-foreground/60 hover:text-foreground transition-colors"
-              title="Follow Author on X"
+              title="Follow author on X"
             >
               <IconBrandX className="w-5 h-5" />
             </a>

@@ -93,7 +93,7 @@ export default function NoteSidebar({
       })
       .catch((err) => {
         console.error(`[Interaction] fetch_note_failed: ${conceptId}`, err);
-        setError("failed to generate note.");
+        setError("Failed to generate note.");
         setLoading(false);
       });
   };
@@ -122,7 +122,7 @@ export default function NoteSidebar({
       .catch((err) => {
         if (!ignore) {
           console.error(`[Interaction] fetch_note_failed: ${conceptId}`, err);
-          setError("failed to generate note.");
+          setError("Failed to generate note.");
           setLoading(false);
         }
       });
@@ -139,7 +139,7 @@ export default function NoteSidebar({
         <div className="flex items-center gap-2 text-foreground">
           <IconBook className="w-4 h-4 flex-shrink-0" />
           <h3 className="text-sm font-bold truncate max-w-[300px]">
-            {decodeConceptId(conceptId) || "note"}
+            {decodeConceptId(conceptId) || "Note"}
           </h3>
         </div>
         <div className="flex items-center gap-1">
@@ -170,10 +170,10 @@ export default function NoteSidebar({
         {!conceptId ? (
           <div className="h-full flex flex-col items-center justify-center text-center px-6">
             <p className="text-sm font-medium text-foreground mb-1">
-              select a concept
+              Select a concept
             </p>
             <p className="text-xs text-muted-foreground leading-relaxed">
-              click a node in the graph to view its note.
+              Click a node in the graph to view its note.
             </p>
           </div>
         ) : loading ? (
@@ -191,7 +191,7 @@ export default function NoteSidebar({
               <div className="flex items-center gap-2 text-muted-foreground">
                 <IconLoader2 className="w-4 h-4 animate-spin" />
                 <span className="text-xs font-medium">
-                  synthesizing notes...
+                  Synthesizing notes...
                 </span>
               </div>
             </div>
@@ -307,7 +307,7 @@ export default function NoteSidebar({
               <div className="mt-8 pt-6 border-t border-border">
                 <div className="flex items-center gap-2 text-muted-foreground mb-3">
                   <IconHash className="w-3 h-3" />
-                  <span className="text-xs font-medium">aliases</span>
+                  <span className="text-xs font-medium">Aliases</span>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {aliases.map((a) => (

@@ -34,7 +34,7 @@ async function failureReason(res: Response, fallback: string): Promise<string> {
 }
 
 async function uploadError(res: Response): Promise<UploadError> {
-  return new UploadError(await failureReason(res, "upload failed: server error"));
+  return new UploadError(await failureReason(res, "Upload failed: server error"));
 }
 
 interface Project {
@@ -108,7 +108,7 @@ export default function LandingPage() {
     return !!sessionStorage.getItem("heroTyped");
   });
   const [isFirstLoad] = useState(() => !sessionStorage.getItem("heroTyped"));
-  const fullText = "turn pdfs into living knowledge networks.";
+  const fullText = "Turn PDFs into living knowledge networks.";
 
   useEffect(() => {
     if (!isFirstLoad) {
@@ -262,7 +262,7 @@ export default function LandingPage() {
       alert(
         err instanceof UploadError
           ? err.message
-          : "network error. could not connect to the processing engine.",
+          : "Network error. Could not connect to the processing engine.",
       );
     } finally {
       setUploading(false);
@@ -284,11 +284,11 @@ export default function LandingPage() {
       if (res.ok) {
         setProjects((prev) => prev.filter((p) => p.id !== id));
       } else {
-        alert(await failureReason(res, "delete failed: server error"));
+        alert(await failureReason(res, "Delete failed: server error"));
       }
     } catch (err) {
       console.error(err);
-      alert("network error. refresh to see whether the project was deleted.");
+      alert("Network error. Refresh to see whether the project was deleted.");
     }
   };
 
@@ -373,7 +373,7 @@ export default function LandingPage() {
       >
         {/* Hero Typewriter & Badge */}
         <div className="mb-8 flex flex-col items-center justify-center min-h-[60px]">
-          <h1 className="text-lg sm:text-2xl font-semibold tracking-tight text-foreground/90 font-serif lowercase text-center">
+          <h1 className="text-lg sm:text-2xl font-semibold tracking-tight text-foreground/90 font-serif text-center">
             {heroText}
             <span className="animate-pulse text-primary ml-0.5">_</span>
           </h1>
@@ -391,7 +391,7 @@ export default function LandingPage() {
               <ObsidianLogo />
             </div>
             <span className="text-xs font-medium tracking-wide text-muted-foreground/80">
-              native obsidian vault export
+              Native Obsidian vault export
             </span>
           </div>
 
@@ -464,7 +464,7 @@ export default function LandingPage() {
                   setSearchQuery("");
                 }
               }}
-              placeholder="Search past projects, or type 'upload' and hit enter..."
+              placeholder="Search past projects, or type 'upload' and press Enter..."
               className="w-full bg-transparent border-none py-3 sm:py-4 text-sm sm:text-base tracking-wide text-foreground placeholder-muted-foreground/40 focus:outline-none focus:ring-0 font-sans"
               autoFocus
             />
@@ -496,27 +496,27 @@ export default function LandingPage() {
         {/* Demo Example Links */}
         <div className="flex items-center gap-3 mt-4 text-xs">
           <span className="text-muted-foreground/60 font-medium">
-            try an example:
+            Try an example:
           </span>
           <Link
             to="/examples/calculus"
             className="px-2.5 py-1 rounded bg-muted/40 text-muted-foreground hover:text-primary border border-border/30 transition-all"
           >
-            calculus
+            Calculus
           </Link>
           <Link
             to="/examples/linear-algebra"
             className="px-2.5 py-1 rounded bg-muted/40 text-muted-foreground hover:text-primary border border-border/30 transition-all"
           >
-            linear algebra
+            Linear algebra
           </Link>
         </div>
 
         {/* Recent Projects Minimal List */}
         <div className="w-full max-w-xl mt-10 flex flex-col transition-opacity duration-500">
           <div className="flex items-center justify-between mb-2 px-3">
-            <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-muted-foreground">
-              Recent History
+            <span className="text-[10px] font-bold text-muted-foreground">
+              Recent history
             </span>
             <button
               onClick={fetchProjects}
@@ -577,7 +577,7 @@ export default function LandingPage() {
                           {p.status === "failed" ? (
                             <>
                               <div className="w-1.5 h-1.5 rounded-full bg-destructive animate-pulse" />
-                              <span className="text-[10px] uppercase font-bold tracking-widest text-destructive">
+                              <span className="text-[10px] font-bold text-destructive">
                                 Failed
                               </span>
                             </>
@@ -588,9 +588,9 @@ export default function LandingPage() {
                                 <div className="flex items-center justify-between text-[11px] font-medium text-muted-foreground/80 mb-1.5">
                                   <span>
                                     {p.status === "uploading"
-                                      ? "uploading"
+                                      ? "Uploading"
                                       : p.status === "processing"
-                                        ? (p.message ?? "synthesizing")
+                                        ? (p.message ?? "Synthesizing")
                                         : p.status}
                                   </span>
                                   {p.progress !== undefined &&
@@ -623,7 +623,7 @@ export default function LandingPage() {
                                 ? "opacity-0 group-hover:opacity-100"
                                 : "opacity-0 group-hover:opacity-100"
                             } relative text-muted-foreground/40 hover:text-destructive transition-colors shrink-0`}
-                            title="Delete Project"
+                            title="Delete project"
                           >
                             <IconTrash className="w-4 h-4" />
                           </button>
