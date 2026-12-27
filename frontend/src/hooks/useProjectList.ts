@@ -108,5 +108,12 @@ export function useProjectList(uploading: boolean) {
     setLoaded((current) => current && { ...current, projects: current.projects.filter((p) => p.id !== id) });
   };
 
-  return { userId, isLoaded, projects, loadFailed, retrying, slow, refresh, retry, removeProject };
+  return {
+    userId,
+    isLoaded,
+    projects,
+    refresh,
+    removeProject,
+    status: { loadFailed, retrying, slow: waiting && slow, retry },
+  };
 }
