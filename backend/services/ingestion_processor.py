@@ -163,6 +163,8 @@ class IngestionProcessor:
             chunks = self.splitter.split_text(markdown_content)
             await self._save_chunks(db, db_file.id, chunks)
             self.timings['chunking_and_embedding'] = time.time() - embed_start
+            # before progress reaches 60, where the project list starts showing counts: a retry still holds the last attempt's
+            self.jobs.update_metadata(self.job_id, {"extraction_done": None})
             self.jobs.update_progress(self.job_id, "processing", 60)
 
             # extract conceptual graph (stateful windowing)
@@ -318,7 +320,7 @@ class IngestionProcessor:
         """runs per-chunk extraction (step 1 seed + step 2 map). returns graphs and chunk counts."""
 
         extraction_chunks = create_extraction_chunks(text, chunk_size=8000, overlap=200)
-        # before the seed call, so a retry never shows the previous attempt's counts
+        # before the seed call, so the list shows 0 of the total while the seed is found
         self._save_parts_done(0, len(extraction_chunks))
 
         # step 1: global seed from headers (h1/h2/h3)

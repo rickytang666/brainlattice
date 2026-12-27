@@ -405,7 +405,7 @@ class TestPartCounts:
 
         def update(job_id, updates):
             real_update(job_id, updates)
-            if "extraction_done" in updates:
+            if {"extraction_done", "extraction_chunks"} <= updates.keys():
                 saved.append((updates["extraction_done"], updates["extraction_chunks"]))
 
         jobs.update_metadata = update
@@ -439,3 +439,24 @@ class TestPartCounts:
         _, stats = run()
 
         assert stats == {"extraction_chunks": self.PARTS, "failed_chunks": 1}
+
+    def test_a_retry_never_shows_the_last_attempts_counts(self, extract, monkeypatch):
+        jobs, _, _ = extract
+        progress, seen = [], []
+        real_progress = jobs.update_progress
+
+        def update_progress(job_id, status, progress_now=None, details=None):
+            progress.append(progress_now)
+            real_progress(job_id, status, progress_now, details)
+
+        # the first thing to run after progress 60 is saved, and it can take seconds
+        def text_agent(llm):
+            seen.append((progress[-1], jobs.metadata["extraction_done"]))
+
+        jobs.update_progress = update_progress
+        monkeypatch.setattr(ingestion_processor, "text_agent", text_agent)
+        llm = LLMKey("anthropic", "test-key")
+
+        asyncio.run(ingestion_processor.IngestionProcessor(job_id="job-1", file_key=FILE_KEY, llm=llm).process())
+
+        assert seen == [(60, None)]
