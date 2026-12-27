@@ -81,6 +81,31 @@
   }
 }
 
+/* note text: formulas scroll sideways inside the note, with room so tall parts aren't clipped */
+.note .katex-display {
+  margin: 14px 0;
+  padding-block: 5px;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.note .katex-display > .katex {
+  text-align: left;
+}
+
+.note .katex {
+  font-size: 1.1em;
+}
+
+.note p {
+  margin-bottom: 14px;
+}
+
+.note hr {
+  border-color: var(--border);
+  margin: 2em 0;
+}
+
 /* custom scrollbar */
 .custom-scrollbar::-webkit-scrollbar {
   width: 4px;

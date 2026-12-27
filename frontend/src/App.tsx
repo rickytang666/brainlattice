@@ -22,6 +22,7 @@ function App() {
   const [isConfigOpen, setIsConfigOpen] = useState(false);
   const [hasKey, setHasKey] = useState(hasSavedKey);
   const [showSpotlight, setShowSpotlight] = useState(() => !hasSavedKey() && shouldShowSpotlight());
+  const [crumbSlot, setCrumbSlot] = useState<HTMLDivElement | null>(null);
   const location = useLocation();
   const isLanding = location.pathname === "/";
 
@@ -42,7 +43,7 @@ function App() {
         />
       )}
       
-      <Navbar onOpenConfig={() => setIsConfigOpen(true)} hasKey={hasKey} />
+      <Navbar onOpenConfig={() => setIsConfigOpen(true)} hasKey={hasKey} crumbSlotRef={setCrumbSlot} />
 
       <main className="flex-1 w-full relative">
         <Routes>
@@ -50,7 +51,7 @@ function App() {
           <Route path="/scratchpad" element={<OldExampleRedirect />} />
           <Route path="/cli-auth" element={<CliAuthRoute />} />
           <Route path="/" element={<LandingPage />} />
-          <Route path="/:projectId" element={<ProjectDashboard />} />
+          <Route path="/:projectId" element={<ProjectDashboard crumbSlot={crumbSlot} />} />
         </Routes>
       </main>
 

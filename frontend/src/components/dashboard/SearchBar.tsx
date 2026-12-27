@@ -1,18 +1,21 @@
-import { useState, useMemo, useEffect, useRef } from "react";
+import { useState, useMemo, useEffect, useRef, type Ref } from "react";
 import Fuse from "fuse.js";
 import { IconSearch, IconX } from "@tabler/icons-react";
-import type { GraphData } from "../../types/graph";
+import { NO_SEARCH, type ConceptSearch, type GraphData } from "../../types/graph";
 
 interface SearchBarProps {
   data: GraphData | null;
+  search: ConceptSearch;
+  onSearch: (search: ConceptSearch) => void;
   onSelectNode: (nodeId: string) => void;
+  inputRef?: Ref<HTMLInputElement>;
 }
 
-export default function SearchBar({ data, onSelectNode }: SearchBarProps) {
-  const [query, setQuery] = useState("");
+export default function SearchBar({ data, search, onSearch, onSelectNode, inputRef }: SearchBarProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(-1);
   const wrapperRef = useRef<HTMLDivElement>(null);
+  const { query } = search;
 
   // init fuse.js with node data
   const fuse = useMemo(() => {
@@ -24,11 +27,10 @@ export default function SearchBar({ data, onSelectNode }: SearchBarProps) {
     });
   }, [data]);
 
-  // perform search
   const results = useMemo(() => {
-    if (!fuse || !query) return [];
-    return fuse.search(query).slice(0, 8); // limit to top 8 results
-  }, [fuse, query]);
+    const byId = new Map(data?.nodes.map((n) => [n.id, n]));
+    return search.matches.slice(0, 8).flatMap((id) => byId.get(id) ?? []);
+  }, [data, search.matches]);
 
   // handle outside click to close dropdown
   useEffect(() => {
@@ -46,22 +48,25 @@ export default function SearchBar({ data, onSelectNode }: SearchBarProps) {
 
   if (!data?.nodes || data.nodes.length === 0) return null;
 
+  const pick = (id: string) => {
+    setIsOpen(false);
+    onSelectNode(id);
+  };
+
   return (
-    <div
-      ref={wrapperRef}
-      className="relative w-64 font-mono ml-2 mt-0.5"
-    >
-      <div className="relative">
-        <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-          <IconSearch className="h-4 w-4 text-muted-foreground" />
-        </div>
+    <div ref={wrapperRef} className="relative w-full">
+      <label className="flex items-center gap-2 h-[30px] px-2.5 bg-card border border-border rounded-md text-muted-foreground focus-within:border-primary">
+        <IconSearch className="w-[15px] h-[15px] shrink-0" stroke={1.75} />
         <input
+          ref={inputRef}
           type="text"
-          className="block w-full pl-9 pr-9 py-1.5 bg-card border border-border/50 shadow-sm rounded-full text-xs text-foreground placeholder-muted-foreground focus:outline-none focus:ring-2 focus:ring-foreground/65 transition-all"
-          placeholder="Search graph..."
+          className="flex-1 min-w-0 bg-transparent text-foreground placeholder:text-muted-foreground outline-none"
+          placeholder="Find a concept"
+          aria-label="Find a concept"
           value={query}
           onChange={(e) => {
-            setQuery(e.target.value);
+            const next = e.target.value;
+            onSearch({ query: next, matches: next && fuse ? fuse.search(next).map((r) => r.item.id) : [] });
             setIsOpen(true);
             setSelectedIndex(-1);
           }}
@@ -69,8 +74,13 @@ export default function SearchBar({ data, onSelectNode }: SearchBarProps) {
             if (query) setIsOpen(true);
           }}
           onKeyDown={(e) => {
+            if (e.key === "Escape") {
+              setIsOpen(false);
+              onSearch(NO_SEARCH);
+              return;
+            }
             if (!isOpen || results.length === 0) return;
-            
+
             if (e.key === "ArrowDown") {
               e.preventDefault();
               setSelectedIndex((prev) => Math.min(prev + 1, results.length - 1));
@@ -79,59 +89,43 @@ export default function SearchBar({ data, onSelectNode }: SearchBarProps) {
               setSelectedIndex((prev) => Math.max(prev - 1, -1));
             } else if (e.key === "Enter") {
               e.preventDefault();
-              if (selectedIndex >= 0 && selectedIndex < results.length) {
-                const selected = results[selectedIndex];
-                onSelectNode(selected.item.id);
-                setIsOpen(false);
-                setQuery(selected.item.id);
-              } else if (results.length > 0) {
-                // default to first if none explicitly selected
-                const first = results[0];
-                onSelectNode(first.item.id);
-                setIsOpen(false);
-                setQuery(first.item.id);
-              }
-            } else if (e.key === "Escape") {
-              setIsOpen(false);
+              // default to first if none explicitly selected
+              pick(results[Math.max(selectedIndex, 0)].id);
             }
           }}
         />
         {query && (
           <button
             onClick={() => {
-              setQuery("");
               setIsOpen(false);
+              onSearch(NO_SEARCH);
             }}
             aria-label="Clear search"
-            className="absolute inset-y-0 right-0 pr-3 flex items-center text-muted-foreground hover:text-foreground"
+            className="flex items-center hover:text-foreground"
           >
-            <IconX className="h-4 w-4" />
+            <IconX className="w-[15px] h-[15px]" stroke={1.75} />
           </button>
         )}
-      </div>
+      </label>
 
       {/* dropdown results */}
       {isOpen && query && results.length > 0 && (
-        <div className="absolute top-full left-0 right-0 mt-2 bg-card border border-border rounded-lg shadow-sm overflow-hidden max-h-96 overflow-y-auto">
+        <div className="absolute top-full left-0 right-0 min-w-[220px] mt-1.5 z-30 bg-card border border-border rounded-md overflow-hidden max-h-96 overflow-y-auto">
           {results.map((result, index) => (
             <button
-              key={result.item.id}
-              onClick={() => {
-                onSelectNode(result.item.id);
-                setIsOpen(false);
-                setQuery(result.item.id);
-              }}
+              key={result.id}
+              onClick={() => pick(result.id)}
               onMouseEnter={() => setSelectedIndex(index)}
-              className={`w-full text-left px-4 py-3 border-b border-border/50 transition-colors last:border-0 flex flex-col gap-1 ${
-                selectedIndex === index ? "bg-muted" : "hover:bg-muted/50"
+              className={`w-full text-left px-3 py-2 border-b border-border last:border-0 flex flex-col ${
+                selectedIndex === index ? "bg-muted" : ""
               }`}
             >
-              <span className="text-foreground font-bold text-sm truncate">
-                {result.item.id}
+              <span className="text-foreground font-medium truncate">
+                {result.id}
               </span>
-              {result.item.aliases && result.item.aliases.length > 0 && (
-                <span className="text-muted-foreground text-[10px] truncate">
-                  Also known as: {result.item.aliases.join(", ")}
+              {result.aliases && result.aliases.length > 0 && (
+                <span className="text-muted-foreground text-xs truncate">
+                  Also known as: {result.aliases.join(", ")}
                 </span>
               )}
             </button>
@@ -140,8 +134,8 @@ export default function SearchBar({ data, onSelectNode }: SearchBarProps) {
       )}
 
       {isOpen && query && results.length === 0 && (
-        <div className="absolute top-full left-0 right-0 mt-2 bg-card border border-destructive/30 rounded-lg p-4 text-center shadow-sm">
-          <span className="text-destructive text-xs">No concepts found</span>
+        <div className="absolute top-full left-0 right-0 min-w-[220px] mt-1.5 z-30 bg-card border border-border rounded-md px-3 py-2 text-muted-foreground">
+          No concepts found
         </div>
       )}
     </div>

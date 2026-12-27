@@ -7,9 +7,11 @@ import { Logo } from "../Logo";
 interface NavbarProps {
   onOpenConfig: () => void;
   hasKey: boolean;
+  // a page fills this element with its own crumb
+  crumbSlotRef: (slot: HTMLDivElement | null) => void;
 }
 
-export function Navbar({ onOpenConfig, hasKey }: NavbarProps) {
+export function Navbar({ onOpenConfig, hasKey, crumbSlotRef }: NavbarProps) {
   const location = useLocation();
   const isLanding = location.pathname === "/";
 
@@ -19,11 +21,12 @@ export function Navbar({ onOpenConfig, hasKey }: NavbarProps) {
         isLanding ? "" : "bg-background border-b border-border"
       }`}
     >
-      <div className="flex items-center gap-4 min-w-0">
-        <a href="/" className="flex items-center gap-2 shrink-0 text-base font-semibold">
+      <div className="group flex items-center gap-4 min-w-0 flex-1">
+        <a href="/" aria-label="BrainLattice" className="flex items-center gap-2 shrink-0 text-base font-semibold">
           <Logo className="w-[22px] h-[22px] text-logo" />
-          BrainLattice
+          <span className="max-sm:group-has-[[data-crumb]]:hidden">BrainLattice</span>
         </a>
+        <div ref={crumbSlotRef} className="flex min-w-0 flex-1" />
       </div>
 
       <div className="flex items-center gap-1.5 shrink-0 text-muted-foreground">
