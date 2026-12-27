@@ -6,7 +6,7 @@ import type {
   ForceGraphLink,
 } from "../../types/graph";
 import { useTheme } from "../ThemeProvider";
-import { LABEL_SIZE, placeLabels, type LabelCandidate } from "./labels";
+import { LABEL_SIZE, REST_MS, placeLabels, type LabelCandidate } from "./labels";
 
 // explicit dimensions so graph centers in its panel, not the screen
 function useContainerSize() {
@@ -111,6 +111,7 @@ export default function KnowledgeGraph({
   const [, redraw] = useReducer((n: number) => n + 1, 0);
   const labelWidths = useRef(new Map<string, number>());
   const lastSpots = useRef(new Map<string, number>());
+  const restTimer = useRef<number | undefined>(undefined);
   // reused every frame: x, y, radius per dot on screen, and each concept's slot in that list or -1
   const dotBuffer = useRef({ dots: new Float64Array(0), slots: new Int32Array(0) });
 
@@ -281,7 +282,19 @@ export default function KnowledgeGraph({
     ctx.lineJoin = "round";
     ctx.lineWidth = 3.5 / scale;
     ctx.strokeStyle = palette.background;
-    for (const label of placeLabels(candidates, dots, dotCount, view, lastSpots.current, MAX_LABELS, performance.now())) {
+    const labels = placeLabels(candidates, dots, dotCount, view, lastSpots.current, MAX_LABELS, performance.now());
+    // a settled graph draws no more frames, so a label still resting would stay hidden
+    let resting = false;
+    lastSpots.current.forEach((spot) => {
+      if (spot < 0) resting = true;
+    });
+    if (resting && restTimer.current === undefined) {
+      restTimer.current = window.setTimeout(() => {
+        restTimer.current = undefined;
+        redraw();
+      }, REST_MS + 20);
+    }
+    for (const label of labels) {
       const state = stateOf(label.id);
       ctx.font = `${state === "open" ? 600 : 500} ${size}px Geist, sans-serif`;
       ctx.fillStyle =
@@ -298,6 +311,8 @@ export default function KnowledgeGraph({
       fgRef.current?.zoomToFit(400, 46);
     },
   }));
+
+  useEffect(() => () => window.clearTimeout(restTimer.current), []);
 
   // physics tweaks
   useEffect(() => {

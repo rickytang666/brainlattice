@@ -18,7 +18,7 @@ export const LABEL_SIZE = 12;
 const ENTER_GAP = 4;
 const EDGE = 4;
 // how long a label stays away after losing its place, so one passing dot doesn't make it blink
-const REST_MS = 350;
+export const REST_MS = 350;
 
 // screen pixels throughout; dots holds x, y, radius per dot (negative radius: a faded dot), and lastSpots is replaced with this frame's choices (negative: resting until that time)
 export function placeLabels(
