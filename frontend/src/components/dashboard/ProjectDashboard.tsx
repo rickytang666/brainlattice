@@ -100,6 +100,12 @@ export default function ProjectDashboard({ crumbSlot }: { crumbSlot: HTMLElement
     }, 2000);
   }, [projectIdFromUrl, userId]);
 
+  // a reply that arrives after the person moved to another project must not write the old one back
+  const openProjectId = useRef(projectIdFromUrl);
+  useEffect(() => {
+    openProjectId.current = projectIdFromUrl;
+  }, [projectIdFromUrl]);
+
   const handleExport = async () => {
     if (!projectIdFromUrl) return;
     const before = exportStatus;
@@ -117,6 +123,7 @@ export default function ProjectDashboard({ crumbSlot }: { crumbSlot: HTMLElement
         { method: "POST" },
         userId
       );
+      if (openProjectId.current !== projectIdFromUrl) return;
       if (res.ok) {
         startExportPolling();
       } else {
@@ -124,11 +131,13 @@ export default function ProjectDashboard({ crumbSlot }: { crumbSlot: HTMLElement
       }
     } catch (err) {
       console.error(err);
+      if (openProjectId.current !== projectIdFromUrl) return;
       setError("Failed to start export.");
       // the server may have dropped the old vault, or finished an export, while the call was failing
       const now = await apiFetch(`${API_BASE}/project/${projectIdFromUrl}/export/status`, undefined, userId)
         .then((res) => (res.ok ? res.json() : before))
         .catch(() => before);
+      if (openProjectId.current !== projectIdFromUrl) return;
       setExportStatus(now?.status === "none" ? null : now);
       setExportLoading(now?.status === "pending" || now?.status === "generating");
     }
@@ -245,6 +254,7 @@ export default function ProjectDashboard({ crumbSlot }: { crumbSlot: HTMLElement
       if (!res.ok) throw new Error(`rename failed: ${res.status}`);
     } catch (err) {
       console.error(err);
+      if (openProjectId.current !== currentProject.id) return;
       setCurrentProject(currentProject);
       setError("Failed to rename project.");
     }
