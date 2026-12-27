@@ -277,9 +277,16 @@ export function ProjectList({ rows, loading, canUpload, onReplace, onDelete, ...
 
             {open?.kind === "confirm" && open.id === p.id && (
               <div
+                role="group"
+                aria-label={`Delete ${p.title} forever?`}
                 className="absolute inset-0 z-10 flex items-center justify-end gap-4 bg-card px-3"
                 onKeyDown={(e) => {
                   if (e.key === "Escape") closeTo(p.id);
+                }}
+                // Safari doesn't focus a clicked button, and the blur would close this before the click lands
+                onMouseDown={(e) => e.preventDefault()}
+                onBlur={(e) => {
+                  if (!e.currentTarget.contains(e.relatedTarget)) setOpen(null);
                 }}
               >
                 <span className="text-muted-foreground">Delete forever?</span>
