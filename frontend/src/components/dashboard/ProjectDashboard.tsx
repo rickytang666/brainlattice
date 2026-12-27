@@ -3,7 +3,7 @@ import { useParams, useNavigate } from "react-router-dom";
 import KnowledgeGraph from "../graph/KnowledgeGraph";
 import NoteSidebar from "./NoteSidebar";
 import SearchBar from "./SearchBar";
-import type { GraphData } from "../../types/graph";
+import { NO_SEARCH, type GraphData } from "../../types/graph";
 import {
   IconLoader2,
   IconArrowLeft,
@@ -40,6 +40,15 @@ export default function ProjectDashboard() {
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [focusNodeId, setFocusNodeId] = useState<string | null>(null);
   const [cmdOpen, setCmdOpen] = useState(false);
+  const [search, setSearch] = useState(NO_SEARCH);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+
+  // any selection empties the search field, so the graph never stays faded behind a note
+  const openConcept = useCallback((id: string | null) => {
+    setSelectedNodeId(id);
+    setFocusNodeId(id);
+    setSearch(NO_SEARCH);
+  }, []);
 
   // project data for the header title
   const [currentProject, setCurrentProject] = useState<Project | null>(null);
@@ -419,13 +428,15 @@ export default function ProjectDashboard() {
                   
                   {/* Search Bar & Cmd Menu */}
                   <div className="shrink-0 flex items-center gap-2">
-                    <SearchBar 
-                      data={projectGraph} 
-                      onSelectNode={(id) => {
-                        setSelectedNodeId(id);
-                        setFocusNodeId(id);
-                      }}
-                    />
+                    <div className="w-[220px]">
+                      <SearchBar
+                        data={projectGraph}
+                        search={search}
+                        onSearch={setSearch}
+                        onSelectNode={openConcept}
+                        inputRef={searchInputRef}
+                      />
+                    </div>
                     <button
                       onClick={() => setCmdOpen(true)}
                       className="px-3 py-1.5 bg-card border border-border/50 shadow-sm rounded-full text-xs font-mono font-medium text-muted-foreground hover:text-foreground hover:bg-muted transition-colors hidden sm:block"
@@ -447,10 +458,9 @@ export default function ProjectDashboard() {
               ) : projectGraph ? (
                 <KnowledgeGraph
                   data={projectGraph}
-                  onNodeSelect={(id) => {
-                    setSelectedNodeId(id);
-                    setFocusNodeId(id);
-                  }}
+                  onNodeSelect={openConcept}
+                  selectedId={selectedNodeId}
+                  matchIds={search.query ? search.matches : null}
                   focusNodeId={focusNodeId}
                   onFocusComplete={clearFocusNodeId}
                 />
@@ -501,10 +511,7 @@ export default function ProjectDashboard() {
                   : undefined
               }
               onClose={() => setSelectedNodeId(null)}
-              onNodeSelect={(id) => {
-                setSelectedNodeId(id);
-                setFocusNodeId(id);
-              }}
+              onNodeSelect={openConcept}
             />
           </div>
         </div>
@@ -519,6 +526,7 @@ export default function ProjectDashboard() {
           setNewTitle(currentProject?.title || "");
           setEditingTitle(true);
         }}
+        onFocusSearch={() => searchInputRef.current?.focus()}
         onExport={handleExport}
         onDownload={handleDownloadVault}
         exportStatus={exportStatus}

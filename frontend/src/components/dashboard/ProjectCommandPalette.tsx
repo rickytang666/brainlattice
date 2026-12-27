@@ -26,6 +26,7 @@ interface ProjectCommandPaletteProps {
   setOpen: (open: boolean) => void;
   onHome: () => void;
   onRename: () => void;
+  onFocusSearch: () => void;
   onExport: () => void;
   onDownload: () => void;
   exportStatus: ExportStatus | null;
@@ -37,6 +38,7 @@ export function ProjectCommandPalette({
   setOpen,
   onHome,
   onRename,
+  onFocusSearch,
   onExport,
   onDownload,
   exportStatus,
@@ -110,16 +112,13 @@ export function ProjectCommandPalette({
                 onSelect={() => { 
                   setOpen(false); 
                   // slight delay to allow palette to close before focusing another input
-                  setTimeout(() => {
-                    const searchInput = document.querySelector('input[placeholder="Search graph..."]') as HTMLInputElement;
-                    searchInput?.focus();
-                  }, 50);
+                  setTimeout(onFocusSearch, 50);
                 }}
                 className="flex items-center gap-2 px-2 py-2 text-sm rounded-md cursor-pointer text-foreground aria-selected:bg-muted aria-selected:text-foreground transition-colors"
-                value="search graph nodes find focus"
+                value="find a concept search graph nodes focus"
               >
                 <IconSearch className="w-4 h-4 text-muted-foreground" />
-                <span>Search graph nodes</span>
+                <span>Find a concept</span>
               </Command.Item>
             </Command.Group>
 

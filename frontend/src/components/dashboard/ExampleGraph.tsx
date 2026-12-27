@@ -4,6 +4,7 @@ import { ArrowLeft } from 'lucide-react';
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
 import { EXAMPLES } from '../../data/examples';
 import SearchBar from './SearchBar';
+import { NO_SEARCH } from '../../types/graph';
 
 const OLD_EXAMPLE_IDS: Record<string, string> = {
   calculus: 'calculus',
@@ -20,30 +21,34 @@ export function OldExampleRedirect() {
 export default function ExampleGraph() {
   const { exampleId = '' } = useParams<{ exampleId: string }>();
   const [focusNodeId, setFocusNodeId] = useState<string | null>(null);
+  const [search, setSearch] = useState(NO_SEARCH);
 
   // hasOwn keeps inherited names like "constructor" from passing as an example
   if (!Object.hasOwn(EXAMPLES, exampleId)) return <Navigate to="/" replace />;
   const graphData = EXAMPLES[exampleId];
+  const focusConcept = (nodeId: string | null) => {
+    setFocusNodeId(nodeId);
+    setSearch(NO_SEARCH);
+  };
 
   return (
     <div className="flex h-screen w-full bg-background overflow-hidden pt-[60px]">
       <div className="flex-1 relative">
         <KnowledgeGraph 
           data={graphData} 
-          onNodeSelect={(nodeId) => {
-            setFocusNodeId(nodeId);
-          }}
+          onNodeSelect={focusConcept}
+          matchIds={search.query ? search.matches : null}
           focusNodeId={focusNodeId}
           onFocusComplete={() => setFocusNodeId(null)}
         />
         
         {/* Search Bar Overlay */}
-        <div className="absolute top-6 left-1/2 -translate-x-1/2 z-10 w-full max-w-md">
-          <SearchBar 
-            data={graphData} 
-            onSelectNode={(nodeId) => {
-              setFocusNodeId(nodeId);
-            }} 
+        <div className="absolute top-6 left-1/2 -translate-x-1/2 z-10 w-64">
+          <SearchBar
+            data={graphData}
+            search={search}
+            onSearch={setSearch}
+            onSelectNode={focusConcept}
           />
         </div>
 
