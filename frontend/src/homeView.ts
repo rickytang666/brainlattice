@@ -1,6 +1,14 @@
-import { HOME_HINT_KEY, SESSION_ID_KEY } from "./config";
+import { SAVED_PROJECTS_KEY, peekSessionId } from "./config";
+import type { Project } from "./hooks/useProjectList";
+import { readStored, removeStored, writeStored } from "./safeStorage";
 
-// whether an id had projects at its last reply, so a returning user's first paint is the list
+// the last list reply, kept in the browser with the id it was requested for
+export interface SavedList {
+  id: string;
+  projects: Project[];
+}
+
+// whether an id had projects at its last reply, read from the saved list
 export interface HomeHint {
   id: string;
   some: boolean;
@@ -40,27 +48,71 @@ export function awaitsTransfer(
   return !!userId && !!sessionId && !!hint?.some && hint.id === sessionId;
 }
 
-export function peekSessionId(): string | null {
+const SAVED_VERSION = 1;
+
+// step and message are left out, since they are out of date within seconds
+function savedFields({ id, title, status, created_at, concept_count, vault, error }: Project): Project {
+  return {
+    id,
+    title,
+    status,
+    created_at,
+    concept_count,
+    vault: vault && { state: vault.state, failed_notes: vault.failed_notes },
+    error,
+  };
+}
+
+function isRow(row: Partial<Project> | null): boolean {
+  return (
+    typeof row?.id === "string" &&
+    typeof row.title === "string" &&
+    typeof row.status === "string" &&
+    typeof row.created_at === "string" &&
+    (row.concept_count == null || typeof row.concept_count === "number") &&
+    (row.vault == null || (typeof row.vault.state === "string" && typeof row.vault.failed_notes === "number")) &&
+    (row.error == null || typeof row.error === "string")
+  );
+}
+
+export function readSaved(): SavedList | null {
   try {
-    return localStorage.getItem(SESSION_ID_KEY);
+    const saved = JSON.parse(readStored(SAVED_PROJECTS_KEY) ?? "null");
+    if (saved?.v !== SAVED_VERSION || typeof saved.id !== "string" || !Array.isArray(saved.projects)) return null;
+    if (!saved.projects.every(isRow)) return null;
+    return { id: saved.id, projects: saved.projects.map(savedFields) };
   } catch {
     return null;
   }
+}
+
+export function writeSaved({ id, projects }: SavedList) {
+  const record = JSON.stringify({ v: SAVED_VERSION, id, projects: projects.map(savedFields) });
+  // a failed write must not leave the older list behind, or a deleted project would come back
+  if (!writeStored(SAVED_PROJECTS_KEY, record)) removeStored(SAVED_PROJECTS_KEY);
 }
 
 export function readHint(): HomeHint | null {
-  try {
-    const hint = JSON.parse(localStorage.getItem(HOME_HINT_KEY) ?? "null");
-    return typeof hint?.id === "string" && typeof hint.some === "boolean" ? hint : null;
-  } catch {
-    return null;
-  }
+  const saved = readSaved();
+  return saved && { id: saved.id, some: saved.projects.length > 0 };
 }
 
-export function writeHint(hint: HomeHint) {
-  try {
-    localStorage.setItem(HOME_HINT_KEY, JSON.stringify(hint));
-  } catch {
-    /* storage unavailable */
-  }
+// the anonymous id's list is kept after signing in, since the transfer check reads it and those rows move to the account
+export function dropSavedForOthers(userId: string | null | undefined) {
+  const id = readSaved()?.id;
+  if (!id || (id !== userId && id !== peekSessionId())) removeStored(SAVED_PROJECTS_KEY);
+}
+
+// like renameSaved, only changes a list that already holds the project
+export function forgetSaved(projectId: string) {
+  const saved = readSaved();
+  if (!saved?.projects.some((p) => p.id === projectId)) return;
+  writeSaved({ ...saved, projects: saved.projects.filter((p) => p.id !== projectId) });
+}
+
+// only changes a row that is already saved, so a late reply can't create or retag a list
+export function renameSaved(projectId: string, title: string) {
+  const saved = readSaved();
+  if (!saved?.projects.some((p) => p.id === projectId)) return;
+  writeSaved({ ...saved, projects: saved.projects.map((p) => (p.id === projectId ? { ...p, title } : p)) });
 }

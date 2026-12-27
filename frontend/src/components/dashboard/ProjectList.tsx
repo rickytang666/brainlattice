@@ -71,13 +71,15 @@ interface ProjectListProps extends ListStatusProps {
   rows: Project[];
   // no reply yet, so gray rows stand in
   loading: boolean;
+  // saved rows shown before the reply: they can be opened, not deleted or replaced
+  stale: boolean;
   canUpload: boolean;
   onReplace: (id: string) => void;
   // resolves to what went wrong, or null once the project is gone
   onDelete: (id: string) => Promise<string | null>;
 }
 
-export function ProjectList({ rows, loading, canUpload, onReplace, onDelete, ...status }: ProjectListProps) {
+export function ProjectList({ rows, loading, stale, canUpload, onReplace, onDelete, ...status }: ProjectListProps) {
   const [query, setQuery] = useState("");
   // one value for the whole list, so only one menu or confirmation is open at a time
   const [open, setOpen] = useState<{ id: string; kind: "menu" | "confirm" } | null>(null);
@@ -199,7 +201,7 @@ export function ProjectList({ rows, loading, canUpload, onReplace, onDelete, ...
                   {sentenceCase(p.error ?? "processing failed. please try again.")}{" "}
                   <button
                     onClick={() => onReplace(p.id)}
-                    disabled={!canUpload}
+                    disabled={!canUpload || stale}
                     className="font-medium text-foreground underline underline-offset-[3px] disabled:cursor-not-allowed disabled:text-muted-foreground disabled:no-underline"
                   >
                     Choose another PDF
@@ -230,7 +232,7 @@ export function ProjectList({ rows, loading, canUpload, onReplace, onDelete, ...
             </span>
             <span className="text-right">{addedLabel(p.created_at)}</span>
 
-            {complete || failed ? (
+            {(complete || failed) && !stale ? (
               <div data-row-menu className="relative">
                 <button
                   ref={(button) => {

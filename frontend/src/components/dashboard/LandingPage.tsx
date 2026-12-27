@@ -2,8 +2,8 @@ import { useRef, useState } from "react";
 import { ErrorMessage } from "../Message";
 import { Link } from "react-router-dom";
 import { IconFileUpload, IconLoader2 } from "@tabler/icons-react";
-import { API_BASE, apiFetch, apiFetchWithLLMKey } from "../../config";
-import { homeView, peekSessionId, readHint } from "../../homeView";
+import { API_BASE, apiFetch, apiFetchWithLLMKey, peekSessionId } from "../../config";
+import { homeView, readHint } from "../../homeView";
 import { useFileDrop } from "../../hooks/useFileDrop";
 import { useProjectList, type Project } from "../../hooks/useProjectList";
 import { sentenceCase } from "../../sentenceCase";
@@ -212,7 +212,7 @@ function usePdfUpload(
 export default function LandingPage() {
   const [pending, setPending] = useState<PendingUpload | null>(null);
   const list = useProjectList(pending !== null);
-  const { userId, isLoaded, projects, status } = list;
+  const { userId, isLoaded, projects, stale, status } = list;
   const { notice, upload, deleteProject } = usePdfUpload(list, pending, setPending);
   const [sessionIdAtOpen] = useState(peekSessionId);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -264,6 +264,7 @@ export default function LandingPage() {
         <ProjectList
           rows={rows}
           loading={view === "list-loading" && !status.loadFailed}
+          stale={stale}
           canUpload={canUpload}
           onReplace={openPicker}
           onDelete={deleteProject}

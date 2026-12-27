@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { SPOTLIGHT_DISMISSED_KEY } from "../config";
+import { writeStored } from "../safeStorage";
 
 const PAGE_GAP = 24;
 
@@ -38,7 +39,7 @@ export function KeysSpotlight({ targetSelector, onDismiss }: KeysSpotlightProps)
   }, [targetSelector]);
 
   const dismiss = () => {
-    localStorage.setItem(SPOTLIGHT_DISMISSED_KEY, "1");
+    writeStored(SPOTLIGHT_DISMISSED_KEY, "1");
     onDismiss();
   };
 

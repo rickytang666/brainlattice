@@ -17,6 +17,7 @@ import { ProjectCrumb } from "./ProjectCrumb";
 import { ErrorMessage, LoadingMessage } from "../Message";
 
 import { API_BASE, apiFetch, apiFetchWithLLMKey } from "../../config";
+import { renameSaved } from "../../homeView";
 
 
 interface Project {
@@ -256,6 +257,7 @@ export default function ProjectDashboard({ crumbSlot }: { crumbSlot: HTMLElement
         userId
       );
       if (!res.ok) throw new Error(`rename failed: ${res.status}`);
+      renameSaved(currentProject.id, newTitle);
     } catch (err) {
       console.error(err);
       if (openProjectId.current !== currentProject.id) return;
