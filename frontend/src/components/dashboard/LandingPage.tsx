@@ -46,6 +46,46 @@ interface Project {
   created_at: string;
 }
 
+interface ProjectListStatusProps {
+  loading: boolean;
+  failed: boolean;
+  empty: boolean;
+  onRetry: () => void;
+}
+
+function ProjectListStatus({ loading, failed, empty, onRetry }: ProjectListStatusProps) {
+  // checked before loading, so the button keeps keyboard focus during a retry
+  if (failed) {
+    return (
+      <div className="py-2 px-3 flex items-center gap-3 text-sm text-muted-foreground">
+        <span role="alert">Couldn't load your projects.</span>
+        <button
+          onClick={onRetry}
+          className="font-medium text-foreground hover:text-primary transition-colors"
+        >
+          {loading ? "Trying..." : "Try again"}
+        </button>
+      </div>
+    );
+  }
+  if (loading) {
+    return (
+      <div className="py-4 flex flex-col gap-2 px-3">
+        <div className="h-8 bg-muted/20 rounded-lg w-full animate-pulse" />
+        <div className="h-8 bg-muted/10 rounded-lg w-3/4 animate-pulse" />
+      </div>
+    );
+  }
+  if (empty) {
+    return (
+      <div className="py-8 text-center text-muted-foreground/30 text-sm font-medium">
+        No projects yet.
+      </div>
+    );
+  }
+  return null;
+}
+
 export default function LandingPage() {
   const { userId, isLoaded } = useSafeAuth();
 
@@ -487,30 +527,14 @@ export default function LandingPage() {
             </button>
           </div>
 
-          {loadFailed && (
-            <div className="py-2 px-3 flex items-center gap-3 text-sm text-muted-foreground">
-              <span role="alert">Couldn't load your projects.</span>
-              <button
-                onClick={retryLoad}
-                className="font-medium text-foreground hover:text-primary transition-colors"
-              >
-                {loading ? "Trying..." : "Try again"}
-              </button>
-            </div>
-          )}
+          <ProjectListStatus
+            loading={loading}
+            failed={loadFailed}
+            empty={projects.length === 0}
+            onRetry={retryLoad}
+          />
 
-          {loading && !loadFailed ? (
-            <div className="py-4 flex flex-col gap-2 px-3">
-              <div className="h-8 bg-muted/20 rounded-lg w-full animate-pulse" />
-              <div className="h-8 bg-muted/10 rounded-lg w-3/4 animate-pulse" />
-            </div>
-          ) : projects.length === 0 ? (
-            !loadFailed && (
-              <div className="py-8 text-center text-muted-foreground/30 text-sm font-medium">
-                No projects yet.
-              </div>
-            )
-          ) : (
+          {projects.length > 0 && (
             <div className="flex flex-col gap-0.5 max-h-[320px] overflow-y-auto pr-1 hover:pr-1 transition-all custom-scrollbar">
               {projects
                 .filter((p) =>
