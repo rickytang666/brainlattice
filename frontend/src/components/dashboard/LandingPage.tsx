@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { ErrorMessage } from "../Message";
 import { Link } from "react-router-dom";
 import { IconFileUpload, IconLoader2 } from "@tabler/icons-react";
 import { API_BASE, apiFetch, apiFetchWithLLMKey } from "../../config";
@@ -26,7 +27,7 @@ async function failureReason(res: Response, fallback: string): Promise<string> {
 }
 
 async function uploadError(res: Response): Promise<UploadError> {
-  return new UploadError(await failureReason(res, "Upload failed: server error"));
+  return new UploadError(await failureReason(res, "Couldn't upload the PDF. Try again in a moment."));
 }
 
 function rejection(files: File[]): string | null {
@@ -135,9 +136,7 @@ function HomeHero({ isNew, uploading, canUpload, notice, onChoose }: HomeHeroPro
         <span>or drop one anywhere, up to 25 MB</span>
       </div>
       {notice && (
-        <p role="alert" className="mt-3 max-w-[520px] text-destructive">
-          {notice}
-        </p>
+        <ErrorMessage className="mt-3 max-w-[520px]">{notice}</ErrorMessage>
       )}
 
       {isNew && (
@@ -169,12 +168,12 @@ function usePdfUpload(
   const deleteProject = async (id: string): Promise<string | null> => {
     try {
       const res = await apiFetch(`${API_BASE}/project/${id}`, { method: "DELETE" }, userId);
-      if (!res.ok && res.status !== 404) return await failureReason(res, "Delete failed: server error");
+      if (!res.ok && res.status !== 404) return await failureReason(res, "Couldn't delete the project. Try again in a moment.");
       removeProject(id);
       return null;
     } catch (err) {
       console.error(err);
-      return "Network error. Refresh to see whether the project was deleted.";
+      return "Couldn't reach the server. Refresh to see whether the project was deleted.";
     }
   };
 
@@ -193,7 +192,7 @@ function usePdfUpload(
       await sendPdf(file, userId, (id) => setPending({ ...row, id }));
     } catch (err) {
       console.error(err);
-      setNotice(err instanceof UploadError ? err.message : "Network error. Couldn't reach the server.");
+      setNotice(err instanceof UploadError ? err.message : "Couldn't reach the server. Check your connection and try again.");
       setPending(null);
       return;
     }

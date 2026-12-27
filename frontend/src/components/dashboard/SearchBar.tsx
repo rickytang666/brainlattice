@@ -135,7 +135,7 @@ export default function SearchBar({ data, search, onSearch, onSelectNode, inputR
 
       {isOpen && query && results.length === 0 && (
         <div className="absolute top-full left-0 right-0 min-w-[220px] mt-1.5 z-30 bg-card border border-border rounded-md px-3 py-2 text-muted-foreground">
-          No concepts found
+          No concepts match.
         </div>
       )}
     </div>

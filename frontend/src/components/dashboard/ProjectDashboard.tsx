@@ -6,8 +6,6 @@ import NoteSidebar from "./NoteSidebar";
 import SearchBar from "./SearchBar";
 import { NO_SEARCH, type GraphData } from "../../types/graph";
 import {
-  IconLoader2,
-  IconX,
   IconDownload,
   IconMaximize,
   IconBook,
@@ -16,6 +14,7 @@ import { ObsidianLogo } from "../Logo";
 import { useSafeAuth } from "../../hooks/useSafeAuth";
 import { ProjectCommandPalette } from "./ProjectCommandPalette";
 import { ProjectCrumb } from "./ProjectCrumb";
+import { ErrorMessage, LoadingMessage } from "../Message";
 
 import { API_BASE, apiFetch, apiFetchWithLLMKey } from "../../config";
 
@@ -39,7 +38,8 @@ export default function ProjectDashboard({ crumbSlot }: { crumbSlot: HTMLElement
 
   const selectedProjectId = projectIdFromUrl ?? null;
   const [projectGraph, setProjectGraph] = useState<GraphData | null>(null);
-  const [graphLoading, setGraphLoading] = useState(false);
+  // starts true, so a failure can't show before the first reply
+  const [graphLoading, setGraphLoading] = useState(true);
   const [editingTitle, setEditingTitle] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
@@ -109,6 +109,7 @@ export default function ProjectDashboard({ crumbSlot }: { crumbSlot: HTMLElement
   const handleExport = async () => {
     if (!projectIdFromUrl) return;
     const before = exportStatus;
+    setError(null);
     setExportLoading(true);
     setExportStatus(prev => ({ 
       status: "pending", 
@@ -132,7 +133,7 @@ export default function ProjectDashboard({ crumbSlot }: { crumbSlot: HTMLElement
     } catch (err) {
       console.error(err);
       if (openProjectId.current !== projectIdFromUrl) return;
-      setError("Failed to start export.");
+      setError("Couldn't start the export. Try again, and check your API key if it keeps failing.");
       // the server may have dropped the old vault, or finished an export, while the call was failing
       const now = await apiFetch(`${API_BASE}/project/${projectIdFromUrl}/export/status`, undefined, userId)
         .then((res) => (res.ok ? res.json() : before))
@@ -145,6 +146,7 @@ export default function ProjectDashboard({ crumbSlot }: { crumbSlot: HTMLElement
 
   const handleDownloadVault = async () => {
     if (!projectIdFromUrl) return;
+    setError(null);
     try {
       const res = await apiFetch(
         `${API_BASE}/project/${projectIdFromUrl}/export/download`,
@@ -158,7 +160,7 @@ export default function ProjectDashboard({ crumbSlot }: { crumbSlot: HTMLElement
       window.open(fullUrl, "_blank", "noopener");
     } catch (err) {
       console.error(err);
-      setError("Failed to download vault.");
+      setError("Couldn't download the vault. Try again in a moment.");
     }
   };
 
@@ -214,6 +216,7 @@ export default function ProjectDashboard({ crumbSlot }: { crumbSlot: HTMLElement
     setFocusNodeId(null);
     setSearch(NO_SEARCH);
     setNoteHidden(false);
+    setError(null);
     if (!projectIdFromUrl) {
       setProjectGraph(null);
       setGraphLoading(false);
@@ -238,6 +241,7 @@ export default function ProjectDashboard({ crumbSlot }: { crumbSlot: HTMLElement
 
   const handleRename = async (newTitle: string) => {
     if (!currentProject || !newTitle.trim() || newTitle === currentProject.title) return;
+    setError(null);
     // shown at once, so the old name doesn't come back while the save is on its way
     setCurrentProject({ ...currentProject, title: newTitle });
 
@@ -256,7 +260,7 @@ export default function ProjectDashboard({ crumbSlot }: { crumbSlot: HTMLElement
       console.error(err);
       if (openProjectId.current !== currentProject.id) return;
       setCurrentProject(currentProject);
-      setError("Failed to rename project.");
+      setError("Couldn't rename the project. Try again in a moment.");
     }
   };
 
@@ -296,25 +300,12 @@ export default function ProjectDashboard({ crumbSlot }: { crumbSlot: HTMLElement
   const barButton = "flex items-center justify-center gap-[7px] h-[30px] px-3 shrink-0 border border-border rounded-md font-medium whitespace-nowrap hover:bg-muted transition-colors";
 
   return (
-    <div className="flex h-full w-full bg-background overflow-hidden text-foreground font-sans relative pt-[60px]">
+    <div className="flex flex-col h-full w-full bg-background overflow-hidden text-foreground font-sans relative pt-[60px]">
+      {/* above the graph and the note, so it shows while the note covers the graph on a phone */}
       {error && (
-        <div className="absolute top-[72px] left-1/2 -translate-x-1/2 z-[100] w-full max-w-xl px-4 animate-in fade-in slide-in-from-top-4 duration-300">
-          <div className="bg-card border border-destructive rounded-lg p-4 flex items-start gap-4">
-            <div className="flex-1 pt-0.5">
-              <h4 className="font-semibold text-destructive mb-1">Attention required</h4>
-              <p className="text-destructive font-medium">
-                {error}
-              </p>
-            </div>
-            <button
-              onClick={() => setError(null)}
-              aria-label="Dismiss error"
-              className="p-1 text-destructive hover:bg-muted rounded-md transition-colors"
-            >
-              <IconX className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
+        <ErrorMessage className="border-b border-border px-4 py-2" action="Dismiss" onAction={() => setError(null)}>
+          {error}
+        </ErrorMessage>
       )}
 
       {selectedProjectId && (
@@ -385,7 +376,7 @@ export default function ProjectDashboard({ crumbSlot }: { crumbSlot: HTMLElement
             <div className="flex-1 min-h-0 relative w-full overflow-hidden">
               {graphLoading ? (
                 <div className="w-full h-full flex items-center justify-center">
-                  <IconLoader2 className="w-8 h-8 animate-spin text-muted-foreground" />
+                  <LoadingMessage>Loading the graph</LoadingMessage>
                 </div>
               ) : projectGraph ? (
                 <KnowledgeGraph
@@ -398,8 +389,10 @@ export default function ProjectDashboard({ crumbSlot }: { crumbSlot: HTMLElement
                   onFocusComplete={clearFocusNodeId}
                 />
               ) : (
-                <div className="w-full h-full flex items-center justify-center text-muted-foreground">
-                  Failed to load graph.
+                <div className="w-full h-full flex items-center justify-center px-4">
+                  <ErrorMessage action="Try again" onAction={() => window.location.reload()}>
+                    Couldn't load this project's graph.
+                  </ErrorMessage>
                 </div>
               )}
 

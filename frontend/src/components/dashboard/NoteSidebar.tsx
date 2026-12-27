@@ -13,7 +13,6 @@ import remarkMath from "remark-math";
 import remarkGfm from "remark-gfm";
 import rehypeKatex from "rehype-katex";
 import {
-  IconLoader2,
   IconX,
   IconArrowLeft,
   IconHash,
@@ -22,6 +21,7 @@ import {
 import { useSafeAuth } from "../../hooks/useSafeAuth";
 import "katex/dist/katex.min.css";
 import { API_BASE, apiFetchWithLLMKey } from "../../config";
+import { ErrorMessage, LoadingMessage } from "../Message";
 
 interface NoteSidebarProps {
   projectId: string;
@@ -86,7 +86,7 @@ function NoteSidebar({
       })
       .catch((err) => {
         console.error(`[Interaction] fetch_note_failed: ${conceptId}`, err);
-        setError("Failed to generate note.");
+        setError("Couldn't write this note. Check your API key and try again.");
         setLoading(false);
       });
   };
@@ -114,7 +114,7 @@ function NoteSidebar({
       .catch((err) => {
         if (!ignore) {
           console.error(`[Interaction] fetch_note_failed: ${conceptId}`, err);
-          setError("Failed to generate note.");
+          setError("Couldn't write this note. Check your API key and try again.");
           setLoading(false);
         }
       });
@@ -162,20 +162,17 @@ function NoteSidebar({
         </h1>
 
         {loading ? (
-          <div className="space-y-4 pt-2 animate-pulse">
+          <div className="space-y-4 pt-2">
             <div className="h-3 bg-muted rounded w-full" />
             <div className="h-3 bg-muted rounded w-[95%]" />
             <div className="h-3 bg-muted rounded w-[90%]" />
             <div className="h-3 bg-muted rounded w-[85%]" />
-            <div className="flex items-center gap-2 pt-4 text-sm text-muted-foreground">
-              <IconLoader2 className="w-4 h-4 animate-spin" />
-              Synthesizing notes...
-            </div>
+            <LoadingMessage className="pt-4">Writing this note</LoadingMessage>
           </div>
         ) : error ? (
-          <div className="text-destructive text-sm p-4 border border-destructive rounded-lg">
+          <ErrorMessage action="Try again" onAction={() => fetchNote()}>
             {error}
-          </div>
+          </ErrorMessage>
         ) : content ? (
           <>
             <ReactMarkdown
