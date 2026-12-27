@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { Link } from "react-router-dom";
 import {
   IconLoader2,
   IconUpload,
@@ -48,12 +48,13 @@ interface Project {
 
 export default function LandingPage() {
   const { userId, isLoaded } = useSafeAuth();
-  const navigate = useNavigate();
 
   const [projects, setProjects] = useState<Project[]>([]);
   // lets the poll interval read the latest projects without a side-effecting state updater
   const projectsRef = useRef<Project[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const listRequests = useRef({ sent: 0, shown: 0 });
   const [searchQuery, setSearchQuery] = useState("");
   const [uploading, setUploading] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -111,17 +112,33 @@ export default function LandingPage() {
 
   const fetchProjects = useCallback(() => {
     if (!isLoaded) return;
+    const request = ++listRequests.current.sent;
+    // replies can arrive out of order, and an old one must not replace a newer list
+    const isOutdated = () => request < listRequests.current.shown;
     apiFetch(`${API_BASE}/projects/list`, undefined, userId)
-      .then((res) => res.json())
+      .then((res) => {
+        if (!res.ok) throw new Error(`http error! status: ${res.status}`);
+        return res.json();
+      })
       .then((data) => {
+        if (isOutdated()) return;
+        listRequests.current.shown = request;
         setProjects(data);
+        setLoadFailed(false);
         setLoading(false);
       })
       .catch((err) => {
         console.error(err);
+        if (isOutdated()) return;
+        setLoadFailed(true);
         setLoading(false);
       });
   }, [userId, isLoaded]);
+
+  const retryLoad = () => {
+    setLoading(true);
+    fetchProjects();
+  };
 
   useEffect(() => {
     if (!isLoaded) return;
@@ -138,10 +155,6 @@ export default function LandingPage() {
   useEffect(() => {
     projectsRef.current = projects;
   }, [projects]);
-
-  const selectProject = (id: string) => {
-    navigate(`/${id}`);
-  };
 
   const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -403,16 +416,12 @@ export default function LandingPage() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  const q = searchQuery.toLowerCase();
-                  if (
-                    q.includes("upload") ||
-                    q.includes("new") ||
-                    q.includes("create")
-                  ) {
-                    fileInputRef.current?.click();
-                    setSearchQuery("");
-                  }
+                if (
+                  e.key === "Enter" &&
+                  searchQuery.trim().toLowerCase() === "upload"
+                ) {
+                  fileInputRef.current?.click();
+                  setSearchQuery("");
                 }
               }}
               placeholder="Search past projects, or type 'upload' and hit enter..."
@@ -478,15 +487,29 @@ export default function LandingPage() {
             </button>
           </div>
 
-          {loading ? (
+          {loadFailed && (
+            <div className="py-2 px-3 flex items-center gap-3 text-sm text-muted-foreground">
+              <span role="alert">Couldn't load your projects.</span>
+              <button
+                onClick={retryLoad}
+                className="font-medium text-foreground hover:text-primary transition-colors"
+              >
+                {loading ? "Trying..." : "Try again"}
+              </button>
+            </div>
+          )}
+
+          {loading && !loadFailed ? (
             <div className="py-4 flex flex-col gap-2 px-3">
               <div className="h-8 bg-muted/20 rounded-lg w-full animate-pulse" />
               <div className="h-8 bg-muted/10 rounded-lg w-3/4 animate-pulse" />
             </div>
           ) : projects.length === 0 ? (
-            <div className="py-8 text-center text-muted-foreground/30 text-sm font-medium">
-              No projects yet.
-            </div>
+            !loadFailed && (
+              <div className="py-8 text-center text-muted-foreground/30 text-sm font-medium">
+                No projects yet.
+              </div>
+            )
           ) : (
             <div className="flex flex-col gap-0.5 max-h-[320px] overflow-y-auto pr-1 hover:pr-1 transition-all custom-scrollbar">
               {projects
@@ -498,14 +521,9 @@ export default function LandingPage() {
                     key={p.id}
                     className={`group relative flex items-center justify-between py-2 px-3 rounded-lg transition-all ${
                       p.status === "complete"
-                        ? "hover:bg-muted/30 cursor-pointer"
+                        ? "hover:bg-muted/30"
                         : "cursor-default"
                     }`}
-                    onClick={() => {
-                      if (p.status === "complete") {
-                        selectProject(p.id);
-                      }
-                    }}
                   >
                     <div className="flex items-center gap-4 overflow-hidden pr-4 w-full">
                       <span className="text-muted-foreground/60 text-[11px] w-12 shrink-0 tabular-nums">
@@ -515,7 +533,17 @@ export default function LandingPage() {
                         })}
                       </span>
                       <h3 className="font-medium text-sm text-foreground/70 group-hover:text-foreground transition-colors truncate">
-                        {p.title}
+                        {p.status === "complete" ? (
+                          // the ::after covers the row, so other controls in the row need `relative` to stay clickable
+                          <Link
+                            to={`/${p.id}`}
+                            className="outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring"
+                          >
+                            {p.title}
+                          </Link>
+                        ) : (
+                          p.title
+                        )}
                       </h3>
                     </div>
 
@@ -565,15 +593,12 @@ export default function LandingPage() {
                       {p.status !== "processing" &&
                         p.status !== "uploading" && (
                           <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setDeletingId(p.id);
-                            }}
+                            onClick={() => setDeletingId(p.id)}
                             className={`${
                               p.status !== "complete"
                                 ? "opacity-0 group-hover:opacity-100"
                                 : "opacity-0 group-hover:opacity-100"
-                            } text-muted-foreground/40 hover:text-destructive transition-colors shrink-0`}
+                            } relative text-muted-foreground/40 hover:text-destructive transition-colors shrink-0`}
                             title="Delete Project"
                           >
                             <IconTrash className="w-4 h-4" />
@@ -589,19 +614,13 @@ export default function LandingPage() {
                         </span>
                         <div className="flex items-center gap-2">
                           <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setDeletingId(null);
-                            }}
+                            onClick={() => setDeletingId(null)}
                             className="text-xs px-2 py-1 text-muted-foreground hover:text-foreground font-medium transition-colors"
                           >
                             Cancel
                           </button>
                           <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleDeleteProject(p.id);
-                            }}
+                            onClick={() => handleDeleteProject(p.id)}
                             className="text-xs px-2 py-1 bg-destructive/10 text-destructive hover:bg-destructive hover:text-destructive-foreground rounded font-semibold transition-colors"
                           >
                             Delete
