@@ -1,13 +1,16 @@
 import { useEffect } from "react";
 import { useSafeAuth } from "./useSafeAuth";
 import { API_BASE, SESSION_ID_KEY, apiFetch, peekSessionId } from "../config";
+import { dropSavedForOthers } from "../homeView";
 import { removeStored } from "../safeStorage";
 
 export function useAuthSync() {
   const { userId, isLoaded } = useSafeAuth();
 
   useEffect(() => {
-    if (!isLoaded || !userId) return;
+    if (!isLoaded) return;
+    dropSavedForOthers(userId);
+    if (!userId) return;
 
     const oldSessionId = peekSessionId();
     // if we have an anonymous session and it's different from the clerk user id

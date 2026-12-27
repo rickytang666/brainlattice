@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { API_BASE, apiFetch, getSessionId, peekSessionId } from "../config";
-import { awaitsTransfer, readHint, writeHint } from "../homeView";
+import { awaitsTransfer, readHint, readSaved, writeSaved, type SavedList } from "../homeView";
 import { useSafeAuth } from "./useSafeAuth";
 
 // the fields after created_at are missing from a backend that hasn't been updated yet
@@ -27,10 +27,12 @@ const SLOW_AFTER_MS = 4000;
 
 export function useProjectList(uploading: boolean) {
   const { userId, isLoaded } = useSafeAuth();
-  const who = isLoaded ? (userId ?? "anonymous") : null;
+  // read on every render: the first signed-out request creates the session id and the sign-in transfer removes it
+  const currentId = isLoaded ? (userId ?? peekSessionId()) : null;
 
-  // kept with the id they were loaded for, so another account's rows are never shown
-  const [loaded, setLoaded] = useState<{ who: string; projects: Project[] } | null>(null);
+  // kept with the id the request was sent for, so rows are never shown or saved under another id
+  const [loaded, setLoaded] = useState<SavedList | null>(null);
+  const [saved] = useState(readSaved);
   const [failedFor, setFailedFor] = useState<string | null>(null);
   const [retrying, setRetrying] = useState(false);
   const [slow, setSlow] = useState(false);
@@ -39,11 +41,17 @@ export function useProjectList(uploading: boolean) {
   // lets the poll interval read the latest projects without restarting
   const keepPolling = useRef(false);
 
-  const projects = who !== null && loaded?.who === who ? loaded.projects : null;
-  const loadFailed = who !== null && failedFor === who;
+  const fresh = currentId !== null && loaded?.id === currentId ? loaded.projects : null;
+  // the saved rows stand in only until the first reply of this page load
+  const savedRows =
+    loaded === null && currentId !== null && saved?.id === currentId && saved.projects.length > 0 ? saved.projects : null;
+  const projects = fresh ?? savedRows;
+  const loadFailed = currentId !== null && failedFor === currentId;
 
   const refresh = useCallback(async (): Promise<Project[] | null> => {
-    if (who === null) return null;
+    if (!isLoaded) return null;
+    // apiFetch sends the request as this same id
+    const id = userId ?? getSessionId();
     const request = ++requests.current.sent;
     // replies can arrive out of order, and an old one must not replace a newer list
     const isOutdated = () => request < requests.current.shown;
@@ -62,33 +70,32 @@ export function useProjectList(uploading: boolean) {
         return null;
       }
       keepPolling.current = data.some((p) => p.status === "processing" || p.vault?.state === "exporting");
-      setLoaded({ who, projects: data });
-      setFailedFor((failed) => (failed === who ? null : failed));
+      setLoaded({ id, projects: data });
+      setFailedFor((failed) => (failed === id ? null : failed));
       return data;
     } catch (err) {
       console.error(err);
-      if (!isOutdated()) setFailedFor(who);
+      if (!isOutdated()) setFailedFor(id);
       return null;
     }
-  }, [who, userId]);
+  }, [isLoaded, userId]);
 
   useEffect(() => {
-    if (who === null) return;
+    if (!isLoaded) return;
     refresh();
     const interval = setInterval(() => {
       // also while uploading, since the project row appears before the upload ends
       if (uploading || keepPolling.current) refresh();
     }, 2000);
     return () => clearInterval(interval);
-  }, [refresh, who, uploading]);
+  }, [refresh, isLoaded, uploading]);
 
   // follows the shown list, so deleting the last project counts too
   useEffect(() => {
-    if (!loaded || loaded.who !== who) return;
-    writeHint({ id: userId ?? getSessionId(), some: loaded.projects.length > 0 });
-  }, [loaded, who, userId]);
+    if (loaded && loaded.id === currentId) writeSaved(loaded);
+  }, [loaded, currentId]);
 
-  const waiting = who !== null && projects === null && !loadFailed;
+  const waiting = isLoaded && fresh === null && !loadFailed;
   useEffect(() => {
     if (!waiting) return;
     const timeout = setTimeout(() => setSlow(true), SLOW_AFTER_MS);
@@ -114,6 +121,8 @@ export function useProjectList(uploading: boolean) {
     userId,
     isLoaded,
     projects,
+    // saved rows, not yet confirmed by the server
+    stale: fresh === null && savedRows !== null,
     refresh,
     removeProject,
     status: { loadFailed, retrying, slow: waiting && slow, retry },

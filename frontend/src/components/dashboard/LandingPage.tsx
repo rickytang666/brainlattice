@@ -212,7 +212,7 @@ function usePdfUpload(
 export default function LandingPage() {
   const [pending, setPending] = useState<PendingUpload | null>(null);
   const list = useProjectList(pending !== null);
-  const { userId, isLoaded, projects, status } = list;
+  const { userId, isLoaded, projects, stale, status } = list;
   const { notice, upload, deleteProject } = usePdfUpload(list, pending, setPending);
   const [sessionIdAtOpen] = useState(peekSessionId);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -264,6 +264,7 @@ export default function LandingPage() {
         <ProjectList
           rows={rows}
           loading={view === "list-loading" && !status.loadFailed}
+          stale={stale}
           canUpload={canUpload}
           onReplace={openPicker}
           onDelete={deleteProject}

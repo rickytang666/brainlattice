@@ -6,7 +6,7 @@ export const API_BASE = import.meta.env.VITE_API_BASE_URL || "http://localhost:8
 export const SESSION_ID_KEY = "brainlattice_session_id";
 export const SPOTLIGHT_DISMISSED_KEY = "bl_spotlight_dismissed";
 export const CLI_COPY_COUNTED_KEY = "bl_cli_copy_counted";
-export const HOME_HINT_KEY = "bl_home_hint";
+export const SAVED_PROJECTS_KEY = "bl_saved_projects";
 export const DOWNLOADS_KEY = "bl_downloads";
 
 // used when storage can't keep the id, so one visit's requests still share one
