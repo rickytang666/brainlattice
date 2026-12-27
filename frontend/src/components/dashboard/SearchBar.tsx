@@ -58,7 +58,7 @@ export default function SearchBar({ data, onSelectNode }: SearchBarProps) {
         <input
           type="text"
           className="block w-full pl-9 pr-9 py-1.5 bg-card border border-border/50 shadow-sm rounded-full text-xs text-foreground placeholder-muted-foreground focus:outline-none focus:ring-2 focus:ring-foreground/65 transition-all"
-          placeholder="search graph..."
+          placeholder="Search graph..."
           value={query}
           onChange={(e) => {
             setQuery(e.target.value);
@@ -131,7 +131,7 @@ export default function SearchBar({ data, onSelectNode }: SearchBarProps) {
               </span>
               {result.item.aliases && result.item.aliases.length > 0 && (
                 <span className="text-muted-foreground text-[10px] truncate">
-                  aka: {result.item.aliases.join(", ")}
+                  Also known as: {result.item.aliases.join(", ")}
                 </span>
               )}
             </button>
@@ -141,7 +141,7 @@ export default function SearchBar({ data, onSelectNode }: SearchBarProps) {
 
       {isOpen && query && results.length === 0 && (
         <div className="absolute top-full left-0 right-0 mt-2 bg-popover border border-destructive/30 rounded-lg p-4 text-center shadow-sm">
-          <span className="text-destructive text-xs">no concepts found</span>
+          <span className="text-destructive text-xs">No concepts found</span>
         </div>
       )}
     </div>

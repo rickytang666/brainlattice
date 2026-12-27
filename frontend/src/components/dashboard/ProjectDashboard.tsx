@@ -284,7 +284,7 @@ export default function ProjectDashboard() {
               <IconX className="w-5 h-5 text-red-400" />
             </div>
             <div className="flex-1 pt-0.5">
-              <h4 className="text-sm font-semibold text-red-200 mb-1">Attention Required</h4>
+              <h4 className="text-sm font-semibold text-red-200 mb-1">Attention required</h4>
               <p className="text-sm text-red-300/90 leading-relaxed font-medium">
                 {error}
               </p>
@@ -317,7 +317,7 @@ export default function ProjectDashboard() {
               <button
                 onClick={() => navigate("/")}
                 className="shrink-0 p-2 bg-card border border-border/50 shadow-sm rounded-full hover:bg-muted transition-colors"
-                title="Back to Dashboard"
+                title="Back to home"
               >
                 <IconArrowLeft className="w-4 h-4 text-muted-foreground" />
               </button>
@@ -383,7 +383,7 @@ export default function ProjectDashboard() {
                           className="flex items-center gap-1.5 px-2.5 py-1 bg-muted text-muted-foreground hover:text-foreground disabled:opacity-40 disabled:cursor-not-allowed text-[11px] font-medium rounded-md border border-border/50 transition-all"
                         >
                           <IconDownload className="w-3 h-3" />
-                          download
+                          Download
                         </button>
                       )}
                       
@@ -397,12 +397,12 @@ export default function ProjectDashboard() {
                       >
                         <ObsidianLogo className="w-3.5 h-3.5" />
                         {(exportStatus?.status === "generating" || exportStatus?.status === "pending")
-                          ? (exportStatus?.download_url ? "updating" : `generating ${exportStatus?.progress || 0}%`)
+                          ? (exportStatus?.download_url ? "Updating" : `Generating ${exportStatus?.progress || 0}%`)
                           : exportStatus?.status === "complete"
-                            ? "update"
+                            ? "Update"
                             : exportStatus?.status === "failed"
-                              ? "retry"
-                              : "export"}
+                              ? "Retry"
+                              : "Export"}
                       </button>
 
                       {(exportStatus?.status === "generating" || exportStatus?.status === "pending") && exportStatus.retrying && (
@@ -429,9 +429,9 @@ export default function ProjectDashboard() {
                     <button
                       onClick={() => setCmdOpen(true)}
                       className="px-3 py-1.5 bg-card border border-border/50 shadow-sm rounded-full text-xs font-mono font-medium text-muted-foreground hover:text-foreground hover:bg-muted transition-colors hidden sm:block"
-                      title="Open Command Palette"
+                      title="Open command menu"
                     >
-                      cmd + k
+                      Cmd + K
                     </button>
                   </div>
                 </>

@@ -27,14 +27,14 @@ export default function CliAuthRoute() {
       if (!isLoaded || !user) return;
       if (!redirectUri) {
         setStatus("error");
-        setErrorMessage("no redirect_uri provided. did you run 'brainlattice login'?");
+        setErrorMessage("No redirect_uri provided. Did you run 'brainlattice login'?");
         return;
       }
 
       const callbackUrl = parseCliCallback(redirectUri);
       if (!callbackUrl) {
         setStatus("error");
-        setErrorMessage("this link didn't come from the brainlattice cli. run 'brainlattice login' and use the page it opens.");
+        setErrorMessage("This link didn't come from the BrainLattice CLI. Run 'brainlattice login' and use the page it opens.");
         return;
       }
 
@@ -43,7 +43,7 @@ export default function CliAuthRoute() {
         const token = await getToken({ template: CLI_JWT_TEMPLATE }).catch(() => null);
         if (!token) {
           throw new Error(
-            `could not mint a CLI token. create a JWT template named "${CLI_JWT_TEMPLATE}" in the Clerk dashboard.`
+            `Could not mint a CLI token. Create a JWT template named "${CLI_JWT_TEMPLATE}" in the Clerk dashboard.`
           );
         }
         
@@ -53,13 +53,13 @@ export default function CliAuthRoute() {
         // ping the cli in the background
         const res = await fetch(callbackUrl.toString());
         if (!res.ok) {
-          throw new Error("your terminal didn't accept this login. close this tab and use the newest one that 'brainlattice login' opened.");
+          throw new Error("Your terminal didn't accept this login. Close this tab and use the newest one that 'brainlattice login' opened.");
         }
 
         setStatus("success");
       } catch (e: unknown) {
         setStatus("error");
-        setErrorMessage(e instanceof Error ? e.message : "failed to handoff credentials to the cli");
+        setErrorMessage(e instanceof Error ? e.message : "Failed to hand off credentials to the CLI");
       }
     }
 
@@ -81,10 +81,10 @@ export default function CliAuthRoute() {
     return (
       <div className="flex flex-col h-screen w-full items-center justify-center bg-background p-4 animate-in fade-in duration-500">
         <div className="mb-10 text-center space-y-3">
-          <div className="text-muted-foreground font-serif italic text-lg mb-4">brainlattice</div>
-          <h1 className="text-3xl font-serif font-medium tracking-tight">cli authentication</h1>
+          <div className="text-muted-foreground font-serif italic text-lg mb-4">BrainLattice</div>
+          <h1 className="text-3xl font-serif font-medium tracking-tight">CLI authentication</h1>
           <p className="text-muted-foreground text-sm max-w-[380px] leading-relaxed">
-            please sign in to your account to authorize the command line interface.
+            Please sign in to your account to authorize the command line interface.
           </p>
         </div>
         <SignIn routing="hash" withSignUp forceRedirectUrl={thisPage} signUpForceRedirectUrl={thisPage} />
@@ -101,9 +101,9 @@ export default function CliAuthRoute() {
         {status === "processing" && (
           <>
             <Loader2 className="h-10 w-10 animate-spin text-muted-foreground mb-2" />
-            <h2 className="text-2xl font-serif font-medium">linking your account...</h2>
+            <h2 className="text-2xl font-serif font-medium">Linking your account...</h2>
             <p className="text-sm text-muted-foreground leading-relaxed">
-              please wait while we securely transmit your credentials to your local terminal session.
+              Please wait while we securely transmit your credentials to your local terminal session.
             </p>
           </>
         )}
@@ -118,11 +118,11 @@ export default function CliAuthRoute() {
                 </div>
               </div>
             </div>
-            <h2 className="text-3xl font-serif font-medium">authentication successful</h2>
+            <h2 className="text-3xl font-serif font-medium">Authentication successful</h2>
             <p className="text-muted-foreground text-sm leading-relaxed max-w-[320px]">
-              your session has been securely linked to your terminal. 
+              Your session has been securely linked to your terminal. 
               <br/><br/>
-              <b>you can now close this tab.</b>
+              <b>You can now close this tab.</b>
             </p>
           </>
         )}
@@ -130,15 +130,15 @@ export default function CliAuthRoute() {
         {status === "error" && (
           <>
             <XCircle className="h-16 w-16 text-destructive/80 mb-2" />
-            <h2 className="text-2xl font-serif font-medium text-destructive/90">authentication failed</h2>
+            <h2 className="text-2xl font-serif font-medium text-destructive/90">Authentication failed</h2>
             <p className="text-muted-foreground text-sm leading-relaxed">
               {errorMessage}
             </p>
             <button 
               onClick={() => window.location.reload()}
-              className="mt-4 text-xs font-semibold uppercase tracking-wider text-muted-foreground hover:text-foreground transition-colors"
+              className="mt-4 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors"
             >
-              retry link
+              Retry link
             </button>
           </>
         )}

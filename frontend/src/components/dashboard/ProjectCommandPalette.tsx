@@ -82,28 +82,28 @@ export function ProjectCommandPalette({
       
       {/* command palette */}
       <div className={`relative w-full max-w-lg overflow-hidden rounded-xl border border-border shadow-2xl bg-popover transition-all duration-300 ${open ? "translate-y-0 scale-100" : "-translate-y-8 scale-95"}`}>
-        <Command label="Command Menu" filter={matchesEveryWord} className="w-full flex flex-col">
+        <Command label="Command menu" filter={matchesEveryWord} className="w-full flex flex-col">
           <Command.Input 
             ref={inputRef}
             value={searchValue}
             onValueChange={setSearchValue}
-            placeholder="type a command or search..." 
+            placeholder="Type a command or search..." 
             className="w-full px-4 py-4 text-base bg-transparent border-b border-border text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-0"
           />
           <Command.List className="max-h-[300px] overflow-y-auto p-2 scrollbar-thin">
             <Command.Empty className="p-6 text-center text-sm text-muted-foreground">
-              no results found :(
+              No results found :(
             </Command.Empty>
 
             {/* search only looks at the value, so it needs every word of the visible label */}
-            <Command.Group heading="navigation" className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground">
+            <Command.Group heading="Navigation" className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground">
               <Command.Item 
                 onSelect={() => { onHome(); setOpen(false); }}
                 className="flex items-center gap-2 px-2 py-2 text-sm rounded-md cursor-pointer text-foreground aria-selected:bg-muted aria-selected:text-foreground transition-colors"
                 value="back to home dashboard return"
               >
                 <IconArrowLeft className="w-4 h-4 text-muted-foreground" />
-                <span>back to home</span>
+                <span>Back to home</span>
               </Command.Item>
               
               <Command.Item 
@@ -111,7 +111,7 @@ export function ProjectCommandPalette({
                   setOpen(false); 
                   // slight delay to allow palette to close before focusing another input
                   setTimeout(() => {
-                    const searchInput = document.querySelector('input[placeholder="search graph..."]') as HTMLInputElement;
+                    const searchInput = document.querySelector('input[placeholder="Search graph..."]') as HTMLInputElement;
                     searchInput?.focus();
                   }, 50);
                 }}
@@ -119,22 +119,22 @@ export function ProjectCommandPalette({
                 value="search graph nodes find focus"
               >
                 <IconSearch className="w-4 h-4 text-muted-foreground" />
-                <span>search graph nodes</span>
+                <span>Search graph nodes</span>
               </Command.Item>
             </Command.Group>
 
-            <Command.Group heading="project actions" className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground mt-2">
+            <Command.Group heading="Project actions" className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground mt-2">
               <Command.Item 
                 onSelect={() => { onRename(); setOpen(false); }}
                 className="flex items-center gap-2 px-2 py-2 text-sm rounded-md cursor-pointer text-foreground aria-selected:bg-muted aria-selected:text-foreground transition-colors"
                 value="rename project edit title"
               >
                 <IconPencil className="w-4 h-4 text-muted-foreground" />
-                <span>rename project</span>
+                <span>Rename project</span>
               </Command.Item>
             </Command.Group>
 
-            <Command.Group heading="integrations" className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground mt-2">
+            <Command.Group heading="Integrations" className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground mt-2">
               <Command.Item 
                 onSelect={() => { 
                   if (!exportLoading && exportStatus?.status !== "generating") {
@@ -153,10 +153,10 @@ export function ProjectCommandPalette({
                 <ObsidianLogo className="w-4 h-4" />
                 <span>
                  {(exportStatus?.status === "generating" || exportStatus?.status === "pending")
-                    ? (exportStatus?.download_url ? "updating vault..." : `generating vault (${exportStatus?.progress || 0}%)`)
+                    ? (exportStatus?.download_url ? "Updating vault..." : `Generating vault (${exportStatus?.progress || 0}%)`)
                     : exportStatus?.status === "complete"
-                      ? "update obsidian vault"
-                      : "export to obsidian"}
+                      ? "Update Obsidian vault"
+                      : "Export to Obsidian"}
                 </span>
                 
               </Command.Item>
@@ -168,7 +168,7 @@ export function ProjectCommandPalette({
                   value="download obsidian vault zip save local"
                 >
                   <IconDownload className="w-4 h-4 text-muted-foreground" />
-                  <span>download obsidian vault (.zip)</span>
+                  <span>Download Obsidian vault (.zip)</span>
                 </Command.Item>
               )}
             </Command.Group>

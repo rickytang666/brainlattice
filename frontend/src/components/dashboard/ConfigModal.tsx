@@ -41,7 +41,7 @@ function ConfigForm({ onClose, onConfigSaved }: ConfigFormProps) {
         <div className="flex items-center justify-between p-4 border-b border-border">
           <div className="flex items-center gap-2 text-primary">
             <Key className="w-4 h-4" />
-            <h3 className="font-semibold text-base">API Configuration</h3>
+            <h3 className="font-semibold text-base">API configuration</h3>
           </div>
           <button
             onClick={onClose}
@@ -122,7 +122,7 @@ function ConfigForm({ onClose, onConfigSaved }: ConfigFormProps) {
               disabled={needsProvider}
               className="px-4 py-2 bg-primary hover:bg-primary/80 disabled:opacity-50 disabled:pointer-events-none text-primary-foreground rounded-lg text-sm font-bold transition-colors shadow-lg shadow-primary/20"
             >
-              Save Key
+              Save key
             </button>
           </div>
         </div>
