@@ -22,6 +22,12 @@ export default function ExampleGraph() {
   const { exampleId = '' } = useParams<{ exampleId: string }>();
   const [focusNodeId, setFocusNodeId] = useState<string | null>(null);
   const [search, setSearch] = useState(NO_SEARCH);
+  // the route keeps this component between examples, so the last example's search would stay
+  const [shownId, setShownId] = useState(exampleId);
+  if (shownId !== exampleId) {
+    setShownId(exampleId);
+    setSearch(NO_SEARCH);
+  }
 
   // hasOwn keeps inherited names like "constructor" from passing as an example
   if (!Object.hasOwn(EXAMPLES, exampleId)) return <Navigate to="/" replace />;

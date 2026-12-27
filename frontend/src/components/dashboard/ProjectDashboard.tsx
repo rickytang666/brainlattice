@@ -203,6 +203,8 @@ export default function ProjectDashboard({ crumbSlot }: { crumbSlot: HTMLElement
     if (!isLoaded) return;
     setSelectedNodeId(null);
     setFocusNodeId(null);
+    setSearch(NO_SEARCH);
+    setNoteHidden(false);
     if (!projectIdFromUrl) {
       setProjectGraph(null);
       setGraphLoading(false);
