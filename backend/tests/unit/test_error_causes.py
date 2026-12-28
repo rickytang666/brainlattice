@@ -123,6 +123,7 @@ class TestAIStepErrors:
     def no_waiting(self, monkeypatch):
         monkeypatch.setattr(SeedExtractor._call_model.retry, "wait", wait_none())
         monkeypatch.setattr(OrphanLinkService._suggest_links.retry, "wait", wait_none())
+        monkeypatch.setattr(ConceptValidator._call_model.retry, "wait", wait_none())
 
     @pytest.mark.parametrize("step", [SeedExtractor, OrphanLinkService, ConceptValidator])
     def test_the_line_shows_the_status_not_the_retry_wrapper(self, entries, step):
