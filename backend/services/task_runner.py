@@ -2,7 +2,7 @@
 
 import asyncio
 import logging
-from typing import Any, Dict, Optional
+from typing import Any
 
 from core.llm_key import read_llm_key
 from services.job_service import get_job_service
@@ -10,13 +10,13 @@ from services.job_service import get_job_service
 logger = logging.getLogger(__name__)
 
 
-async def run_task(payload: Dict[str, Any], retry_pending: bool = False, attempt: int = 0) -> Optional[Dict[str, Any]]:
+async def run_task(payload: dict[str, Any], retry_pending: bool = False, attempt: int = 0) -> dict[str, Any] | None:
     # off the event loop: a fresh server's first job loads its code here, which takes over 10 seconds on cloud run
     processor = await asyncio.to_thread(_build_processor, payload, retry_pending, attempt)
     return await processor.process()
 
 
-def _build_processor(payload: Dict[str, Any], retry_pending: bool, attempt: int):
+def _build_processor(payload: dict[str, Any], retry_pending: bool, attempt: int):
     action = payload.get("action", "ingest")
     llm = read_llm_key(payload.get("llm_provider"), payload.get("llm_api_key"))
     if action == "ingest":
@@ -44,7 +44,7 @@ def _build_processor(payload: Dict[str, Any], retry_pending: bool, attempt: int)
     raise ValueError(f"unknown action: {action}")
 
 
-def record_failure(payload: Dict[str, Any], reason: str):
+def record_failure(payload: dict[str, Any], reason: str):
     """mark the job failed unless the processor already recorded a more specific error"""
     action = payload.get("action", "ingest")
     try:

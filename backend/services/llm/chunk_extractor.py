@@ -2,12 +2,12 @@ import asyncio
 import json
 import logging
 import time
-from typing import List, Optional
 
 from pydantic import ValidationError
-from schemas.graph import GraphData
+
 from core.errors import UNREADABLE_REPLY_MESSAGE, UserFacingError, rate_limit
 from core.llm_key import LLMKey
+from schemas.graph import GraphData
 from services.llm.model_resolver import text_agent
 from services.llm.prompt_service import get_prompt_service
 from services.llm.utils import strip_code_fence
@@ -43,7 +43,7 @@ class ChunkExtractor:
     async def extract_from_chunk(
         self,
         chunk_text: str,
-        seed_list: Optional[List[str]] = None,
+        seed_list: list[str] | None = None,
     ) -> GraphData:
         if not chunk_text.strip():
             return GraphData(nodes=[])

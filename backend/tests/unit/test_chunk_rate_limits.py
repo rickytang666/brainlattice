@@ -7,12 +7,12 @@ import httpx2
 import pytest
 from pydantic_ai.exceptions import ModelAPIError, ModelHTTPError
 from pydantic_ai.providers.google import GoogleProvider
+from test_rate_limits import gemini_429
 
 from core.errors import describe_error, is_transient
 from core.llm_key import LLMKey
 from services.llm import chunk_extractor, model_resolver
 from services.llm.chunk_extractor import ChunkExtractor
-from test_rate_limits import gemini_429
 
 GRAPH = json.dumps({"nodes": [{"id": "stroma"}]})
 

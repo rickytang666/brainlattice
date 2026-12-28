@@ -1,15 +1,15 @@
-import os
-import uuid
 import asyncio
 import logging
-from typing import Dict, Any, Optional, Set
+import os
+import uuid
+from typing import Any
 
-from services.storage_service import get_storage_service
-from services.job_service import get_job_service
-from services.queue_service import get_queue_service
 from core.config import get_settings
 from core.errors import QUEUE_FAILED_MESSAGE, UserFacingError
 from core.llm_key import LLMKey
+from services.job_service import get_job_service
+from services.queue_service import get_queue_service
+from services.storage_service import get_storage_service
 
 settings = get_settings()
 logger = logging.getLogger(__name__)
@@ -24,10 +24,10 @@ class ProjectNotFound(Exception):
 
 
 # strong refs: the event loop holds only weak refs to tasks, so an unreferenced one can be collected mid-run
-_local_tasks: Set[asyncio.Task] = set()
+_local_tasks: set[asyncio.Task] = set()
 
 
-def _ingest_payload(job_id, project_id, file_key, llm: LLMKey) -> Dict[str, Any]:
+def _ingest_payload(job_id, project_id, file_key, llm: LLMKey) -> dict[str, Any]:
     return {
         "job_id": job_id,
         # only for the worker's logs; the job's metadata decides which project is ingested
@@ -38,7 +38,7 @@ def _ingest_payload(job_id, project_id, file_key, llm: LLMKey) -> Dict[str, Any]
     }
 
 
-async def _run_local(payload: Dict[str, Any]):
+async def _run_local(payload: dict[str, Any]):
     """the in-process stand-in for the /worker route; nothing retries, so every failure is final"""
     from core.errors import describe_error
     from core.logger import log_job_failed
@@ -57,7 +57,7 @@ class TaskOrchestrator:
         self.jobs = get_job_service()
         self.queue = get_queue_service()
 
-    def _dispatch(self, payload: Dict[str, Any], background_tasks: Optional[Any] = None) -> str:
+    def _dispatch(self, payload: dict[str, Any], background_tasks: Any | None = None) -> str:
         """publishes a worker task to the queue, or runs it in-process when no queue is configured"""
         worker_url = settings.WORKER_PUBLIC_URL
         task_name = f"{payload['action']} for project {payload['project_id']}"
@@ -78,7 +78,7 @@ class TaskOrchestrator:
             task.add_done_callback(_local_tasks.discard)
         return "local_only"
 
-    def _dispatch_ingest(self, background_tasks: Optional[Any], **fields: Any) -> str:
+    def _dispatch_ingest(self, background_tasks: Any | None, **fields: Any) -> str:
         payload = _ingest_payload(**fields)
         try:
             return self._dispatch(payload, background_tasks)
@@ -86,7 +86,7 @@ class TaskOrchestrator:
             self._fail_unstarted_ingest(payload["job_id"], payload["project_id"])
             raise
 
-    def _fail_unstarted_ingest(self, job_id: str, project_id: Optional[str]):
+    def _fail_unstarted_ingest(self, job_id: str, project_id: str | None):
         from db import models
         from db.session import SessionLocal
 
@@ -104,10 +104,10 @@ class TaskOrchestrator:
             # best effort, so the caller still sees why queueing failed
             logger.exception(f"could not mark job {job_id} failed after it wasn't queued")
 
-    async def request_ingestion(self, filename: str, user_id: Optional[str] = None) -> Dict[str, Any]:
+    async def request_ingestion(self, filename: str, user_id: str | None = None) -> dict[str, Any]:
         """creates the project and a signed link to upload its file to; the job starts in finalize_ingestion"""
-        from db.session import SessionLocal
         from db import models
+        from db.session import SessionLocal
 
         file_id = str(uuid.uuid4())
         ext = os.path.splitext(filename)[1]
@@ -143,9 +143,9 @@ class TaskOrchestrator:
         s3_key: str,
         filename: str,
         llm: LLMKey,
-        user_id: Optional[str] = None,
-        background_tasks: Optional[Any] = None,
-    ) -> Dict[str, Any]:
+        user_id: str | None = None,
+        background_tasks: Any | None = None,
+    ) -> dict[str, Any]:
         """starts the job for a project whose file has been uploaded"""
         await self._check_uploaded_file(project_id, s3_key, user_id)
 
@@ -158,8 +158,8 @@ class TaskOrchestrator:
             "user_id": user_id,
         }
 
-        from db.session import SessionLocal
         from db import models
+        from db.session import SessionLocal
 
         db = SessionLocal()
         try:
@@ -197,7 +197,7 @@ class TaskOrchestrator:
 
         return {"status": "queued", "job_id": job_id, "msg_id": msg_id, "project_id": project_id}
 
-    async def _check_uploaded_file(self, project_id: str, s3_key: str, user_id: Optional[str]):
+    async def _check_uploaded_file(self, project_id: str, s3_key: str, user_id: str | None):
         """refuses a missing or too large file; a too large one is removed and its project failed"""
         from db import models
         from db.session import SessionLocal
@@ -227,7 +227,7 @@ class TaskOrchestrator:
                 logger.exception(f"could not delete the oversized pdf of project {project_id}")
         raise UserFacingError(f"The PDF is over {MAX_PDF_MB} MB. Split it and upload the parts.")
 
-    def abandon_upload(self, project_id: str, user_id: Optional[str]) -> bool:
+    def abandon_upload(self, project_id: str, user_id: str | None) -> bool:
         """fails a project whose upload didn't work out; false when it was finalized after all, so its file is in use"""
         from db import models
         from db.session import SessionLocal
@@ -250,8 +250,8 @@ class TaskOrchestrator:
         project_id: str,
         user_id: str,
         llm: LLMKey,
-        background_tasks: Optional[Any] = None,
-        hold_token: Optional[str] = None,
+        background_tasks: Any | None = None,
+        hold_token: str | None = None,
     ) -> str:
         payload = {
             "action": "prepare_export",

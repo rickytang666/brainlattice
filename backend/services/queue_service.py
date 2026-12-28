@@ -1,7 +1,7 @@
 import json
 import logging
 from functools import lru_cache
-from typing import Any, Dict, Optional
+from typing import Any
 
 from google.cloud import tasks_v2
 from google.protobuf import duration_pb2
@@ -25,7 +25,7 @@ class CloudTasksService:
             settings.CLOUD_TASKS_QUEUE,
         )
 
-    def publish_task(self, destination_url: str, payload: Dict[str, Any]) -> str:
+    def publish_task(self, destination_url: str, payload: dict[str, Any]) -> str:
         http_request = tasks_v2.HttpRequest(
             http_method=tasks_v2.HttpMethod.POST,
             url=destination_url,
@@ -49,11 +49,11 @@ class CloudTasksService:
             created = self._client.create_task(request=tasks_v2.CreateTaskRequest(parent=self._queue_path, task=task))
             return created.name
         except Exception as e:
-            raise Exception(f"cloud tasks publish failed: {str(e)}")
+            raise Exception(f"cloud tasks publish failed: {e!s}")
 
 
 @lru_cache(maxsize=1)
-def get_queue_service() -> Optional[CloudTasksService]:
+def get_queue_service() -> CloudTasksService | None:
     """cached: each CloudTasksClient opens its own grpc channel"""
     if settings.GCP_PROJECT_ID and settings.CLOUD_TASKS_QUEUE:
         logger.info("initializing cloud tasks queue service")

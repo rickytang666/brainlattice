@@ -17,9 +17,8 @@ def storage_settings(monkeypatch):
 @pytest.mark.parametrize("name", STORAGE_SETTINGS)
 def test_a_missing_storage_setting_stops_startup_and_is_named(monkeypatch, name):
     monkeypatch.setattr(main.settings, name, None)
-    with pytest.raises(RuntimeError, match=f"missing settings: {name}$"):
-        with TestClient(app):
-            pass
+    with pytest.raises(RuntimeError, match=f"missing settings: {name}$"), TestClient(app):
+        pass
 
 
 def test_removed_endpoints_are_gone_and_their_neighbor_is_not():

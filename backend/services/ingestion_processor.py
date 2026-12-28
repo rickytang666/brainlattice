@@ -1,31 +1,31 @@
-import re
 import asyncio
 import contextvars
 import logging
+import re
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any
 
 from core.errors import EMPTY_PDF_MESSAGE, RETRYING_MESSAGE, describe_error, is_transient
 from core.llm_key import LLMKey, require_llm_key
-
-from services.storage_service import get_storage_service
-from services.pdf_service import PDFService
+from db import models
+from db.session import SessionLocal
 from services.chunking_service import RecursiveMarkdownSplitter, create_extraction_chunks
 from services.embedding_service import EmbeddingService
-from services.job_service import get_job_service
-from services.llm.seed_extractor import SeedExtractor
-from services.llm.chunk_extractor import ChunkExtractor
-from services.llm.orphan_link_service import OrphanLinkService
-from services.llm.concept_validator import ConceptValidator
-from services.llm.model_resolver import text_agent
 from services.graph.builder import GraphBuilder
 from services.graph.connector import GraphConnector
-from services.graph.node_filter import get_date_like_ids, filter_invalid_nodes
+from services.graph.node_filter import filter_invalid_nodes, get_date_like_ids
 from services.graph.persistence_service import GraphPersistenceService
 from services.graph.resolver import EntityResolver
-from db.session import SessionLocal
-from db import models
+from services.job_service import get_job_service
+from services.llm.chunk_extractor import ChunkExtractor
+from services.llm.concept_validator import ConceptValidator
+from services.llm.model_resolver import text_agent
+from services.llm.orphan_link_service import OrphanLinkService
+from services.llm.seed_extractor import SeedExtractor
+from services.pdf_service import PDFService
+from services.storage_service import get_storage_service
 
 logger = logging.getLogger(__name__)
 
@@ -56,7 +56,7 @@ class IngestionProcessor:
         self,
         job_id: str,
         file_key: str,
-        llm: Optional[LLMKey] = None,
+        llm: LLMKey | None = None,
         retry_pending: bool = False,
     ):
         self.job_id = job_id
@@ -73,7 +73,7 @@ class IngestionProcessor:
         self.builder = GraphBuilder(EntityResolver(self.embedder))
         self.connector = GraphConnector(self.embedder)
 
-    async def process(self) -> Dict[str, Any]:
+    async def process(self) -> dict[str, Any]:
         db = SessionLocal()
         self.timings = {}
         pipeline_start = time.time()
@@ -296,7 +296,7 @@ class IngestionProcessor:
         self,
         text: str,
         llm: LLMKey,
-    ) -> Tuple[List[Any], Dict[str, int]]:
+    ) -> tuple[list[Any], dict[str, int]]:
         """extracts a graph from each chunk, returning the graphs and the chunk counts"""
 
         extraction_chunks = create_extraction_chunks(text, chunk_size=8000, overlap=200)
@@ -304,7 +304,7 @@ class IngestionProcessor:
         self._save_parts_done(0, len(extraction_chunks))
 
         header_text = self._extract_headers(text)
-        seed_ids: List[str] = []
+        seed_ids: list[str] = []
         if header_text:
             logger.info("extracting global seed from headers...")
             seed_start = time.time()
@@ -322,7 +322,7 @@ class IngestionProcessor:
         chunk_extractor = ChunkExtractor(llm)
         sem = asyncio.Semaphore(5)
 
-        failures: List[Exception] = []
+        failures: list[Exception] = []
         done = 0
 
         async def extract_one(chunk_obj, idx: int):

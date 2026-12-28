@@ -9,6 +9,7 @@ import openai
 import pydantic
 import pytest
 from botocore.exceptions import ClientError as BotoClientError
+from fake_db import FakeQuery
 from fastapi import HTTPException
 from sqlalchemy.exc import DataError
 
@@ -16,7 +17,6 @@ from core.dependencies import UserContext
 from core.errors import UserFacingError, to_http_error
 from core.llm_key import LLMKey
 from db import models
-from fake_db import FakeQuery
 from routers import export, project
 from services.llm import note_service
 

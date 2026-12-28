@@ -5,6 +5,8 @@ import asyncio
 import pytest
 from fastapi import BackgroundTasks, HTTPException
 from sqlalchemy.orm import sessionmaker
+from test_project_deletion import FakeStorage, engine, pytestmark  # noqa: F401 (engine is a fixture)
+from test_task_dispatch import LLM
 
 import db.session
 from core.dependencies import UserContext
@@ -13,8 +15,6 @@ from routers import export
 from services import export_hold, export_processor, job_service, task_orchestrator
 from services.job_service import PostgresJobService
 from services.task_orchestrator import QUEUE_FAILED_MESSAGE, TaskOrchestrator
-from test_project_deletion import FakeStorage, engine, pytestmark  # noqa: F401 (engine is a fixture)
-from test_task_dispatch import LLM
 
 FAILED = {"error": QUEUE_FAILED_MESSAGE}
 

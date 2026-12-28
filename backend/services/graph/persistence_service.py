@@ -1,12 +1,13 @@
+import logging
 import uuid
-from typing import Any, Dict, List
+from typing import Any
 
 from sqlalchemy import func
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
+
 from db import models
 from schemas.graph import GraphData
-import logging
 
 logger = logging.getLogger(__name__)
 
@@ -82,7 +83,7 @@ class GraphPersistenceService:
             raise
 
 
-def upsert_nodes_statement(rows: List[Dict[str, Any]]):
+def upsert_nodes_statement(rows: list[dict[str, Any]]):
     """insert graph nodes, updating links in place if an overlapping ingest already inserted the concept"""
     stmt = pg_insert(models.GraphNode).values(rows)
     # content is not in set_, so a note the other ingest's row already has survives

@@ -1,8 +1,9 @@
 import os
-import sys
-import pytest
 import re
+import sys
 from pathlib import Path
+
+import pytest
 
 sys.path.append(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 

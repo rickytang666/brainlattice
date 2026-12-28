@@ -1,8 +1,10 @@
-from sqlalchemy import Column, String, Text, Integer, DateTime, ForeignKey, Index, UniqueConstraint, func
-from sqlalchemy.dialects.postgresql import UUID, JSONB, ARRAY
-from pgvector.sqlalchemy import Vector
-from db.session import Base
 import uuid
+
+from pgvector.sqlalchemy import Vector
+from sqlalchemy import Column, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint, func
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
+
+from db.session import Base
 
 
 class Project(Base):

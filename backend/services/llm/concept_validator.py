@@ -3,10 +3,9 @@
 import asyncio
 import json
 import logging
-from typing import List, Set
 
 from pydantic_ai.exceptions import UnexpectedModelBehavior
-from tenacity import retry, retry_if_exception, wait_exponential, stop_after_attempt
+from tenacity import retry, retry_if_exception, stop_after_attempt, wait_exponential
 
 from core.errors import describe_error, is_transient
 from core.llm_key import LLMKey
@@ -29,7 +28,7 @@ class ConceptValidator:
         self._agent = text_agent(llm)
         self.prompts = get_prompt_service()
 
-    async def get_invalid_concepts(self, concept_ids: List[str]) -> Set[str]:
+    async def get_invalid_concepts(self, concept_ids: list[str]) -> set[str]:
         if not concept_ids:
             return set()
 
@@ -64,11 +63,11 @@ class ConceptValidator:
         stop=stop_after_attempt(3),
         retry=retry_if_exception(_is_worth_retrying),
     )
-    async def _call_model(self, prompt: str) -> List[str]:
+    async def _call_model(self, prompt: str) -> list[str]:
         result = await self._agent.run(prompt)
         return self._parse_json_array(result.output)
 
-    def _parse_json_array(self, raw: str) -> List[str]:
+    def _parse_json_array(self, raw: str) -> list[str]:
         arr = json.loads(strip_code_fence(raw))
         if not isinstance(arr, list):
             return []

@@ -1,6 +1,5 @@
 import logging
 import threading
-from typing import List
 
 logger = logging.getLogger(__name__)
 
@@ -32,7 +31,7 @@ class EmbeddingService:
 
     model_name = MODEL_NAME
 
-    def get_embeddings(self, texts: List[str]) -> List[List[float]]:
+    def get_embeddings(self, texts: list[str]) -> list[list[float]]:
         if not texts:
             return []
         return [vector.tolist() for vector in load_model().embed(list(texts), batch_size=BATCH_SIZE)]

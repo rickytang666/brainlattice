@@ -1,11 +1,11 @@
 import json
 import logging
-import sys
 import os
+import sys
 import traceback
 from contextlib import contextmanager
 from contextvars import ContextVar
-from typing import Any, Dict
+from typing import Any
 
 # custom success level (between info and warning)
 SUCCESS_LEVEL_NUM = 25
@@ -20,7 +20,7 @@ def success(self, message, *args, **kws):
 logging.Logger.success = success
 
 # ids of the queue task being handled; asyncio tasks and to_thread copy it, a plain threading.Thread doesn't
-_task_fields: ContextVar[Dict[str, Any]] = ContextVar("task_fields", default={})
+_task_fields: ContextVar[dict[str, Any]] = ContextVar("task_fields", default={})
 
 
 @contextmanager

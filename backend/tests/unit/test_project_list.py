@@ -2,7 +2,7 @@
 
 import os
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
@@ -207,7 +207,7 @@ def test_an_upload_that_has_no_job_yet_has_no_step(db, listed):
 
 
 def test_an_upload_that_never_got_a_job_is_failed_with_the_plain_fallback(db, listed):
-    add_project(db, status="processing", created_at=datetime.now(timezone.utc) - timedelta(minutes=11))
+    add_project(db, status="processing", created_at=datetime.now(UTC) - timedelta(minutes=11))
 
     (project,) = listed()
 

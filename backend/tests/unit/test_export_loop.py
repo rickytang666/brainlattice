@@ -5,8 +5,8 @@ import asyncio
 import time
 
 import pytest
-
 from export_harness import export_meta, harness, run_until_done, timeout  # noqa: F401 (harness is a fixture)
+
 from services import export_processor
 from services.export_processor import MAX_NOTE_ATTEMPTS, NOTE_CONCURRENCY
 

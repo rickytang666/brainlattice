@@ -4,17 +4,17 @@ runner the /worker route uses, in-process."""
 import asyncio
 
 import pytest
+from export_harness import PROJECT_ID, FakeDB, harness  # noqa: F401 (harness is a fixture)
 from fastapi import BackgroundTasks
+from test_project_deletion import FakeStorage
 
 import db.session
 from core.llm_key import LLMKey
 from db import models
-from export_harness import PROJECT_ID, FakeDB, harness  # noqa: F401 (harness is a fixture)
 from routers import worker
 from services import export_processor, ingestion_processor, task_orchestrator, task_runner
 from services.export_processor import ExportProcessor
 from services.task_orchestrator import TaskOrchestrator
-from test_project_deletion import FakeStorage
 
 LLM = LLMKey("anthropic", "k")
 

@@ -4,18 +4,17 @@ import asyncio
 import uuid
 
 import pytest
+from fake_db import FakeQuery
 from fastapi import HTTPException
+from test_project_deletion import FakeStorage
 
 from core.auth import BYOK_FIELDS
 from core.dependencies import UserContext
 from core.errors import DAILY_QUOTA_MESSAGE, INGEST_FAILED_MESSAGE
 from core.llm_key import LLMKey
-from fake_db import FakeQuery
 from routers import ingest, project
 from schemas.project import ProjectTransferRequest
 from services import task_orchestrator
-from test_project_deletion import FakeStorage
-
 
 OWNER = "user_owner"
 OTHER = "user_other"

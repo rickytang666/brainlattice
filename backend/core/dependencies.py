@@ -1,9 +1,8 @@
-from fastapi import Header, HTTPException
-from typing import Optional
-from pydantic import BaseModel
 import logging
 
 import jwt
+from fastapi import Header, HTTPException
+from pydantic import BaseModel
 
 from core.auth import (
     CLERK_ID_PREFIX,
@@ -21,10 +20,10 @@ logger = logging.getLogger(__name__)
 class UserContext(BaseModel):
     user_id: str
     is_anonymous: bool = True
-    llm: Optional[LLMKey] = None
+    llm: LLMKey | None = None
 
 
-def _bearer_token(authorization: Optional[str]) -> Optional[str]:
+def _bearer_token(authorization: str | None) -> str | None:
     if not authorization:
         return None
     scheme, _, token = authorization.partition(" ")
@@ -33,7 +32,7 @@ def _bearer_token(authorization: Optional[str]) -> Optional[str]:
     return token.strip() or None
 
 
-def _unverified_sub(token: str) -> Optional[str]:
+def _unverified_sub(token: str) -> str | None:
     try:
         return jwt.decode(token, options={"verify_signature": False}).get("sub")
     except jwt.PyJWTError:
@@ -41,10 +40,10 @@ def _unverified_sub(token: str) -> Optional[str]:
 
 
 def get_user_context(
-    authorization: Optional[str] = Header(None, alias="Authorization"),
-    x_user_id: Optional[str] = Header(None, alias="X-User-Id"),
-    x_llm_provider: Optional[str] = Header(None, alias="X-LLM-Provider"),
-    x_llm_key: Optional[str] = Header(None, alias="X-LLM-API-Key"),
+    authorization: str | None = Header(None, alias="Authorization"),
+    x_user_id: str | None = Header(None, alias="X-User-Id"),
+    x_llm_provider: str | None = Header(None, alias="X-LLM-Provider"),
+    x_llm_key: str | None = Header(None, alias="X-LLM-API-Key"),
 ) -> UserContext:
     """resolve the caller's identity.
 

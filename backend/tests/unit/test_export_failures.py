@@ -7,8 +7,6 @@ import zipfile
 
 import openai
 import pytest
-
-from core.errors import RETRYING_MESSAGE
 from export_harness import (  # noqa: F401 (harness is a fixture)
     PROJECT_ID,
     client_error,
@@ -18,6 +16,8 @@ from export_harness import (  # noqa: F401 (harness is a fixture)
     run_until_done,
     timeout,
 )
+
+from core.errors import RETRYING_MESSAGE
 from services import export_processor
 from services.embedding_service import MODEL_NAME
 from services.export_processor import MAX_NOTE_ATTEMPTS

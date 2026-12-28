@@ -1,7 +1,7 @@
 """worker endpoint invoked by cloud tasks."""
 
 import logging
-from typing import Any, Dict, Optional
+from typing import Any
 
 from fastapi import APIRouter, Depends, Header, HTTPException
 from pydantic import BaseModel
@@ -18,18 +18,18 @@ logger = logging.getLogger(__name__)
 
 class WorkerTask(BaseModel):
     action: str = "ingest"
-    job_id: Optional[str] = None
-    file_key: Optional[str] = None
-    project_id: Optional[str] = None
-    user_id: Optional[str] = None
-    llm_provider: Optional[str] = None
-    llm_api_key: Optional[str] = None
-    export_token: Optional[str] = None
+    job_id: str | None = None
+    file_key: str | None = None
+    project_id: str | None = None
+    user_id: str | None = None
+    llm_provider: str | None = None
+    llm_api_key: str | None = None
+    export_token: str | None = None
 
 
 # sync so fastapi runs it in a threadpool; google cert fetching is blocking http
 def verify_task_caller(
-    authorization: Optional[str] = Header(None, alias="Authorization"),
+    authorization: str | None = Header(None, alias="Authorization"),
 ) -> bool:
     """reject any caller that isn't our cloud tasks queue"""
     expected_sa = settings.CLOUD_TASKS_INVOKER_SA
@@ -71,8 +71,8 @@ def verify_task_caller(
 async def run_task(
     task: WorkerTask,
     authorized: bool = Depends(verify_task_caller),
-    retry_count: Optional[str] = Header(None, alias="X-CloudTasks-TaskRetryCount"),
-) -> Dict[str, Any]:
+    retry_count: str | None = Header(None, alias="X-CloudTasks-TaskRetryCount"),
+) -> dict[str, Any]:
     with task_log_fields(
         action=task.action,
         job_id=task.job_id,
@@ -82,7 +82,7 @@ async def run_task(
         return await _handle(task, retry_count)
 
 
-async def _handle(task: WorkerTask, retry_count: Optional[str]) -> Dict[str, Any]:
+async def _handle(task: WorkerTask, retry_count: str | None) -> dict[str, Any]:
     # never log the task body: it carries byok api keys
     logger.info(f"worker job={task.job_id} action={task.action} retry_count={retry_count}")
     _validate(task)
@@ -106,7 +106,7 @@ async def _handle(task: WorkerTask, retry_count: Optional[str]) -> Dict[str, Any
     return {"status": status, **result}
 
 
-def _attempt(retry_count: Optional[str]) -> int:
+def _attempt(retry_count: str | None) -> int:
     """cloud tasks' retry count for this delivery, 0 without its header (local dev)"""
     try:
         return max(int(retry_count), 0)
@@ -114,7 +114,7 @@ def _attempt(retry_count: Optional[str]) -> int:
         return 0
 
 
-def _retry_pending(retry_count: Optional[str]) -> bool:
+def _retry_pending(retry_count: str | None) -> bool:
     """whether cloud tasks will deliver this task again; without its header (local dev) nothing retries"""
     try:
         retries_so_far = int(retry_count)
@@ -134,7 +134,7 @@ def _validate(task: WorkerTask):
         raise HTTPException(status_code=400, detail=f"unknown action: {task.action}")
 
 
-async def _dispatch(task: WorkerTask, retry_pending: bool, attempt: int = 0) -> Optional[Dict[str, Any]]:
+async def _dispatch(task: WorkerTask, retry_pending: bool, attempt: int = 0) -> dict[str, Any] | None:
     return await task_runner.run_task(task.model_dump(), retry_pending, attempt)
 
 

@@ -4,12 +4,12 @@ import asyncio
 import types
 
 import pytest
-
 from export_harness import export_meta, harness  # noqa: F401 (harness is a fixture)
+from test_rate_limits import gemini_429, openrouter_429
+
 from services import export_processor
 from services.export_processor import NOTE_CONCURRENCY
 from services.llm.adaptive_slots import AdaptiveSlots
-from test_rate_limits import gemini_429, openrouter_429
 
 WINDOW_SECONDS = 60.0
 

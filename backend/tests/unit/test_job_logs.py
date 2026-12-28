@@ -11,12 +11,7 @@ import time
 
 import openai
 import pytest
-
-from core.logger import CloudJsonFormatter, ColorFormatter
 from export_harness import client_error, harness, timeout  # noqa: F401 (harness is a fixture)
-from routers import worker
-from services import export_hold, export_processor, ingestion_processor, task_orchestrator
-from services.export_processor import ExportProcessor
 from test_worker_retries import (  # noqa: F401 (client and jobs are fixtures)
     EXPORT,
     FIRST_ATTEMPT,
@@ -27,6 +22,11 @@ from test_worker_retries import (  # noqa: F401 (client and jobs are fixtures)
     jobs,
     status_error,
 )
+
+from core.logger import CloudJsonFormatter, ColorFormatter
+from routers import worker
+from services import export_hold, export_processor, ingestion_processor, task_orchestrator
+from services.export_processor import ExportProcessor
 
 INGEST_WITH_PROJECT = {**INGEST, "project_id": "p1"}
 

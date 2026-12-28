@@ -1,10 +1,11 @@
-import boto3
+import io
 import uuid
-from typing import Optional
+
+import boto3
 from botocore.config import Config
 from botocore.exceptions import ClientError
+
 from core.config import get_settings
-import io
 
 settings = get_settings()
 
@@ -31,7 +32,7 @@ class S3StorageService:
             self.s3_client.upload_fileobj(io.BytesIO(content), self.bucket, filename)
             return filename
         except Exception as e:
-            raise Exception(f"failed to upload to r2: {str(e)}")
+            raise Exception(f"failed to upload to r2: {e!s}")
 
     def download_file(self, filename: str) -> bytes:
         try:
@@ -39,9 +40,9 @@ class S3StorageService:
             self.s3_client.download_fileobj(self.bucket, filename, buffer)
             return buffer.getvalue()
         except Exception as e:
-            raise Exception(f"failed to download from r2: {str(e)}")
+            raise Exception(f"failed to download from r2: {e!s}")
 
-    def file_size(self, filename: str) -> Optional[int]:
+    def file_size(self, filename: str) -> int | None:
         """size in bytes, or None when r2 has no such file"""
         try:
             return self.s3_client.head_object(Bucket=self.bucket, Key=filename)["ContentLength"]
@@ -54,7 +55,7 @@ class S3StorageService:
         try:
             self.s3_client.delete_object(Bucket=self.bucket, Key=filename)
         except Exception as e:
-            raise Exception(f"failed to delete from r2: {str(e)}")
+            raise Exception(f"failed to delete from r2: {e!s}")
 
     def get_download_url(self, filename: str, expires_in: int = 3600) -> str:
         try:
@@ -63,7 +64,7 @@ class S3StorageService:
             )
             return url
         except Exception as e:
-            raise Exception(f"failed to generate signed url: {str(e)}")
+            raise Exception(f"failed to generate signed url: {e!s}")
 
     def get_upload_url(self, filename: str, content_type: str = "application/pdf", expires_in: int = 3600) -> str:
         try:
@@ -74,7 +75,7 @@ class S3StorageService:
             )
             return url
         except Exception as e:
-            raise Exception(f"failed to generate upload url: {str(e)}")
+            raise Exception(f"failed to generate upload url: {e!s}")
 
 
 def get_storage_service():

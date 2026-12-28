@@ -12,6 +12,10 @@ from fastapi.testclient import TestClient
 from sqlalchemy import func, text
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import sessionmaker
+from test_job_logs import entries  # noqa: F401 (a fixture)
+from test_project_deletion import FakeStorage, engine  # noqa: F401 (engine is a fixture)
+from test_project_deletion import pytestmark as needs_postgres
+from test_task_dispatch import LLM
 
 import main
 from core.dependencies import UserContext, get_user_context
@@ -21,9 +25,6 @@ from services import export_hold, job_service, stuck_jobs, task_orchestrator
 from services.job_service import PostgresJobService
 from services.stuck_jobs import EXPORT_STOPPED_MESSAGE, INGEST_STOPPED_MESSAGE, fail_stuck_jobs
 from services.task_orchestrator import TaskOrchestrator
-from test_job_logs import entries  # noqa: F401 (a fixture)
-from test_project_deletion import FakeStorage, engine, pytestmark as needs_postgres  # noqa: F401 (engine is a fixture)
-from test_task_dispatch import LLM
 
 LONG_AGO, SLOW = 46, 44  # minutes since the last saved change
 

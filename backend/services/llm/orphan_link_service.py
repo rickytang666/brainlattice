@@ -1,12 +1,11 @@
 import json
 import logging
-from typing import Dict, List, Set
 
-from tenacity import retry, wait_exponential, stop_after_attempt
+from tenacity import retry, stop_after_attempt, wait_exponential
 
-from schemas.graph import GraphData
 from core.errors import describe_error
 from core.llm_key import LLMKey
+from schemas.graph import GraphData
 from services.llm.model_resolver import text_agent
 from services.llm.prompt_service import get_prompt_service
 from services.llm.utils import strip_code_fence
@@ -26,7 +25,7 @@ class OrphanLinkService:
     async def fix_degree_zero_nodes(self, graph_data: GraphData) -> GraphData:
         """adds the links to `graph_data` itself, and returns it"""
         node_map = {n.id: n for n in graph_data.nodes}
-        canonical_ids: Set[str] = set(node_map.keys())
+        canonical_ids: set[str] = set(node_map.keys())
         canonical_list = sorted(canonical_ids)
 
         orphans = [n for n in graph_data.nodes if not n.outbound_links and not n.inbound_links]
@@ -84,10 +83,10 @@ class OrphanLinkService:
 
     def _filter_valid(
         self,
-        ids: List[str],
-        id_lower_to_canonical: Dict[str, str],
+        ids: list[str],
+        id_lower_to_canonical: dict[str, str],
         exclude_id: str,
-    ) -> List[str]:
+    ) -> list[str]:
         valid = []
         seen = set()
         for rid in ids:
@@ -103,8 +102,8 @@ class OrphanLinkService:
     async def _suggest_links(
         self,
         concept_id: str,
-        canonical_list: List[str],
-    ) -> Dict[str, List[str]]:
+        canonical_list: list[str],
+    ) -> dict[str, list[str]]:
         prompt = self.prompts.render(
             "orphan_link_completion.jinja",
             concept_id=concept_id,
@@ -114,7 +113,7 @@ class OrphanLinkService:
         result = await self._agent.run(prompt)
         return self._parse_structured(result.output)
 
-    def _parse_structured(self, raw: str) -> Dict[str, List[str]]:
+    def _parse_structured(self, raw: str) -> dict[str, list[str]]:
         try:
             obj = json.loads(strip_code_fence(raw))
             if not isinstance(obj, dict):

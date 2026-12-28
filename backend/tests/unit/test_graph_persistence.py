@@ -3,12 +3,13 @@
 import uuid
 from pathlib import Path
 
+from fake_db import FakeQuery
 from sqlalchemy import UniqueConstraint
 from sqlalchemy.dialects import postgresql
 
 from db import models
-from fake_db import FakeQuery
-from schemas.graph import GraphData, GraphNode as GraphNodeSchema
+from schemas.graph import GraphData
+from schemas.graph import GraphNode as GraphNodeSchema
 from services.graph.persistence_service import GraphPersistenceService, upsert_nodes_statement
 
 PROJECT_ID = uuid.uuid4()

@@ -12,21 +12,11 @@ import jwt
 import openai
 import pydantic
 import pytest
+from export_harness import harness, run_until_done  # noqa: F401 (harness is a fixture)
 from fastapi import HTTPException
 from pydantic_ai.exceptions import ModelHTTPError, UnexpectedModelBehavior
 from sqlalchemy.exc import DataError, OperationalError
 from tenacity import wait_none
-
-from core import auth
-from core.errors import UserFacingError, to_http_error
-from core.logger import log_job_failed
-from export_harness import harness, run_until_done  # noqa: F401 (harness is a fixture)
-from routers import worker
-from schemas.graph import GraphData, GraphNode
-from services import ingestion_processor
-from services.llm.concept_validator import ConceptValidator
-from services.llm.orphan_link_service import OrphanLinkService
-from services.llm.seed_extractor import SeedExtractor
 from test_http_errors import provider_error
 from test_ingest_retry_chunks import pipeline  # noqa: F401 (fixture)
 from test_job_logs import entries  # noqa: F401 (fixture)
@@ -38,6 +28,16 @@ from test_task_dispatch import (  # noqa: F401 (configure, jobs and owned_projec
     jobs,
     owned_project,
 )
+
+from core import auth
+from core.errors import UserFacingError, to_http_error
+from core.logger import log_job_failed
+from routers import worker
+from schemas.graph import GraphData, GraphNode
+from services import ingestion_processor
+from services.llm.concept_validator import ConceptValidator
+from services.llm.orphan_link_service import OrphanLinkService
+from services.llm.seed_extractor import SeedExtractor
 
 SECRET = "sentence-from-the-pdf"
 

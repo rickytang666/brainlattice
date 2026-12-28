@@ -1,5 +1,4 @@
 from pydantic import BaseModel
-from typing import Optional
 
 
 class ProjectTransferRequest(BaseModel):
@@ -10,7 +9,7 @@ class ProjectTransferRequest(BaseModel):
 class ProjectTransferResponse(BaseModel):
     transferred_count: int
     success: bool
-    error_message: Optional[str] = None
+    error_message: str | None = None
 
 
 class UpdateTitleRequest(BaseModel):

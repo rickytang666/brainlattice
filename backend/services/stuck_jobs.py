@@ -4,7 +4,6 @@ import logging
 import threading
 import time
 from datetime import timedelta
-from typing import Dict
 
 from sqlalchemy import String, cast, exists, func, or_, text, update
 from sqlalchemy.orm import Session
@@ -68,7 +67,7 @@ def _check():
         logger.warning("could not check for stuck jobs", exc_info=True)
 
 
-def fail_stuck_jobs() -> Dict[str, int]:
+def fail_stuck_jobs() -> dict[str, int]:
     with SessionLocal() as db:
         db.execute(text(f"set local idle_in_transaction_session_timeout = '{PAUSED_CHECK_LIMIT}'"))
         # jobs first, so a project whose only job just failed no longer counts as having a live one

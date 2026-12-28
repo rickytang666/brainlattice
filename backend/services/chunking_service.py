@@ -1,6 +1,6 @@
 import re
-from typing import List, Dict, Any
 from dataclasses import dataclass
+from typing import Any
 
 HEADING = re.compile(r"(#{1,6})\s+(.+)")
 CODE_FENCE = re.compile(r"\s*(`{3,}|~{3,})([^`]*)")
@@ -10,7 +10,7 @@ def create_extraction_chunks(
     text: str,
     chunk_size: int = 8000,
     overlap: int = 200,
-) -> List["Chunk"]:
+) -> list["Chunk"]:
     """large overlapping chunks for graph extraction, since each one costs an llm call"""
     if not text.strip():
         return []
@@ -30,7 +30,7 @@ def create_extraction_chunks(
 @dataclass
 class Chunk:
     text: str
-    metadata: Dict[str, Any]
+    metadata: dict[str, Any]
 
     @property
     def page_content(self) -> str:
@@ -41,7 +41,7 @@ class RecursiveMarkdownSplitter:
     def __init__(self, chunk_size: int = 1000):
         self.chunk_size = chunk_size
 
-    def split_text(self, text: str) -> List[Chunk]:
+    def split_text(self, text: str) -> list[Chunk]:
         sections = self._split_by_headers(text)
 
         final_chunks = []
@@ -63,7 +63,7 @@ class RecursiveMarkdownSplitter:
             title.startswith(heading.group(2)) for title in chunk.metadata["headers"][-1:]
         )
 
-    def _carry_headings_forward(self, chunks: List[Chunk]) -> List[Chunk]:
+    def _carry_headings_forward(self, chunks: list[Chunk]) -> list[Chunk]:
         """merge heading-only chunks into the next chunk so every chunk has body text"""
         merged = []
         pending = []
@@ -83,7 +83,7 @@ class RecursiveMarkdownSplitter:
         return merged
 
     @staticmethod
-    def _fenced_lines(lines: List[str]) -> set[int]:
+    def _fenced_lines(lines: list[str]) -> set[int]:
         """line numbers inside fenced code blocks, where a # starts a comment"""
         fences = [
             (number, *fence.groups()) for number, line in enumerate(lines) if (fence := CODE_FENCE.fullmatch(line))
@@ -105,7 +105,7 @@ class RecursiveMarkdownSplitter:
                 never_closed.add(opening)
         return fenced
 
-    def _split_by_headers(self, text: str) -> List[Dict[str, Any]]:
+    def _split_by_headers(self, text: str) -> list[dict[str, Any]]:
         lines = text.split("\n")
         sections = []
         current_headers = []
@@ -140,7 +140,7 @@ class RecursiveMarkdownSplitter:
 
         return sections
 
-    def _recursive_split(self, text: str, metadata: Dict[str, Any]) -> List[Chunk]:
+    def _recursive_split(self, text: str, metadata: dict[str, Any]) -> list[Chunk]:
         """splits by paragraph, and by sentence where one paragraph is too long"""
         chunks = []
         paragraphs = re.split(r"\n\n+", text)

@@ -4,8 +4,9 @@ import asyncio
 import re
 import sys
 import time
+from collections.abc import Iterator
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, Iterator, Optional
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from fastapi import HTTPException
@@ -69,16 +70,16 @@ class RateLimit:
     # waiting won't help today: a daily quota is spent, or the key has no quota at all
     exhausted: bool
     # seconds the provider asked to wait, when it said
-    retry_after: Optional[float] = None
+    retry_after: float | None = None
     # user-facing reason, set when exhausted
-    message: Optional[str] = None
+    message: str | None = None
 
 
 class UserFacingError(ValueError):
     """a ValueError subclass whose message is written for the user and safe to show"""
 
 
-def user_message(error: BaseException) -> Optional[str]:
+def user_message(error: BaseException) -> str | None:
     """the message of a plain ValueError or UserFacingError; subclasses like pydantic's can echo internal values"""
     if (type(error) is ValueError or isinstance(error, UserFacingError)) and str(error):
         return str(error)
@@ -90,7 +91,7 @@ def iter_causes(error: BaseException, max_depth: int = 8) -> Iterator[BaseExcept
     from tenacity import RetryError
 
     seen: set[int] = set()
-    current: Optional[BaseException] = error
+    current: BaseException | None = error
     while current is not None and id(current) not in seen and len(seen) < max_depth:
         seen.add(id(current))
         yield current
@@ -107,7 +108,7 @@ def _loaded(*names: str) -> tuple[type, ...]:
     return tuple(c for c in classes if c is not None)
 
 
-def provider_status(error: BaseException, ai_only: bool = False) -> Optional[int]:
+def provider_status(error: BaseException, ai_only: bool = False) -> int | None:
     """http status returned by an upstream provider (ai providers, and r2 unless ai_only)"""
     import httpx
     from botocore.exceptions import ClientError as BotoClientError
@@ -124,7 +125,7 @@ def provider_status(error: BaseException, ai_only: bool = False) -> Optional[int
     return None
 
 
-def rate_limit(error: BaseException) -> Optional[RateLimit]:
+def rate_limit(error: BaseException) -> RateLimit | None:
     """the 429 an ai provider returned somewhere in this error's chain"""
     causes = list(iter_causes(error))
     # pydantic ai raises ModelHTTPError from the sdk error, which is the one that carries the headers
@@ -201,7 +202,7 @@ def _body_rate_limit(body: Any) -> RateLimit:
     return RateLimit(exhausted=False, retry_after=_retry_in(message))
 
 
-def _seconds(value: str) -> Optional[float]:
+def _seconds(value: str) -> float | None:
     try:
         seconds = float(value)
     except (TypeError, ValueError):
@@ -209,7 +210,7 @@ def _seconds(value: str) -> Optional[float]:
     return seconds if seconds >= 0 else None
 
 
-def _retry_in(message: str) -> Optional[float]:
+def _retry_in(message: str) -> float | None:
     match = _RETRY_IN.search(message)
     if not match:
         return None
@@ -255,7 +256,7 @@ def is_transient(error: BaseException) -> bool:
     return any(_is_network_error(e) for e in iter_causes(error))
 
 
-def ai_rejection(error: BaseException) -> Optional[str]:
+def ai_rejection(error: BaseException) -> str | None:
     """user-facing reason when the ai provider refused the request itself, such as a bad key or no credit"""
     status = provider_status(error, ai_only=True)
     if status is None or not 400 <= status <= 404:

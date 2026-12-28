@@ -1,14 +1,15 @@
 import asyncio
+import logging
+import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from routers import project, ingest, export, stats, worker
+
 from core.auth import clerk_configured
 from core.config import get_settings
 from core.logger import setup_logger
-import logging
-import os
+from routers import export, ingest, project, stats, worker
 
 setup_logger()
 logger = logging.getLogger(__name__)

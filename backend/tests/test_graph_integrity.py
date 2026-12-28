@@ -1,7 +1,8 @@
 import json
-import pytest
-import networkx as nx
 from pathlib import Path
+
+import networkx as nx
+import pytest
 
 # minimal valid graph for when data/ has no files (ensures test logic always runs)
 FALLBACK_GRAPH = {

@@ -7,17 +7,10 @@ import uuid
 import pytest
 from botocore.exceptions import ClientError
 from fastapi import HTTPException
-
-from core.dependencies import UserContext
-from db import models
-from routers import ingest
-from services import task_orchestrator
-from services.job_service import PostgresJobService
-from services.task_orchestrator import MAX_PDF_BYTES, TaskOrchestrator
 from test_abandoned_uploads import Queue
 from test_project_deletion import (  # noqa: F401 (engine, db and storage are fixtures)
-    FakeStorage,
     USER,
+    FakeStorage,
     add_project,
     db,
     engine,
@@ -27,6 +20,13 @@ from test_project_deletion import (  # noqa: F401 (engine, db and storage are fi
 )
 from test_task_dispatch import LLM
 from test_unqueued_jobs import sessions  # noqa: F401 (a fixture)
+
+from core.dependencies import UserContext
+from db import models
+from routers import ingest
+from services import task_orchestrator
+from services.job_service import PostgresJobService
+from services.task_orchestrator import MAX_PDF_BYTES, TaskOrchestrator
 
 TOO_LARGE = MAX_PDF_BYTES + 1
 

@@ -9,6 +9,7 @@ import httpx
 import httpx2
 import openai
 import pytest
+from export_harness import export_meta, harness, run_until_done, timeout  # noqa: F401 (harness is a fixture)
 from google.genai import errors as genai_errors
 from pydantic_ai import Agent
 from pydantic_ai.exceptions import ModelHTTPError
@@ -26,7 +27,6 @@ from core.errors import (
     rate_limit,
     to_http_error,
 )
-from export_harness import export_meta, harness, run_until_done, timeout  # noqa: F401 (harness is a fixture)
 from services import export_processor
 from services.export_processor import MAX_NOTE_ATTEMPTS
 from services.llm.note_service import NodeNoteService

@@ -1,16 +1,16 @@
 from collections import Counter
-from typing import List, Dict
+
 from schemas.graph import GraphData, GraphNode
 from services.graph.resolver import EntityResolver
 
 
-def unify_casing(nodes: List[GraphNode]) -> List[GraphNode]:
+def unify_casing(nodes: list[GraphNode]) -> list[GraphNode]:
     """chunks are extracted separately, so one concept can arrive as "Binary search" and "binary search"; the most used wins"""
-    spelling: Dict[str, str] = {}
+    spelling: dict[str, str] = {}
     for node_id, _ in Counter(n.id for n in nodes).most_common():
         spelling.setdefault(node_id.lower(), node_id)
 
-    def unify(names: List[str]) -> List[str]:
+    def unify(names: list[str]) -> list[str]:
         return [spelling.get(name.lower(), name) for name in names]
 
     return [
@@ -29,7 +29,7 @@ class GraphBuilder:
     def __init__(self, resolver: EntityResolver):
         self.resolver = resolver
 
-    def build(self, extracted_graphs: List[GraphData]) -> GraphData:
+    def build(self, extracted_graphs: list[GraphData]) -> GraphData:
         """merges multiple extracted graphs into one deduplicated result"""
         raw_nodes = []
         for g in extracted_graphs:
@@ -40,7 +40,7 @@ class GraphBuilder:
         valid_canonical_ids = set(id_map.values())
 
         # only extracted concepts become nodes; a link to anything else is dropped
-        final_nodes: Dict[str, GraphNode] = {}
+        final_nodes: dict[str, GraphNode] = {}
 
         def get_or_create(node_id: str) -> GraphNode:
             if node_id not in final_nodes:

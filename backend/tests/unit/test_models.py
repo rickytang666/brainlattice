@@ -1,10 +1,10 @@
-import sys
 import os
+import sys
 import uuid
 
 sys.path.append(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
-from db.models import Project, File, Chunk, GraphNode
+from db.models import Chunk, File, GraphNode, Project
 
 
 # basic model validation (no DB; pgvector/JSONB not exercised)

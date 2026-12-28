@@ -1,5 +1,5 @@
 import logging
-from typing import Any, Dict, Optional
+from typing import Any
 from uuid import UUID
 
 import jwt
@@ -16,7 +16,7 @@ CLERK_ID_PREFIX = "user_"
 # byok credentials, never stored or returned; jobs from older builds may still hold the last three
 BYOK_FIELDS = ("llm_api_key", "gemini_key", "openai_key", "openrouter_key")
 
-_jwk_client: Optional[PyJWKClient] = None
+_jwk_client: PyJWKClient | None = None
 _JWKS_PATH = "/.well-known/jwks.json"
 
 
@@ -24,7 +24,7 @@ def clerk_configured() -> bool:
     return bool(settings.CLERK_JWKS_URL or settings.CLERK_ISSUER)
 
 
-def _resolve_issuer() -> Optional[str]:
+def _resolve_issuer() -> str | None:
     # clerk publishes jwks at <issuer>/.well-known/jwks.json, so the url implies the issuer
     if settings.CLERK_ISSUER:
         return settings.CLERK_ISSUER
@@ -36,7 +36,7 @@ def _resolve_issuer() -> Optional[str]:
     return None
 
 
-def _get_jwk_client() -> Optional[PyJWKClient]:
+def _get_jwk_client() -> PyJWKClient | None:
     # cached because PyJWKClient holds the fetched keys per instance
     global _jwk_client
 
@@ -58,7 +58,7 @@ class InvalidToken(Exception):
     """raised when a bearer token is present but cannot be trusted"""
 
 
-def verify_clerk_token(token: str) -> Dict[str, Any]:
+def verify_clerk_token(token: str) -> dict[str, Any]:
     """verify a clerk session jwt, returning its claims. raises InvalidToken if untrusted.
 
     callers must treat InvalidToken as 401, never as a fallback to an unverified header.

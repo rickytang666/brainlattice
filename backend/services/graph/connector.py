@@ -1,10 +1,11 @@
-from typing import List, Set
+import logging
+
 import networkx as nx
 import numpy as np
 from sklearn.metrics.pairwise import cosine_similarity
+
 from schemas.graph import GraphData
 from services.embedding_service import EmbeddingService
-import logging
 
 logger = logging.getLogger(__name__)
 
@@ -86,7 +87,7 @@ class GraphConnector:
 
         return graph_data
 
-    def _get_representatives(self, G: nx.Graph, component: Set[str], limit: int = 5) -> List[str]:
+    def _get_representatives(self, G: nx.Graph, component: set[str], limit: int = 5) -> list[str]:
         """selects high-degree nodes to represent a cluster"""
         subgraph = G.subgraph(component)
         nodes_by_degree = sorted(subgraph.degree, key=lambda x: x[1], reverse=True)

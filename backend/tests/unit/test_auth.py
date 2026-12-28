@@ -10,7 +10,6 @@ from core.auth import is_anonymous_id
 from core.dependencies import get_user_context
 from core.llm_key import LLMKey
 
-
 ANON = str(uuid.uuid4())
 CLERK_ID = "user_2abcdefghijklmnop"
 
@@ -161,6 +160,7 @@ class TestLocalDevTokens:
 
     def test_configured_clerk_never_trusts_unverified_sub(self, monkeypatch):
         import jwt
+
         from core.auth import InvalidToken
 
         def reject(_):

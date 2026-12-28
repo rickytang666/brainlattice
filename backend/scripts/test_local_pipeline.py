@@ -8,12 +8,13 @@ Usage:
   3. Graph saved to output_graph.json (or --output other.json)
 """
 
-import requests
-import time
-import sys
 import json
-from pathlib import Path
 import os
+import sys
+import time
+from pathlib import Path
+
+import requests
 from dotenv import load_dotenv
 
 # load .env from backend/ when run from project root or backend/

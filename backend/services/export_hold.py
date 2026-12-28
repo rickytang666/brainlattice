@@ -6,7 +6,6 @@ import threading
 import time
 import uuid
 from datetime import timedelta
-from typing import Optional
 
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
@@ -29,7 +28,7 @@ def _lapsed():
     return or_(Project.export_hold_until.is_(None), Project.export_hold_until < func.now())
 
 
-def _set(db: Session, project_id: str, condition, token: Optional[str]) -> bool:
+def _set(db: Session, project_id: str, condition, token: str | None) -> bool:
     until = func.now() + timedelta(seconds=HOLD_SECONDS) if token else None
     updated = (
         db.query(Project)
@@ -44,7 +43,7 @@ def _claim(token: str, attempt: int) -> str:
     return f"{token}.{attempt}"
 
 
-def acquire(db: Session, project_id: str, token: Optional[str] = None, attempt: int = 0) -> Optional[str]:
+def acquire(db: Session, project_id: str, token: str | None = None, attempt: int = 0) -> str | None:
     """a trigger (no `token`) claims a free or lapsed hold; a task claims one handed to `token`, or one an
     earlier attempt of itself left; returns the new token, or None when held"""
     # a claim is named for the delivery that made it: a duplicate of that delivery is turned away, while
@@ -58,7 +57,7 @@ def acquire(db: Session, project_id: str, token: Optional[str] = None, attempt: 
     return new_token if _set(db, project_id, condition, new_token) else None
 
 
-def hand_off(db: Session, project_id: str, held: str, to: Optional[str] = None) -> Optional[str]:
+def hand_off(db: Session, project_id: str, held: str, to: str | None = None) -> str | None:
     """passes the hold to the task that will present `to` (a fresh token by default); None if it was lost"""
     to = to or uuid.uuid4().hex
     return to if _set(db, project_id, Project.export_hold_token == held, to) else None

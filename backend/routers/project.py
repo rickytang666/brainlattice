@@ -1,17 +1,18 @@
 import asyncio
 import logging
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
-from fastapi import APIRouter, HTTPException, Depends, Query
-from core.errors import shown_failure_reason, to_http_error
-from core.dependencies import get_user_context, UserContext
-from core.auth import is_anonymous_id
-from core.llm_key import LLMKey, require_llm_key
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func
 from sqlalchemy.orm import Session
-from db.session import get_db
+
+from core.auth import is_anonymous_id
+from core.dependencies import UserContext, get_user_context
+from core.errors import shown_failure_reason, to_http_error
+from core.llm_key import LLMKey, require_llm_key
 from db import models
-from schemas.project import UpdateTitleRequest, ProjectTransferRequest, ProjectTransferResponse
+from db.session import get_db
+from schemas.project import ProjectTransferRequest, ProjectTransferResponse, UpdateTitleRequest
 from services import project_deletion, stuck_jobs
 from services.project_access import get_owned_project
 
@@ -107,7 +108,7 @@ async def list_all_projects(db: Session = Depends(get_db), context: UserContext 
         )
 
         formatted = []
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
 
         for p in projects:
             base_p = {"id": str(p.id), "title": p.title, "status": p.status, "created_at": p.created_at}
@@ -128,7 +129,7 @@ async def list_all_projects(db: Session = Depends(get_db), context: UserContext 
                     if p.created_at:
                         p_created = p.created_at
                         if p_created.tzinfo is None:
-                            p_created = p_created.replace(tzinfo=timezone.utc)
+                            p_created = p_created.replace(tzinfo=UTC)
 
                         if (now - p_created) > project_deletion.UPLOAD_WINDOW:
                             base_p["status"] = "failed"

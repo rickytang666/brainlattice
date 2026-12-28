@@ -60,7 +60,7 @@ TRANSIENT = {
     "httpx read timeout": httpx.ReadTimeout("slow", request=REQUEST),
     "gemini dropped connection": httpx2.RemoteProtocolError("server disconnected"),
     "gemini read timeout": httpx2.ReadTimeout("slow"),
-    "asyncio timeout": asyncio.TimeoutError(),
+    "asyncio timeout": TimeoutError(),
     "retried timeout": wrapped_in_tenacity(openai.APITimeoutError(request=REQUEST)),
     "wrapped 502": wrapped_in_plain_exception(status_error(openai.InternalServerError, 502)),
 }
