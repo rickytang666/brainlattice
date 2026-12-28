@@ -14,6 +14,7 @@ from core.errors import describe_error, is_transient
 from core.llm_key import LLMKey
 from services.llm.model_resolver import text_agent
 from services.llm.prompt_service import get_prompt_service
+from services.llm.utils import strip_code_fence
 
 logger = logging.getLogger(__name__)
 
@@ -74,16 +75,10 @@ class ConceptValidator:
     )
     async def _call_model(self, prompt: str) -> List[str]:
         result = await self._agent.run(prompt)
-        return self._parse_json_array(result.output.strip())
+        return self._parse_json_array(result.output)
 
     def _parse_json_array(self, raw: str) -> List[str]:
-        if raw.startswith("```json"):
-            raw = raw[7:].strip()
-        if raw.startswith("```"):
-            raw = raw[3:].strip()
-        if raw.endswith("```"):
-            raw = raw[:-3].strip()
-        arr = json.loads(raw)
+        arr = json.loads(strip_code_fence(raw))
         if not isinstance(arr, list):
             return []
         return [str(x).strip() for x in arr if x]

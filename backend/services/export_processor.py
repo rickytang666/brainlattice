@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 from db.session import SessionLocal
 from db import models
-from core.errors import RETRYING_MESSAGE, UserFacingError, describe_error, is_transient, provider_status, rate_limit
+from core.errors import RETRYING_MESSAGE, UserFacingError, ai_rejection, describe_error, is_transient, rate_limit
 from core.llm_key import LLMKey, require_llm_key
 from core.logger import log_job_failed
 from services import export_hold
@@ -51,11 +51,6 @@ class ProviderRejected(UserFacingError):
 
 class QuotaExhausted(UserFacingError):
     """the key's quota is spent for the day, so every later note request would be refused too"""
-
-
-def _rejected_status(error: Optional[BaseException]) -> Optional[int]:
-    status = provider_status(error, ai_only=True) if error is not None else None
-    return status if status is not None and 400 <= status <= 404 else None
 
 
 class ExportProcessor:
@@ -279,7 +274,7 @@ class ExportProcessor:
         )
 
         slots = self._slots
-        rejected: List[int] = []
+        rejected: List[str] = []
         exhausted: List[str] = []
         # set on rejection or a spent quota, so notes waiting out a pause give up at once
         stopped = asyncio.Event()
@@ -342,9 +337,9 @@ class ExportProcessor:
 
             if self._record_note(node, concept_id, note_content, error, note_failures):
                 done += 1
-            status = _rejected_status(error)
-            if status is not None:
-                rejected.append(status)
+            rejection = ai_rejection(error) if error is not None else None
+            if rejection is not None:
+                rejected.append(rejection)
                 stopped.set()
             if time.perf_counter() - last_save >= PROGRESS_SAVE_SECONDS:
                 last_save = time.perf_counter()
@@ -367,10 +362,7 @@ class ExportProcessor:
         if exhausted:
             raise QuotaExhausted(f"note generation stopped: {exhausted[0]}")
         if rejected:
-            raise ProviderRejected(
-                f"note generation stopped: the ai provider rejected the request (http {rejected[0]}). "
-                "check your api key and credit."
-            )
+            raise ProviderRejected(f"note generation stopped: {rejected[0]}")
 
     def _record_note(
         self,

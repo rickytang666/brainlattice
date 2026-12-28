@@ -12,6 +12,7 @@ from core.errors import describe_error
 from core.llm_key import LLMKey
 from services.llm.model_resolver import text_agent
 from services.llm.prompt_service import get_prompt_service
+from services.llm.utils import strip_code_fence
 
 logger = logging.getLogger(__name__)
 
@@ -128,19 +129,12 @@ class OrphanLinkService:
         )
 
         result = await self._agent.run(prompt)
-        raw = result.output.strip()
-        return self._parse_structured(raw)
+        return self._parse_structured(result.output)
 
     def _parse_structured(self, raw: str) -> Dict[str, List[str]]:
         """parse {"outbound": [...], "inbound": [...]} from string."""
-        if raw.startswith("```json"):
-            raw = raw[7:].strip()
-        if raw.startswith("```"):
-            raw = raw[3:].strip()
-        if raw.endswith("```"):
-            raw = raw[:-3].strip()
         try:
-            obj = json.loads(raw)
+            obj = json.loads(strip_code_fence(raw))
             if not isinstance(obj, dict):
                 return {"outbound": [], "inbound": []}
             outbound = obj.get("outbound", [])

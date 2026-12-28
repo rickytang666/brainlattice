@@ -24,6 +24,7 @@ from services.graph.builder import GraphBuilder
 from services.graph.connector import GraphConnector
 from services.graph.node_filter import get_date_like_ids, filter_invalid_nodes
 from services.graph.persistence_service import GraphPersistenceService
+from services.graph.resolver import EntityResolver
 from db.session import SessionLocal
 from db import models
 
@@ -73,8 +74,9 @@ class IngestionProcessor:
         self.pdf_service = PDFService()
         self.splitter = RecursiveMarkdownSplitter()
         self.jobs = get_job_service()
-        self.builder = GraphBuilder()
-        self.connector = GraphConnector() # lazily uses self.embedder in process()
+        self.embedder = EmbeddingService()
+        self.builder = GraphBuilder(EntityResolver(self.embedder))
+        self.connector = GraphConnector(self.embedder)
         
     async def process(self) -> Dict[str, Any]:
         """runs the full pipeline asynchronously"""
@@ -110,13 +112,6 @@ class IngestionProcessor:
             # the key comes only from the queue payload; it is never persisted.
             llm = require_llm_key(self.llm)
 
-            self.embedder = EmbeddingService()
-
-            # project embedder into connector and builder's resolver for lazy use
-            self.connector._embeddings = self.embedder
-            if self.builder.resolver:
-                self.builder.resolver._embedder = self.embedder
-            
             if not project_id:
                 raise ValueError(f"No project_id found in metadata for job {self.job_id}. Cannot process file without a parent project.")
             

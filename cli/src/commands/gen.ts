@@ -10,7 +10,7 @@ import { explainStop, reportError, stoppable } from '../utils/terminal.js';
 import { uploadPdf } from '../utils/transfer.js';
 import { formatElapsed, step } from '../utils/spinner.js';
 import { closeRail, done, openRail } from '../utils/ui.js';
-import { baseName, confirmReplace, displayPath, exportVault, resumeCommand, type VaultTarget } from '../utils/vault.js';
+import { baseName, chooseVault, confirmReplace, displayPath, exportVault, resumeCommand, type VaultTarget } from '../utils/vault.js';
 
 const STOPPED_EARLY = 'Stopped before processing started. Nothing is running.';
 const ABANDON_TIMEOUT_MS = 5000;
@@ -40,12 +40,7 @@ export const genCommand = new Command('gen')
       const pdfPath = resolvePath(pdfPathRaw);
       assertPdf(pdfPath);
 
-      const vaultPathRaw = options.vault || config.default_vault;
-      if (!options.graphOnly && !vaultPathRaw) {
-        throw new Error('no vault path specified. Pass --vault or set a default with `brainlattice config`.');
-      }
-
-      const vault = options.graphOnly ? null : { vaultPath: resolvePath(vaultPathRaw), isDefaultVault: !options.vault };
+      const vault = options.graphOnly ? null : chooseVault(options.vault, config.default_vault);
       openRail(path.basename(pdfPath));
       if (vault && !(await confirmReplace(path.basename(pdfPath), vault))) return;
       await stoppable((signal) => generate(createApiClient(signal), pdfPath, vault, signal));

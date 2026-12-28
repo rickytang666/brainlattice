@@ -82,8 +82,9 @@ class TestProviderRejection:
         meta = export_meta(project)
         assert result["export_status"] == "failed"
         assert meta["status"] == "failed"
-        assert f"http {code}" in meta["error"]
-        assert "api key" in meta["error"]
+        assert meta["error"] == (
+            f"note generation stopped: the ai provider rejected the request (http {code}). check your api key and credit."
+        )
         assert len(processor.note_service.calls) <= export_processor.NOTE_CONCURRENCY
         assert concepts[-1] not in processor.note_service.calls
         assert enqueued == []

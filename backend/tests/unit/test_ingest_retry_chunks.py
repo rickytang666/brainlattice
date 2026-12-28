@@ -136,14 +136,16 @@ class FakePDF:
 
 
 class FakeBuilder:
-    resolver = None
+    def __init__(self, *args):
+        pass
 
     def build(self, graphs):
         return GraphData(nodes=[])
 
 
 class FakeConnector:
-    _embeddings = None
+    def __init__(self, *args):
+        pass
 
     def connect_orphans(self, graph):
         return graph

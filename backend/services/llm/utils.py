@@ -1,16 +1,9 @@
 import re
 
 def strip_code_fence(raw: str) -> str:
-    """remove a leading ``` or ```json fence and its closing fence, if present"""
-    text = raw.strip()
-    opener = re.match(r"^```[\w-]*[ \t]*\n?", text)
-    if not opener:
-        return text
-    text = text[opener.end():].rstrip()
-    # models sometimes stop before writing the closing fence
-    if text.endswith("```"):
-        text = text[:-3]
-    return text.strip()
+    """remove a leading ``` or ```json fence and a closing fence; models sometimes write only one of the two"""
+    text = re.sub(r"^```[\w-]*[ \t]*\n?", "", raw.strip())
+    return text.removesuffix("```").strip()
 
 
 def repair_note_markdown(text: str, valid_concept_ids: set[str] | None = None) -> str:
