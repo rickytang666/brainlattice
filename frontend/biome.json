@@ -1,7 +1,11 @@
 {
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
   "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
-  "formatter": { "enabled": false },
+  "formatter": {
+    "includes": ["**", "!src/data/json", "!pnpm-workspace.yaml"],
+    "indentStyle": "space",
+    "lineWidth": 120
+  },
   "assist": { "enabled": false },
   "css": { "parser": { "tailwindDirectives": true } },
   "linter": {
