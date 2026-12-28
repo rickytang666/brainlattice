@@ -16,7 +16,7 @@ AI steps use the provider and key sent with each request, so the server needs no
 
 Run `make test-backend` from the repo root. It uses a database address that can't connect, so the tests never reach the database in `backend/.env`.
 
-Tests that need Postgres are skipped unless `MIGRATE_TEST_DATABASE_URL` points to a throwaway database. CI always runs them.
+Some tests need Postgres, so it starts a temporary one and removes it afterwards. To use your own throwaway database instead, set `MIGRATE_TEST_DATABASE_URL`.
 
 ## Scripts
 

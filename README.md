@@ -94,7 +94,7 @@ To run BrainLattice on your own machine, follow the [self-hosting guide](docs/se
 
 ## Development
 
-You need `uv`, `pnpm`, Node.js and Make. Run these from the repo root:
+You need `uv`, `pnpm`, Node.js, Postgres and Make. Run these from the repo root:
 
 | Command       | Purpose                                                       |
 | ------------- | ------------------------------------------------------------- |
