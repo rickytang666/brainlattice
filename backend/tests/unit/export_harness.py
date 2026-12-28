@@ -10,6 +10,7 @@ import pytest
 
 from core.llm_key import LLMKey
 from db import models
+from fake_db import FakeQuery
 from services import export_hold, export_processor, storage_service
 from services.embedding_service import MODEL_NAME
 from services.export_processor import ExportProcessor
@@ -30,29 +31,6 @@ def timeout():
 def empty_note():
     # a per-note failure: other notes can still succeed
     return ValueError("model returned an empty note")
-
-
-class FakeQuery:
-    def __init__(self, rows):
-        self.rows = rows
-
-    def filter(self, *args):
-        return self
-
-    def with_for_update(self):
-        return self
-
-    def limit(self, n):
-        return FakeQuery(self.rows[:n])
-
-    def first(self):
-        return self.rows[0] if self.rows else None
-
-    def all(self):
-        return list(self.rows)
-
-    def count(self):
-        return len(self.rows)
 
 
 class FakeDB:

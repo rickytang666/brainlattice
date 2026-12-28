@@ -5,6 +5,7 @@ from db import models
 from scripts.reembed_chunks import reembed
 
 
+# Not the shared fake: each fetch returns the next page of stale chunks
 class FakeQuery:
     def __init__(self, db):
         self.db = db
