@@ -11,7 +11,7 @@ from db import models
 from routers import ingest
 from services import task_orchestrator
 from services.job_service import PostgresJobService
-from services.task_orchestrator import MAX_PDF_BYTES
+from services.task_orchestrator import MAX_PDF_BYTES, TaskOrchestrator
 from test_abandoned_uploads import Queue
 from test_event_loop import SLOW_SECONDS, longest_stall, slowed
 from test_project_deletion import (  # noqa: F401 (engine, db and storage are fixtures)
@@ -130,6 +130,40 @@ def test_a_project_that_already_has_a_job_keeps_its_file(db, files, status):  # 
     assert job_count(db) == 0
 
 
+def test_a_job_that_starts_during_the_size_check_keeps_its_file(db, files, monkeypatch):  # noqa: F811
+    project_id, key = start_upload(db, files, MAX_PDF_BYTES)
+    measure = files.file_size
+
+    def replaced_after_another_finalize(key):
+        monkeypatch.setattr(files, "file_size", measure)
+        asyncio.run(finalize(project_id, key))
+        return TOO_LARGE
+
+    monkeypatch.setattr(files, "file_size", replaced_after_another_finalize)
+
+    assert "over 25 MB" in refusal(project_id, key).detail
+
+    assert key in files.keys
+    assert saved(db, project_id)[0] == "processing"
+    assert job_count(db) == 1
+
+
+def test_a_project_deleted_during_the_size_check_is_reported_missing(db, files, monkeypatch):  # noqa: F811
+    project_id, key = start_upload(db, files, TOO_LARGE)
+
+    def deleted_meanwhile(key):
+        db.query(models.Project).delete()
+        db.commit()
+        return TOO_LARGE
+
+    monkeypatch.setattr(files, "file_size", deleted_meanwhile)
+
+    error = refusal(project_id, key)
+
+    assert (error.status_code, error.detail) == (404, "Project not found")
+    assert job_count(db) == 0
+
+
 def test_a_file_that_never_arrived_starts_no_job(db, files):  # noqa: F811
     project_id, key = start_upload(db, files, size=None)
 
@@ -190,3 +224,15 @@ def test_a_slow_size_check_does_not_block_requests(db, files, monkeypatch):  # n
     monkeypatch.setattr(files, "file_size", slowed(files.file_size))
 
     assert asyncio.run(longest_stall(finalize(project_id, key))) < SLOW_SECONDS / 2
+
+
+def test_a_slow_refusal_does_not_block_requests(db, files, monkeypatch):  # noqa: F811
+    project_id, key = start_upload(db, files, TOO_LARGE)
+    # it waits when another request holds the project's row
+    monkeypatch.setattr(TaskOrchestrator, "abandon_upload", slowed(TaskOrchestrator.abandon_upload))
+
+    async def refused():
+        with pytest.raises(HTTPException):
+            await finalize(project_id, key)
+
+    assert asyncio.run(longest_stall(refused())) < SLOW_SECONDS / 2

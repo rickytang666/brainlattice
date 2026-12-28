@@ -236,7 +236,6 @@ class TaskOrchestrator:
             # a project without a recorded key could name another user's file, which would then be measured and deleted
             if meta.get("s3_key") != s3_key:
                 raise UserFacingError("This file wasn't uploaded for this project")
-            has_job = bool(meta.get("job_id"))
         finally:
             db.close()
 
@@ -245,17 +244,16 @@ class TaskOrchestrator:
             raise UserFacingError("The file didn't arrive. Upload it again.")
         if size <= MAX_PDF_BYTES:
             return
-        # the upload can be finished twice, and by then the file may belong to a running or finished project
-        if not has_job:
+        # failed first, since a project that has a job by now, or is complete, still needs its file
+        if await asyncio.to_thread(self.abandon_upload, project_id, user_id):
             try:
                 await asyncio.to_thread(self.storage.delete_file, s3_key)
             except Exception:
                 logger.exception(f"could not delete the oversized pdf of project {project_id}")
-            self.abandon_upload(project_id, user_id)
         raise UserFacingError("The PDF is over 25 MB. Split it and upload the parts.")
 
-    def abandon_upload(self, project_id: str, user_id: Optional[str]):
-        """fails a project whose client couldn't upload the file, unless the upload was finalized after all"""
+    def abandon_upload(self, project_id: str, user_id: Optional[str]) -> bool:
+        """fails a project whose upload didn't work out; false when it was finalized after all, so its file is in use"""
         from db import models
         from db.session import SessionLocal
 
@@ -263,12 +261,14 @@ class TaskOrchestrator:
             owned = db.query(models.Project).filter(models.Project.id == project_id, models.Project.user_id == user_id)
             if owned.first() is None:
                 raise ProjectNotFound(project_id)
-            owned.filter(
-                models.Project.status == "processing",
+            abandoned = owned.filter(
+                # the cleanup may have failed it already
+                models.Project.status.in_(("processing", "failed")),
                 # the client can lose the reply to a finalize that worked, and then the project has a job
                 models.Project.project_metadata["job_id"].astext.is_(None),
             ).update({"status": "failed"}, synchronize_session=False)
             db.commit()
+            return abandoned == 1
 
     async def trigger_export(
         self, 
