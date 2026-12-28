@@ -7,6 +7,7 @@ from fastapi import HTTPException
 
 from core.auth import BYOK_FIELDS
 from core.dependencies import UserContext
+from core.errors import DAILY_QUOTA_MESSAGE, INGEST_FAILED_MESSAGE
 from core.llm_key import LLMKey
 from routers import ingest, project
 from schemas.project import ProjectTransferRequest
@@ -72,6 +73,22 @@ class TestJobStatus:
         with pytest.raises(HTTPException) as exc:
             asyncio.run(ingest.get_status("job_1", context=ctx(OTHER)))
         assert exc.value.status_code == 404
+
+    @pytest.mark.parametrize("result", [{"error": "(psycopg2.OperationalError) host 10.0.0.4"}, {"error": None}, {}, None])
+    def test_a_failure_shows_no_raw_error_text(self, jobs, result):
+        jobs.jobs["job_1"]["result"] = result
+        job = asyncio.run(ingest.get_status("job_1", context=ctx(OWNER)))
+        assert job["result"] == {"error": INGEST_FAILED_MESSAGE}
+
+    def test_a_failure_keeps_a_reason_we_wrote(self, jobs):
+        jobs.jobs["job_1"]["result"] = {"error": DAILY_QUOTA_MESSAGE, "detail": "raw"}
+        job = asyncio.run(ingest.get_status("job_1", context=ctx(OWNER)))
+        assert job["result"] == {"error": DAILY_QUOTA_MESSAGE}
+
+    @pytest.mark.parametrize("status,result", [("completed", {"graph_nodes": 3, "error": "x"}), ("processing", None)])
+    def test_other_results_are_returned_as_saved(self, jobs, status, result):
+        jobs.jobs["job_1"].update(status=status, result=result)
+        assert asyncio.run(ingest.get_status("job_1", context=ctx(OWNER)))["result"] == result
 
     def test_missing_job_gets_404(self, jobs):
         with pytest.raises(HTTPException) as exc:

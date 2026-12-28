@@ -1,5 +1,5 @@
 from fastapi import APIRouter, HTTPException, Depends, BackgroundTasks
-from core.errors import to_http_error
+from core.errors import shown_failure_reason, to_http_error
 from core.auth import BYOK_FIELDS
 from core.dependencies import get_user_context, UserContext
 from services import stuck_jobs
@@ -92,4 +92,7 @@ async def get_status(
 
     # strip keys left on jobs created before they stopped being stored
     safe_metadata = {k: v for k, v in metadata.items() if k not in BYOK_FIELDS}
-    return {**job, "metadata": safe_metadata}
+    shown = {**job, "metadata": safe_metadata}
+    if job["status"] == "failed":
+        shown["result"] = {"error": shown_failure_reason((job.get("result") or {}).get("error"))}
+    return shown
