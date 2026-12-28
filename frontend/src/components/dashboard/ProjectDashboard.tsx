@@ -132,7 +132,7 @@ export default function ProjectDashboard({ crumbSlot }: { crumbSlot: HTMLElement
         throw new Error("Failed to trigger export");
       }
     } catch (err) {
-      console.error(err);
+      console.error("export failed to start:", err);
       if (openProjectId.current !== projectIdFromUrl) return;
       setError("Couldn't start the export. Try again, and check your API key if it keeps failing.");
       // the server may have dropped the old vault, or finished an export, while the call was failing
@@ -158,7 +158,7 @@ export default function ProjectDashboard({ crumbSlot }: { crumbSlot: HTMLElement
       const { download_url } = await res.json();
       window.open(download_url, "_blank", "noopener");
     } catch (err) {
-      console.error(err);
+      console.error("vault download failed:", err);
       setError("Couldn't download the vault. Try again in a moment.");
     }
   };
@@ -205,7 +205,7 @@ export default function ProjectDashboard({ crumbSlot }: { crumbSlot: HTMLElement
           navigate("/");
         }
       })
-      .catch((err) => console.error(err));
+      .catch((err) => console.error("failed to fetch project:", err));
   }, [userId, isLoaded, navigate, projectIdFromUrl]);
 
   // when projectid from url changes, fetch graph and reset selection
@@ -257,7 +257,7 @@ export default function ProjectDashboard({ crumbSlot }: { crumbSlot: HTMLElement
       if (!res.ok) throw new Error(`rename failed: ${res.status}`);
       renameSaved(currentProject.id, newTitle);
     } catch (err) {
-      console.error(err);
+      console.error("project rename failed:", err);
       if (openProjectId.current !== currentProject.id) return;
       setCurrentProject(currentProject);
       setError("Couldn't rename the project. Try again in a moment.");
