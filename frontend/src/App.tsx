@@ -2,7 +2,7 @@ import { Routes, Route, useLocation, useMatch } from "react-router-dom";
 import { useState, useCallback } from "react";
 import { Analytics } from "@vercel/analytics/react";
 import ExampleGraph, { OldExampleRedirect } from "./components/dashboard/ExampleGraph";
-import ProjectDashboard from "./components/dashboard/ProjectDashboard";
+import ProjectRoute from "./components/dashboard/ProjectRoute";
 import LandingPage from "./components/dashboard/LandingPage";
 import ConfigModal from "./components/dashboard/ConfigModal";
 import CliAuthRoute from "./components/dashboard/CliAuthRoute";
@@ -58,7 +58,7 @@ function App() {
           <Route path="/scratchpad" element={<OldExampleRedirect />} />
           <Route path="/cli-auth" element={<CliAuthRoute />} />
           <Route path="/" element={<LandingPage />} />
-          <Route path="/:projectId" element={<ProjectDashboard crumbSlot={crumbSlot} menuSlot={menuSlot} />} />
+          <Route path="/:projectId" element={<ProjectRoute crumbSlot={crumbSlot} menuSlot={menuSlot} />} />
         </Routes>
       </main>
 

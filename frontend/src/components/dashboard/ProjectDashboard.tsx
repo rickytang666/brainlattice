@@ -1,6 +1,6 @@
 import { useState, useRef, useCallback } from "react";
 import { createPortal } from "react-dom";
-import { useParams, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import KnowledgeGraph, { type KnowledgeGraphHandle } from "../graph/KnowledgeGraph";
 import { NO_SEARCH } from "../../types/graph";
 import { IconBook } from "@tabler/icons-react";
@@ -19,15 +19,14 @@ const focusNext = (target: () => HTMLElement | null | undefined) => {
 };
 
 interface ProjectDashboardProps {
+  projectId: string;
   crumbSlot: HTMLElement | null;
   menuSlot: HTMLElement | null;
 }
 
-export default function ProjectDashboard({ crumbSlot, menuSlot }: ProjectDashboardProps) {
-  const { projectId: projectIdFromUrl } = useParams<{ projectId?: string }>();
+export default function ProjectDashboard({ projectId, crumbSlot, menuSlot }: ProjectDashboardProps) {
   const navigate = useNavigate();
 
-  const selectedProjectId = projectIdFromUrl ?? null;
   const [editingTitle, setEditingTitle] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
@@ -42,20 +41,9 @@ export default function ProjectDashboard({ crumbSlot, menuSlot }: ProjectDashboa
   const backButtonRef = useRef<HTMLButtonElement>(null);
   const noteRef = useRef<HTMLElement>(null);
 
-  const resetView = useCallback(() => {
-    setSelectedNodeId(null);
-    setFocusNodeId(null);
-    setSearch(NO_SEARCH);
-    setNoteHidden(false);
-    setError(null);
-  }, []);
   // one error line for both, so starting anything clears the last failure
-  const { exportStatus, exportLoading, startExport, downloadVault } = useVaultExport(projectIdFromUrl, setError);
-  const { currentProject, projectGraph, graphLoading, renameProject } = useProject(
-    projectIdFromUrl,
-    setError,
-    resetView,
-  );
+  const { exportStatus, exportLoading, startExport, downloadVault } = useVaultExport(projectId, setError);
+  const { currentProject, projectGraph, graphLoading, renameProject } = useProject(projectId, setError);
 
   // any selection empties the search field, so the graph never stays faded behind a note
   const openConcept = useCallback((id: string | null) => {
@@ -86,82 +74,78 @@ export default function ProjectDashboard({ crumbSlot, menuSlot }: ProjectDashboa
         </ErrorMessage>
       )}
 
-      {selectedProjectId && (
-        <div className="flex-1 flex min-w-0 min-h-0 relative">
-          {/* under the note on a phone, so out of tab order and out of a screen reader's reach there */}
-          <section
-            className={`flex-1 min-w-0 flex flex-col ${selectedNodeId && !noteHidden ? "max-md:invisible" : ""}`}
-          >
-            {projectGraph && (
-              <ProjectToolbar
-                graph={projectGraph}
-                search={search}
-                onSearch={setSearch}
-                onSelectNode={openConcept}
-                searchInputRef={searchInputRef}
-                fitButtonRef={fitButtonRef}
-                onFit={() => graphRef.current?.fit()}
-                exportStatus={exportStatus}
-                exportLoading={exportLoading}
-                onExport={startExport}
-                onDownload={downloadVault}
-              />
-            )}
-
-            {/* Graph Section - fills panel, explicit bounds for canvas */}
-            <div className="flex-1 min-h-0 relative w-full overflow-hidden">
-              {graphLoading ? (
-                <div className="w-full h-full flex items-center justify-center">
-                  <LoadingMessage>Loading the graph</LoadingMessage>
-                </div>
-              ) : projectGraph ? (
-                <KnowledgeGraph
-                  ref={graphRef}
-                  data={projectGraph}
-                  onNodeSelect={openConcept}
-                  selectedId={selectedNodeId}
-                  matchIds={search.query ? search.matches : null}
-                  focusNodeId={focusNodeId}
-                  onFocusComplete={clearFocusNodeId}
-                />
-              ) : (
-                <div className="w-full h-full flex items-center justify-center px-4">
-                  <ErrorMessage action="Try again" onAction={() => window.location.reload()}>
-                    Couldn't load this project's graph.
-                  </ErrorMessage>
-                </div>
-              )}
-
-              {selectedNodeId && noteHidden && (
-                <button
-                  ref={backButtonRef}
-                  onClick={() => {
-                    setNoteHidden(false);
-                    focusNext(() => noteRef.current?.querySelector("button"));
-                  }}
-                  className={`${BAR_BUTTON} md:hidden absolute bottom-4 left-1/2 -translate-x-1/2 max-w-[calc(100%-2rem)] bg-card`}
-                >
-                  <IconBook className="w-4 h-4 shrink-0 text-muted-foreground" stroke={1.75} />
-                  <span className="truncate">Back to {selectedNodeId}</span>
-                </button>
-              )}
-            </div>
-          </section>
-
-          {selectedNodeId && (
-            <NotePane
-              ref={noteRef}
-              projectId={selectedProjectId}
-              conceptId={selectedNodeId}
+      <div className="flex-1 flex min-w-0 min-h-0 relative">
+        {/* under the note on a phone, so out of tab order and out of a screen reader's reach there */}
+        <section className={`flex-1 min-w-0 flex flex-col ${selectedNodeId && !noteHidden ? "max-md:invisible" : ""}`}>
+          {projectGraph && (
+            <ProjectToolbar
               graph={projectGraph}
-              hidden={noteHidden}
-              onClose={closeNote}
-              onShowGraph={showGraph}
-              onNodeSelect={openConcept}
+              search={search}
+              onSearch={setSearch}
+              onSelectNode={openConcept}
+              searchInputRef={searchInputRef}
+              fitButtonRef={fitButtonRef}
+              onFit={() => graphRef.current?.fit()}
+              exportStatus={exportStatus}
+              exportLoading={exportLoading}
+              onExport={startExport}
+              onDownload={downloadVault}
             />
           )}
-        </div>
-      )}
+
+          {/* Graph Section - fills panel, explicit bounds for canvas */}
+          <div className="flex-1 min-h-0 relative w-full overflow-hidden">
+            {graphLoading ? (
+              <div className="w-full h-full flex items-center justify-center">
+                <LoadingMessage>Loading the graph</LoadingMessage>
+              </div>
+            ) : projectGraph ? (
+              <KnowledgeGraph
+                ref={graphRef}
+                data={projectGraph}
+                onNodeSelect={openConcept}
+                selectedId={selectedNodeId}
+                matchIds={search.query ? search.matches : null}
+                focusNodeId={focusNodeId}
+                onFocusComplete={clearFocusNodeId}
+              />
+            ) : (
+              <div className="w-full h-full flex items-center justify-center px-4">
+                <ErrorMessage action="Try again" onAction={() => window.location.reload()}>
+                  Couldn't load this project's graph.
+                </ErrorMessage>
+              </div>
+            )}
+
+            {selectedNodeId && noteHidden && (
+              <button
+                ref={backButtonRef}
+                onClick={() => {
+                  setNoteHidden(false);
+                  focusNext(() => noteRef.current?.querySelector("button"));
+                }}
+                className={`${BAR_BUTTON} md:hidden absolute bottom-4 left-1/2 -translate-x-1/2 max-w-[calc(100%-2rem)] bg-card`}
+              >
+                <IconBook className="w-4 h-4 shrink-0 text-muted-foreground" stroke={1.75} />
+                <span className="truncate">Back to {selectedNodeId}</span>
+              </button>
+            )}
+          </div>
+        </section>
+
+        {selectedNodeId && (
+          <NotePane
+            ref={noteRef}
+            projectId={projectId}
+            conceptId={selectedNodeId}
+            graph={projectGraph}
+            hidden={noteHidden}
+            onClose={closeNote}
+            onShowGraph={showGraph}
+            onNodeSelect={openConcept}
+          />
+        )}
+      </div>
 
       {crumbSlot &&
         currentProject &&
