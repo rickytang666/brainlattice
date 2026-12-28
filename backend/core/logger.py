@@ -80,12 +80,9 @@ class CloudJsonFormatter(logging.Formatter):
             return _traceback_without_messages(causes)
         return super().formatException(ei)
 
-class LowercaseColorFormatter(logging.Formatter):
-    """
-    custom formatter providing ansi colors in a clean, lowercase, emoji-free format, for local runs.
-    """
-    
-    # ansi escape codes
+class ColorFormatter(logging.Formatter):
+    """readable lines colored by level, for local runs"""
+
     GREY = "\x1b[38;20m"
     BLUE = "\x1b[34;20m"
     GREEN = "\x1b[32;20m"
@@ -107,24 +104,16 @@ class LowercaseColorFormatter(logging.Formatter):
         }
 
     def format(self, record):
-        # apply color based on original levelno
         formats = self.get_formats()
         log_fmt = formats.get(record.levelno, self.format_str)
         
-        formatter = logging.Formatter(log_fmt, datefmt="%H:%M:%S")
-        
-        # force result string to be lowercase
-        formatted = formatter.format(record)
-        return formatted.lower()
+        return logging.Formatter(log_fmt, datefmt="%H:%M:%S").format(record)
 
 def setup_logger():
-    """
-    configures the root logger: json on cloud run, the ansi lowercase formatter elsewhere.
-    call this once at application startup.
-    """
+    """configures the root logger: json on cloud run, colored lines elsewhere"""
     root_logger = logging.getLogger()
     
-    # clear existing handlers to avoid duplicates
+    # a handler that is already there would print every line a second time
     if root_logger.hasHandlers():
         root_logger.handlers.clear()
         
@@ -133,7 +122,7 @@ def setup_logger():
     console_handler = logging.StreamHandler(sys.stdout)
     # cloud run always sets K_SERVICE
     on_cloud_run = bool(os.getenv("K_SERVICE"))
-    console_handler.setFormatter(CloudJsonFormatter() if on_cloud_run else LowercaseColorFormatter())
+    console_handler.setFormatter(CloudJsonFormatter() if on_cloud_run else ColorFormatter())
     
     root_logger.addHandler(console_handler)
 
@@ -146,7 +135,6 @@ def setup_logger():
         # cloud run already logs every request
         logging.getLogger("uvicorn.access").setLevel(logging.WARNING)
     
-    # quiet down noisy third-party loggers
     logging.getLogger("urllib3").setLevel(logging.WARNING)
     logging.getLogger("httpx").setLevel(logging.WARNING)
     logging.getLogger("botocore").setLevel(logging.WARNING)

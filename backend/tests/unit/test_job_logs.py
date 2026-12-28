@@ -11,7 +11,7 @@ import time
 import openai
 import pytest
 
-from core.logger import CloudJsonFormatter, LowercaseColorFormatter
+from core.logger import CloudJsonFormatter, ColorFormatter
 from export_harness import client_error, harness, timeout  # noqa: F401 (harness is a fixture)
 from routers import worker
 from services import export_hold, export_processor, ingestion_processor, task_orchestrator
@@ -95,10 +95,10 @@ class TestFormat:
         assert entry["stack_trace"].startswith("Traceback (most recent call last):")
         assert entry["stack_trace"].endswith("KeyError: 'Neon_DB /tmp/ABC.pdf'")
 
-    def test_local_lines_stay_colored_and_leave_the_record_alone(self):
+    def test_local_lines_are_colored_and_leave_casing_and_the_record_alone(self):
         record = logging.LogRecord("services.x", logging.ERROR, "x.py", 1, "Job Failed", None, None)
-        line = LowercaseColorFormatter().format(record)
-        assert line.startswith(LowercaseColorFormatter.RED) and "| error   | services.x | job failed" in line
+        line = ColorFormatter().format(record)
+        assert line.startswith(ColorFormatter.RED) and "| ERROR   | services.x | Job Failed" in line
         assert record.levelname == "ERROR"
 
     def test_success_uses_a_severity_cloud_logging_knows(self, entries):
