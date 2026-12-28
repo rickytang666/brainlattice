@@ -35,7 +35,7 @@ export async function findUpdateNotice(currentVersion: string): Promise<string |
     if (isNewer(latestVersion, currentVersion)) {
       return `${chalk.dim('Update available:')} ${currentVersion} → ${accent(latestVersion)}. Run \`npm install -g brainlattice\` to get it.`;
     }
-  } catch (error) {
+  } catch {
     // a failed check, or a damaged cache file, must not get in the way of the command
   }
   return null;

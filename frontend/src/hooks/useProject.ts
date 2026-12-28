@@ -52,6 +52,7 @@ export function useProject(
     if (!isLoaded) return;
     onOpen();
     if (!projectId) {
+      // biome-ignore lint/nursery/useReactCompiler: leaving a project has to clear its graph
       setProjectGraph(null);
       setGraphLoading(false);
       return;

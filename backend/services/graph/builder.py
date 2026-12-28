@@ -1,5 +1,5 @@
 from collections import Counter
-from typing import List, Dict, Set
+from typing import List, Dict
 from schemas.graph import GraphData, GraphNode
 from services.graph.resolver import EntityResolver
 

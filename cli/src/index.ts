@@ -14,7 +14,7 @@ import { findUpdateNotice } from './utils/notifier.js';
 import { runShell } from './commands/shell.js';
 import { reportError } from './utils/terminal.js';
 
-import { createRequire } from 'module';
+import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
 const pkg = require('../package.json');

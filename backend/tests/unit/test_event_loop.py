@@ -57,7 +57,7 @@ def slowed(method):
     ],
     ids=lambda value: value if isinstance(value, str) else "",
 )
-def test_a_slow_ingest_step_does_not_block_requests(pipeline, monkeypatch, owner, step):  # noqa: F811
+def test_a_slow_ingest_step_does_not_block_requests(pipeline, monkeypatch, owner, step):
     _, jobs, run = pipeline
     monkeypatch.setattr(owner, step, slowed(getattr(owner, step)))
     real_run, stalls = asyncio.run, []

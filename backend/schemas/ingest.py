@@ -1,7 +1,6 @@
 from uuid import UUID
 
 from pydantic import BaseModel
-from typing import Optional
 
 class RequestUploadRequest(BaseModel):
     filename: str

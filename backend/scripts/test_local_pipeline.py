@@ -123,7 +123,7 @@ def run_test(
                         json.dump(graph_data, out, indent=2)
                     print(f"saved full graph json to {output_file}!")
                 elif output_file:
-                    print(f"\ncould not find project_id, saving graph preview instead...")
+                    print("\ncould not find project_id, saving graph preview instead...")
                     with open(output_file, "w") as out:
                         json.dump(result.get("graph_preview", {}), out, indent=2)
                     print(f"saved graph preview to {output_file}!")

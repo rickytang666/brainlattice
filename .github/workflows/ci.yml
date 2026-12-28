@@ -44,6 +44,7 @@ jobs:
           enable-cache: true
           cache-dependency-glob: backend/uv.lock
       - run: uv sync --frozen
+      - run: uv run ruff check .
       - run: uv run python -m pytest tests -q
 
   frontend:
@@ -80,6 +81,7 @@ jobs:
           cache: npm
           cache-dependency-path: cli/package-lock.json
       - run: npm ci
+      - run: npm run lint
       - run: npm run typecheck
       - run: npm test
       - run: npm run build

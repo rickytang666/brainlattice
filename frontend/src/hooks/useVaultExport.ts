@@ -105,6 +105,7 @@ export function useVaultExport(projectId: string | undefined, setError: (error: 
   // check export status on load
   useEffect(() => {
     if (!projectId) {
+      // biome-ignore lint/nursery/useReactCompiler: leaving a project has to clear its export status
       setExportStatus(null);
       return;
     }

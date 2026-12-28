@@ -9,7 +9,6 @@ from core.auth import is_anonymous_id
 from core.llm_key import LLMKey, require_llm_key
 from sqlalchemy import func
 from sqlalchemy.orm import Session
-from sqlalchemy.orm.attributes import flag_modified
 from db.session import get_db
 from db import models
 from schemas.project import UpdateTitleRequest, ProjectTransferRequest, ProjectTransferResponse

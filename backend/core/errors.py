@@ -4,7 +4,10 @@ import re
 import sys
 import time
 from dataclasses import dataclass
-from typing import Any, Iterator, Optional
+from typing import TYPE_CHECKING, Any, Iterator, Optional
+
+if TYPE_CHECKING:
+    from fastapi import HTTPException
 
 _PYDANTIC_AI_ERROR = "pydantic_ai.exceptions.ModelHTTPError"
 _GEMINI_ERROR = "google.genai.errors.APIError"

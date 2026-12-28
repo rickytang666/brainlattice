@@ -4,11 +4,11 @@ import re
 
 import fitz
 
+from core.errors import UNREADABLE_PDF_MESSAGE, UserFacingError
+
 # must run before the next import, which otherwise prints an ad for another package
 fitz.no_recommend_layout()
-import pymupdf4llm
-
-from core.errors import UNREADABLE_PDF_MESSAGE, UserFacingError
+import pymupdf4llm  # noqa: E402
 
 logger = logging.getLogger(__name__)
 

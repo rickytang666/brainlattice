@@ -8,7 +8,7 @@ it('prints an error a command did not catch, without a stack trace', async () =>
   damageConfig();
   const { argv } = process;
   process.argv = ['node', 'brainlattice', 'whoami'];
-  onTestFinished(() => void (process.argv = argv));
+  onTestFinished(() => { process.argv = argv; });
   const output = captureOutput();
   await import('../src/index.js');
   expect(output()).toContain('are damaged');
@@ -20,7 +20,7 @@ it('uses sentence case and correct names in all help text', async () => {
   const parse = vi.spyOn(Command.prototype, 'parseAsync').mockResolvedValue(new Command());
   const { argv } = process;
   process.argv = ['node', 'brainlattice', '--help'];
-  onTestFinished(() => void (process.argv = argv));
+  onTestFinished(() => { process.argv = argv; });
   await import('../src/index.js');
   const program = parse.mock.contexts[0] as Command;
   const texts = [program, ...program.commands].flatMap((command) => {

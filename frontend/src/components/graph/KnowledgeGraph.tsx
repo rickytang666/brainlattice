@@ -184,6 +184,7 @@ export default function KnowledgeGraph({
       if (spot < 0) lastSpots.current.delete(id);
     });
   }, []);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the extra values are what should trigger it
   useEffect(endLabelRests, [endLabelRests, selectedId, hoverId, matchIds]);
 
   const stateOf = (id: string): NodeState => {
