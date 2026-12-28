@@ -50,10 +50,11 @@ export function ProjectCrumb({ title, editing, onEditingChange, onRename }: Proj
 
   return (
     <div data-crumb className="flex items-center gap-2 min-w-0 flex-1 text-muted-foreground">
-      <Link to="/" className={`hover:text-foreground ${editing ? "max-sm:hidden" : ""}`}>
+      {/* a phone has no room for these, and the logo goes home too */}
+      <Link to="/" className="max-sm:hidden hover:text-foreground">
         Projects
       </Link>
-      <span aria-hidden className={editing ? "max-sm:hidden" : ""}>/</span>
+      <span aria-hidden className="max-sm:hidden">/</span>
       {editing ? (
         <RenameField
           title={title}

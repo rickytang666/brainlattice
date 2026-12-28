@@ -7,11 +7,12 @@ import { Logo } from "../Logo";
 interface NavbarProps {
   onOpenConfig: () => void;
   hasKey: boolean;
-  // a page fills this element with its own crumb
+  // a page fills these elements with its own crumb and menu button
   crumbSlotRef: (slot: HTMLDivElement | null) => void;
+  menuSlotRef: (slot: HTMLDivElement | null) => void;
 }
 
-export function Navbar({ onOpenConfig, hasKey, crumbSlotRef }: NavbarProps) {
+export function Navbar({ onOpenConfig, hasKey, crumbSlotRef, menuSlotRef }: NavbarProps) {
   const location = useLocation();
   const isLanding = location.pathname === "/";
 
@@ -40,6 +41,8 @@ export function Navbar({ onOpenConfig, hasKey, crumbSlotRef }: NavbarProps) {
           Star on GitHub
         </a>
 
+        {/* contents, so the row has no extra gap while this is empty */}
+        <div ref={menuSlotRef} className="contents" />
         <ThemeToggle />
 
         <button
