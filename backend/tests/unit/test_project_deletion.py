@@ -3,10 +3,11 @@ import asyncio
 import os
 import time
 import uuid
+from datetime import timedelta
 
 import pytest
 from fastapi import HTTPException
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, func, text
 from sqlalchemy.orm import Session
 
 from core.dependencies import UserContext
@@ -215,12 +216,22 @@ def test_a_dead_workers_project_can_be_deleted(db, storage):
 def test_the_hold_outlives_a_storage_call_longer_than_it(engine, db, storage, monkeypatch):
     project_id = add_project(db, storage)
     monkeypatch.setattr(export_hold, "RENEW_SECONDS", 0.01)
-    monkeypatch.setattr(export_hold, "HOLD_SECONDS", 0.2)
+    monkeypatch.setattr(export_hold, "HOLD_SECONDS", 0.1)
     monkeypatch.setattr(export_hold, "SessionLocal", lambda: Session(engine))
     attempts = []
 
+    def renewed_for_long():
+        with Session(engine) as other:
+            lasting = models.Project.export_hold_until > func.now() + timedelta(seconds=30)
+            return other.query(models.Project).filter(lasting).count() == 1
+
     def slow_delete(key):
-        time.sleep(0.5)
+        time.sleep(0.15)
+        # the first hold is over; renewals now last long enough that one running late can't lose the hold
+        monkeypatch.setattr(export_hold, "HOLD_SECONDS", 60)
+        give_up_at = time.monotonic() + 30
+        while not renewed_for_long() and time.monotonic() < give_up_at:
+            time.sleep(0.01)
         with Session(engine) as other:
             attempts.append(export_hold.acquire(other, project_id))
 
