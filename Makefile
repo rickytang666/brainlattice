@@ -23,8 +23,7 @@ test:
 
 # backend/.env can hold a real database, so the tests always get an address that can't connect
 test-backend:
-	cd backend && DATABASE_URL=postgresql://nobody:x@127.0.0.1:1/none uv run python -m pytest tests -q
-	@[ -n "$$MIGRATE_TEST_DATABASE_URL" ] || echo "NOT RUN: the tests that need Postgres. Set MIGRATE_TEST_DATABASE_URL to a throwaway database to run them."
+	cd backend && DATABASE_URL=postgresql://nobody:x@127.0.0.1:1/none scripts/with_postgres.sh uv run python -m pytest tests -q
 
 test-cli: cli/node_modules
 	cd cli && npm test
@@ -39,7 +38,7 @@ build-frontend: frontend/node_modules
 build-cli: cli/node_modules
 	cd cli && npm run build
 
-# run before a push; CI adds React Doctor and the tests that need Postgres
+# run before a push; CI adds React Doctor
 .PHONY: ci
 ci: check test build
 

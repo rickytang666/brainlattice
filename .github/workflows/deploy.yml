@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - "backend/**"
+      - "!backend/tests/**"
+      - "!backend/README.md"
   workflow_dispatch:
 
 permissions:
@@ -32,6 +34,21 @@ jobs:
       run:
         shell: bash
         working-directory: backend
+    services:
+      # throwaway db for the tests; the migrations below never use it
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v7
 
@@ -56,10 +73,10 @@ jobs:
           enable-cache: true
           cache-dependency-glob: backend/uv.lock
       - run: uv sync --frozen
-      - name: unit tests
+      - name: tests
         env:
-          DATABASE_URL: postgresql://unused@localhost/unused
-        run: uv run python -m pytest tests -q
+          MIGRATE_TEST_DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+        run: make -C .. test-backend
 
       - uses: google-github-actions/auth@v3
         with:
