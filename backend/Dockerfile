@@ -21,6 +21,9 @@ RUN python -c "import sys; sys.path.insert(0, '/tmp/bake'); import embedding_ser
 ENV HF_HUB_OFFLINE=1 \
     PRELOAD_EMBEDDING_MODEL=1
 
+# compiling a huge file freezes every request, even off the event loop; doing it for all packages would add 50 MB to the image
+RUN find .venv/lib -name "*.py" -size +200k ! -path "*/tests/*" | python -m compileall -q -i -
+
 COPY . /app/
 
 # cloud run supplies PORT; one worker because the pipeline is already async
