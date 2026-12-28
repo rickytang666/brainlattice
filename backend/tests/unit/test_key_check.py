@@ -1,10 +1,9 @@
 """a key its provider rejects stops an ingest before a project or job exists; a check that can't finish does not."""
 import asyncio
-import io
 
 import httpx
 import pytest
-from fastapi import HTTPException, UploadFile
+from fastapi import HTTPException
 
 from core.dependencies import UserContext
 from core.errors import UserFacingError
@@ -94,22 +93,12 @@ def finalize_upload(context):
     return ingest.finalize_upload(background_tasks=None, request=request, context=context)
 
 
-def upload(context):
-    file = UploadFile(io.BytesIO(b"%PDF"), filename="a.pdf")
-    return ingest.upload_file(background_tasks=None, file=file, context=context)
-
-
-def retry(context):
-    return ingest.retry_ingest("job_1", background_tasks=None, context=context)
-
-
-@pytest.mark.parametrize("route", [request_upload, finalize_upload, upload, retry])
+@pytest.mark.parametrize("route", [request_upload, finalize_upload])
 @pytest.mark.parametrize(
     "llm,message", [(LLMKey("anthropic", KEY), "anthropic rejected this api key"), (None, "api key is required")]
 )
 def test_every_ingest_route_stops_before_creating_anything(provider_api, monkeypatch, route, llm, message):
     provider_api(401)
-    monkeypatch.setattr(ingest, "_get_owned_job", lambda *_: {})
 
     class Orchestrator:
         def __getattr__(self, name):

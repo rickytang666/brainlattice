@@ -9,9 +9,7 @@ from fastapi import HTTPException
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session
 
-import core.logger  # noqa: F401  registers logger.success, which the upload calls
 from core.dependencies import UserContext
-from core.llm_key import LLMKey
 from db import models
 from routers import project as project_routes
 from services import export_hold, project_deletion, task_orchestrator
@@ -31,9 +29,6 @@ class FakeStorage:
     def __init__(self, keys=()):
         self.keys = set(keys)
         self.error = None
-
-    def upload_file(self, content, key):
-        self.keys.add(key)
 
     def get_upload_url(self, key):
         return f"https://storage.invalid/{key}"
@@ -121,26 +116,12 @@ def test_finds_the_pdf_wherever_its_key_was_recorded(db, storage, where):
     assert storage.keys == set()
 
 
-@pytest.mark.parametrize("start", ["request", "direct"])
-def test_a_new_upload_records_its_key_on_the_project(engine, db, storage, monkeypatch, start):
+def test_a_new_upload_records_its_key_on_the_project(engine, db, storage, monkeypatch):
     monkeypatch.setattr("db.session.SessionLocal", lambda: Session(engine))
     monkeypatch.setattr(task_orchestrator, "get_storage_service", lambda: storage)
 
-    class NoJobs:
-        def create_job(self, **_):
-            raise RuntimeError("jobs unavailable")
-
-    monkeypatch.setattr(task_orchestrator, "get_job_service", NoJobs)
-    monkeypatch.setattr(task_orchestrator, "get_queue_service", lambda: None)
-    orchestrator = task_orchestrator.TaskOrchestrator()
-
-    if start == "request":
-        key = asyncio.run(orchestrator.request_ingestion("bio.pdf", user_id=USER))["s3_key"]
-        storage.keys.add(key)
-    else:
-        with pytest.raises(RuntimeError):
-            asyncio.run(orchestrator.init_ingestion("bio.pdf", b"%PDF", LLMKey("anthropic", "k"), user_id=USER))
-    assert len(storage.keys) == 1
+    key = asyncio.run(task_orchestrator.TaskOrchestrator().request_ingestion("bio.pdf", user_id=USER))["s3_key"]
+    storage.keys.add(key)
 
     project = db.query(models.Project).one()
     project.status = "failed"

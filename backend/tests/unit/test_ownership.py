@@ -1,4 +1,4 @@
-"""who may read, retry, or claim another caller's jobs and projects."""
+"""who may read, finalize, or claim another caller's jobs and projects."""
 import asyncio
 import uuid
 
@@ -29,9 +29,6 @@ class FakeJobs:
 
     def create_job(self, job_id, job_type, metadata=None):
         self.jobs[job_id] = {"id": job_id, "type": job_type, "metadata": dict(metadata or {})}
-
-    def update_progress(self, job_id, status, progress=None, details=None):
-        self.jobs[job_id]["status"] = status
 
 
 class FakeQueue:
@@ -79,32 +76,6 @@ class TestJobStatus:
         with pytest.raises(HTTPException) as exc:
             asyncio.run(ingest.get_status("nope", context=ctx(OWNER)))
         assert exc.value.status_code == 404
-
-
-class TestJobRetry:
-    def test_other_user_cannot_retry(self, jobs, monkeypatch):
-        def fail_if_called():
-            raise AssertionError("orchestrator must not run for a non-owner")
-
-        monkeypatch.setattr(task_orchestrator, "TaskOrchestrator", fail_if_called)
-        with pytest.raises(HTTPException) as exc:
-            asyncio.run(ingest.retry_ingest("job_1", background_tasks=None, context=ctx(OTHER)))
-        assert exc.value.status_code == 404
-        assert jobs.jobs["job_1"]["metadata"]["user_id"] == OWNER
-
-    def test_retry_stores_no_keys_and_queues_them(self, jobs, monkeypatch):
-        queue = FakeQueue()
-        monkeypatch.setattr(task_orchestrator, "get_storage_service", lambda: None)
-        monkeypatch.setattr(task_orchestrator, "get_job_service", lambda: jobs)
-        monkeypatch.setattr(task_orchestrator, "get_queue_service", lambda: queue)
-        monkeypatch.setattr(task_orchestrator.settings, "WORKER_PUBLIC_URL", "https://worker.invalid")
-
-        response = asyncio.run(ingest.retry_ingest("job_1", background_tasks=None, context=ctx(OWNER, llm=LLM)))
-
-        assert not set(BYOK_FIELDS) & set(jobs.jobs["job_1"]["metadata"])
-        assert LLM.api_key not in str(jobs.jobs) + str(response)
-        assert queue.payloads[0]["llm_provider"] == "anthropic"
-        assert queue.payloads[0]["llm_api_key"] == LLM.api_key
 
 
 class FakeQuery:
@@ -207,8 +178,10 @@ class TestFinalizeUpload:
     def orchestrator(self, jobs, monkeypatch):
         monkeypatch.setattr(task_orchestrator, "get_storage_service", lambda: None)
         monkeypatch.setattr(task_orchestrator, "get_job_service", lambda: jobs)
-        monkeypatch.setattr(task_orchestrator, "get_queue_service", lambda: FakeQueue())
+        queue = FakeQueue()
+        monkeypatch.setattr(task_orchestrator, "get_queue_service", lambda: queue)
         monkeypatch.setattr(task_orchestrator.settings, "WORKER_PUBLIC_URL", "https://worker.invalid")
+        return queue
 
     def finalize(self, monkeypatch, project, caller):
         monkeypatch.setattr("db.session.SessionLocal", lambda: FakeProjectDb(project))
@@ -221,6 +194,8 @@ class TestFinalizeUpload:
         result = self.finalize(monkeypatch, owned, ctx(OWNER, llm=LLM))
         assert result["job_id"] in jobs.jobs
         assert LLM.api_key not in str(jobs.jobs) + str(owned.project_metadata) + str(result)
+        assert orchestrator.payloads[0]["llm_provider"] == "anthropic"
+        assert orchestrator.payloads[0]["llm_api_key"] == LLM.api_key
 
     def test_a_key_from_another_upload_is_rejected(self, orchestrator, jobs, monkeypatch):
         owned = Project(OWNER)

@@ -17,7 +17,7 @@ from core.dependencies import UserContext, get_user_context
 from db import models
 from db.session import get_db
 from services import export_hold, job_service, stuck_jobs, task_orchestrator
-from services.job_service import LocalJobService, PostgresJobService
+from services.job_service import PostgresJobService
 from services.stuck_jobs import EXPORT_STOPPED_MESSAGE, INGEST_STOPPED_MESSAGE, fail_stuck_jobs
 from services.task_orchestrator import TaskOrchestrator
 from test_job_logs import entries  # noqa: F401 (a fixture)
@@ -280,7 +280,7 @@ class TestBackgroundCheck:
         monkeypatch.setitem(
             main.app.dependency_overrides, get_user_context, lambda: UserContext(user_id="u", is_anonymous=False)
         )
-        monkeypatch.setattr("routers.ingest.get_job_service", LocalJobService)
+        monkeypatch.setattr(PostgresJobService, "get_job", lambda self, job_id: None)
 
         client = TestClient(main.app)
         started = time.monotonic()

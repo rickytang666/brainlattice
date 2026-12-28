@@ -1,7 +1,5 @@
-import logging
-
-from fastapi import APIRouter, UploadFile, File, HTTPException, Depends, BackgroundTasks
-from core.errors import UserFacingError, to_http_error
+from fastapi import APIRouter, HTTPException, Depends, BackgroundTasks
+from core.errors import to_http_error
 from core.auth import BYOK_FIELDS
 from core.dependencies import get_user_context, UserContext
 from services import stuck_jobs
@@ -11,7 +9,6 @@ from services.llm.key_check import check_llm_key
 from core.config import get_settings
 from schemas.ingest import AbandonUploadRequest, FinalizeUploadRequest, RequestUploadRequest
 
-logger = logging.getLogger(__name__)
 router = APIRouter()
 settings = get_settings()
 
@@ -76,42 +73,6 @@ def abandon_upload(
     except Exception as e:
         raise to_http_error(e, "abandon upload")
 
-@router.post("/ingest/upload")
-async def upload_file(
-    background_tasks: BackgroundTasks,
-    file: UploadFile = File(...),
-    context: UserContext = Depends(get_user_context)
-):
-    """
-    uploads file to r2, creates a job, and dispatches it to the worker
-    """
-    try:
-        from services.task_orchestrator import TaskOrchestrator
-        orchestrator = TaskOrchestrator()
-        
-        content = await file.read()
-        
-        MAX_FILE_SIZE = 25 * 1024 * 1024
-        if len(content) > MAX_FILE_SIZE:
-            raise HTTPException(
-                status_code=400, 
-                detail="file too large. please split pdfs over 25mb to prevent processing timeouts."
-            )
-
-        llm = await check_llm_key(context.llm)
-        result = await orchestrator.init_ingestion(
-            file.filename, 
-            content, 
-            background_tasks=background_tasks,
-            user_id=context.user_id,
-            llm=llm
-        )
-        
-        return result
-        
-    except Exception as e:
-        raise to_http_error(e, "ingest")
-
 def _get_owned_job(job_id: str, user_id: str) -> dict:
     job = get_job_service().get_job(job_id)
     # 404 rather than 403 for a non-owner: don't confirm the job exists
@@ -132,32 +93,3 @@ async def get_status(
     # strip keys left on jobs created before they stopped being stored
     safe_metadata = {k: v for k, v in metadata.items() if k not in BYOK_FIELDS}
     return {**job, "metadata": safe_metadata}
-
-@router.post("/ingest/retry/{job_id}")
-async def retry_ingest(
-    job_id: str, 
-    background_tasks: BackgroundTasks,
-    context: UserContext = Depends(get_user_context)
-):
-    """manually retry a failed ingestion job using its ID"""
-    # retry rewrites the job's user_id to the caller, so it must check ownership first
-    _get_owned_job(job_id, context.user_id)
-    try:
-        llm = await check_llm_key(context.llm)
-        from services.task_orchestrator import TaskOrchestrator
-        orchestrator = TaskOrchestrator()
-        result = await orchestrator.retry_ingestion(
-            job_id, 
-            background_tasks=background_tasks,
-            user_id=context.user_id,
-            llm=llm
-        )
-        return result
-    except ValueError as e:
-        # missing job is 404; anything else (e.g. absent api keys) is a bad request
-        status = 404 if "not found" in str(e).lower() else 400
-        if not isinstance(e, UserFacingError):
-            logger.warning(f"retry of job {job_id} returned {status}", exc_info=True)
-        raise HTTPException(status_code=status, detail=str(e))
-    except Exception as e:
-        raise to_http_error(e, "retry")

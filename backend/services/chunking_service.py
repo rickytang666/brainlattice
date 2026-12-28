@@ -43,9 +43,8 @@ class Chunk:
 class RecursiveMarkdownSplitter:
     """recursive markdown splitter respecting headers and structure"""
     
-    def __init__(self, chunk_size: int = 1000, chunk_overlap: int = 200):
+    def __init__(self, chunk_size: int = 1000):
         self.chunk_size = chunk_size
-        self.chunk_overlap = chunk_overlap
 
     def split_text(self, text: str) -> List[Chunk]:
         """split text into chunks preserving hierarchy"""

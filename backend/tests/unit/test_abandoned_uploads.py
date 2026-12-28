@@ -79,12 +79,6 @@ def test_a_finalized_upload_is_left_alone(db, storage):  # noqa: F811
     assert status(db, project_id) == "processing"
 
 
-def test_a_direct_upload_is_left_alone(db, storage):  # noqa: F811
-    project_id = add_project(db, storage, job_key=upload_key(), status="processing", job_status="pending")
-    abandon(project_id)
-    assert status(db, project_id) == "processing"
-
-
 def test_a_finalize_that_arrives_late_still_processes_the_file(db, storage):  # noqa: F811
     key = upload_key()
     project_id = add_project(db, storage, metadata={"s3_key": key}, status="processing")

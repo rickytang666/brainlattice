@@ -31,7 +31,6 @@ class EmbeddingService:
     """embeds text on the server with a local model, so no provider key is involved"""
 
     model_name = MODEL_NAME
-    dimensions = DIMENSIONS
 
     def get_embeddings(self, texts: List[str]) -> List[List[float]]:
         if not texts:

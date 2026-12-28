@@ -1,6 +1,5 @@
 """client mistakes get a 4xx the caller can act on; server faults never echo exception text."""
 import asyncio
-import io
 import json
 import uuid
 
@@ -9,15 +8,14 @@ import openai
 import pydantic
 import pytest
 from botocore.exceptions import ClientError as BotoClientError
-from fastapi import HTTPException, UploadFile
+from fastapi import HTTPException
 from sqlalchemy.exc import DataError
 
 from core.dependencies import UserContext
 from core.errors import UserFacingError, to_http_error
 from core.llm_key import LLMKey
 from db import models
-from routers import export, ingest, project
-from services import task_orchestrator
+from routers import export, project
 from services.llm import note_service
 
 REQUEST = httpx.Request("POST", "https://openrouter.ai/api/v1/chat/completions")
@@ -150,14 +148,6 @@ class TestRoutes:
         with pytest.raises(HTTPException) as exc:
             asyncio.run(project.get_project_graph(str(uuid.uuid4()), db=FakeDB({}), context=ctx()))
         assert exc.value.status_code == 404
-
-    def test_oversized_upload_is_400(self, monkeypatch):
-        monkeypatch.setattr(task_orchestrator, "TaskOrchestrator", lambda: object())
-        upload = UploadFile(file=io.BytesIO(b"x" * (25 * 1024 * 1024 + 1)), filename="big.pdf")
-        with pytest.raises(HTTPException) as exc:
-            asyncio.run(ingest.upload_file(background_tasks=None, file=upload, context=ctx()))
-        assert exc.value.status_code == 400
-        assert "too large" in exc.value.detail
 
     def test_rejected_provider_key_on_note_is_400(self, monkeypatch):
         class RejectingNotes:

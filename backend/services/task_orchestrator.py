@@ -7,7 +7,6 @@ from typing import Dict, Any, Optional, Set
 from services.storage_service import get_storage_service
 from services.job_service import get_job_service
 from services.queue_service import get_queue_service
-from core.auth import BYOK_FIELDS
 from core.config import get_settings
 from core.errors import QUEUE_FAILED_MESSAGE, UserFacingError
 from core.llm_key import LLMKey
@@ -23,14 +22,13 @@ class ProjectNotFound(Exception):
 _local_tasks: Set[asyncio.Task] = set()
 
 
-def _ingest_payload(job_id, project_id, file_key, user_id, llm: LLMKey) -> Dict[str, Any]:
+def _ingest_payload(job_id, project_id, file_key, llm: LLMKey) -> Dict[str, Any]:
     return {
         "job_id": job_id,
         # only for the worker's logs; the job's metadata decides which project is ingested
         "project_id": project_id,
         "file_key": file_key,
         "action": "ingest",
-        "user_id": user_id,
         **llm.payload_fields(),
     }
 
@@ -51,7 +49,7 @@ async def _run_local(payload: Dict[str, Any]):
 class TaskOrchestrator:
     """
     handles high-level api ingestion and task dispatching:
-    upload to r2 -> create job -> publish task to the queue
+    sign an upload link -> create job -> publish task to the queue
     """
 
     def __init__(self):
@@ -97,7 +95,7 @@ class TaskOrchestrator:
             if not self.jobs.fail_if_pending(job_id, QUEUE_FAILED_MESSAGE):
                 return
             with SessionLocal() as db:
-                # a retried project can already be complete, and its graph is still good
+                # a project finalized twice can already be complete, and its graph is still good
                 db.query(models.Project).filter(
                     models.Project.id == project_id, models.Project.status == "processing"
                 ).update({"status": "failed"})
@@ -208,7 +206,6 @@ class TaskOrchestrator:
             job_id=job_id,
             project_id=project_id,
             file_key=s3_key,
-            user_id=user_id,
             llm=llm,
         )
         
@@ -228,141 +225,12 @@ class TaskOrchestrator:
             owned = db.query(models.Project).filter(models.Project.id == project_id, models.Project.user_id == user_id)
             if owned.first() is None:
                 raise ProjectNotFound(project_id)
-            # the client can lose the reply to a finalize that worked, and then the project has a job
-            has_job = db.query(models.Job.id).filter(models.Job.job_metadata["project_id"].astext == project_id).exists()
             owned.filter(
                 models.Project.status == "processing",
-                # finalize saves the id before the job itself, and a direct upload saves only the job
+                # the client can lose the reply to a finalize that worked, and then the project has a job
                 models.Project.project_metadata["job_id"].astext.is_(None),
-                ~has_job,
             ).update({"status": "failed"}, synchronize_session=False)
             db.commit()
-
-    async def init_ingestion(
-        self, 
-        filename: str, 
-        content: bytes, 
-        llm: LLMKey,
-        project_id: Optional[str] = None, 
-        background_tasks: Optional[Any] = None,
-        user_id: Optional[str] = None,
-    ) -> Dict[str, Any]:
-        """
-        initializes ingestion process for a new file
-        returns job details
-        """
-        file_id = str(uuid.uuid4())
-        ext = os.path.splitext(filename)[1]
-        s3_key = f"uploads/{file_id}{ext}"
-
-        # create postgres project if not provided
-        if not project_id:
-            from db.session import SessionLocal
-            from db import models
-            db = SessionLocal()
-            try:
-                new_proj = models.Project(
-                    title=filename, 
-                    status="processing",
-                    user_id=user_id,
-                    project_metadata={"s3_key": s3_key},
-                )
-                db.add(new_proj)
-                db.flush()
-                project_id = str(new_proj.id)
-                db.commit()
-            except Exception as e:
-                db.rollback()
-                raise e
-            finally:
-                db.close()
-        
-        # upload to r2
-        logger.info(f"uploading the pdf of project {project_id}")
-        self.storage.upload_file(content, s3_key)
-        logger.success(f"uploaded the pdf of project {project_id}")
-        
-        # create job record
-        job_id = str(uuid.uuid4())
-        # byok keys never enter job state (see finalize_ingestion)
-        metadata = {
-            "filename": filename, 
-            "file_id": file_id, 
-            "s3_key": s3_key,
-            "project_id": project_id,
-            "user_id": user_id,
-        }
-        
-        self.jobs.create_job(
-            job_id=job_id,
-            job_type="ingest_pdf",
-            metadata=metadata
-        )
-        
-        msg_id = self._dispatch_ingest(
-            background_tasks,
-            job_id=job_id,
-            project_id=project_id,
-            file_key=s3_key,
-            user_id=user_id,
-            llm=llm,
-        )
-        
-        return {
-            "status": "queued",
-            "job_id": job_id,
-            "msg_id": msg_id,
-            "filename": filename
-        }
-
-    async def retry_ingestion(
-        self, 
-        job_id: str, 
-        llm: LLMKey,
-        background_tasks: Optional[Any] = None,
-        user_id: Optional[str] = None,
-    ) -> Dict[str, Any]:
-        """
-        re-triggers ingestion for an existing job ID
-        looks up the stored job and re-publishes it to the worker
-        """
-        job = self.jobs.get_job(job_id)
-        if not job:
-            raise ValueError(f"job {job_id} not found")
-        
-        metadata = job.get("metadata", {})
-        s3_key = metadata.get("s3_key")
-        filename = metadata.get("filename", "unknown.pdf")
-        
-        if not s3_key:
-            raise ValueError(f"missing s3_key in job {job_id} metadata")
-
-        if user_id:
-            metadata["user_id"] = user_id
-        # scrub keys left by jobs created before they stopped being stored
-        for field in BYOK_FIELDS:
-            metadata.pop(field, None)
-
-        self.jobs.create_job(job_id=job_id, job_type="ingest_pdf", metadata=metadata)
-
-        # reset job status
-        self.jobs.update_progress(job_id, "pending", 0)
-        
-        msg_id = self._dispatch_ingest(
-            background_tasks,
-            job_id=job_id,
-            project_id=metadata.get("project_id"),
-            file_key=s3_key,
-            user_id=metadata.get("user_id"),
-            llm=llm,
-        )
-        
-        return {
-            "status": "re-queued",
-            "job_id": job_id,
-            "msg_id": msg_id,
-            "filename": filename
-        }
 
     async def trigger_export(
         self, 

@@ -21,6 +21,13 @@ load_dotenv(_env_path)
 
 BASE_URL = "http://localhost:8000/api"
 
+def _read_reply(res):
+    if not res.ok:
+        print(f"error: the backend answered {res.status_code}: {res.text}")
+        sys.exit(1)
+    return res.json()
+
+
 def run_test(
     pdf_path: str,
     provider: str = None,
@@ -44,18 +51,19 @@ def run_test(
         "X-LLM-API-Key": api_key,
     }
 
-    with open(path, "rb") as f:
-        files = {"file": (path.name, f, "application/pdf")}
-        try:
-            res = requests.post(f"{BASE_URL}/ingest/upload", files=files, headers=headers)
-            if res.status_code == 422:
-                print(f"validation error: {res.text}")
-            res.raise_for_status()
-        except requests.exceptions.ConnectionError:
-            print("error: is the backend running? run `uvicorn main:app` in another terminal.")
-            sys.exit(1)
+    try:
+        requested = requests.post(f"{BASE_URL}/ingest/request-upload", json={"filename": path.name}, headers=headers)
+    except requests.exceptions.ConnectionError:
+        print("error: is the backend running? run `uvicorn main:app` in another terminal.")
+        sys.exit(1)
+    upload = _read_reply(requested)
 
-    data = res.json()
+    # no api headers here: the link goes to storage, which must not see the key
+    stored = requests.put(upload["upload_url"], data=path.read_bytes(), headers={"Content-Type": "application/pdf"})
+    stored.raise_for_status()
+
+    finalize = {name: upload[name] for name in ("project_id", "s3_key", "filename")}
+    data = _read_reply(requests.post(f"{BASE_URL}/ingest/finalize-upload", json=finalize, headers=headers))
     job_id = data.get("job_id")
     
     if not job_id:

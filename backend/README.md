@@ -30,7 +30,6 @@ Run these from `backend/` with `uv run python`.
 | `scripts/test_local_pipeline.py` | Send a PDF to a local backend and save the graph    |
 | `scripts/parse_pdf.py`           | Extract Markdown from a PDF, without an LLM         |
 | `scripts/reembed_chunks.py`      | Re-embed chunks written by an older embedding model |
-| `scripts/clear_gemini_caches.py` | Delete leftover Gemini context caches               |
 
 - `migrate.py` uses `MIGRATION_DATABASE_URL` if set, otherwise `DATABASE_URL`. Use a direct connection string, not a pooled one. Add `--list-pending` to preview.
 - `test_local_pipeline.py` needs `LLM_PROVIDER` (`anthropic`, `openai`, `gemini` or `openrouter`) and `LLM_API_KEY` in `backend/.env`.
@@ -42,7 +41,7 @@ The backend runs on Cloud Run from the `Dockerfile`, with Cloud Tasks as the job
 | Variable                                                                   | Value                                                                       |
 | -------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
 | `DATABASE_URL`                                                             | Pooled Postgres connection string, starting with `postgresql://`            |
-| `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_S3_API_URL`   | R2 bucket and API token                                                     |
+| `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_S3_API_URL`   | R2 bucket and API token. The service won't start without all four           |
 | `CLERK_JWKS_URL`                                                           | Clerk's JWKS URL. The service won't start without it or `CLERK_ISSUER`      |
 | `CORS_ALLOW_ORIGINS`                                                       | Frontend origins, separated by commas                                       |
 | `GCP_PROJECT_ID`, `CLOUD_TASKS_QUEUE`, `CLOUD_TASKS_LOCATION`              | The job queue                                                               |

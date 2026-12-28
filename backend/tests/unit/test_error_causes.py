@@ -16,12 +16,10 @@ from pydantic_ai.exceptions import ModelHTTPError, UnexpectedModelBehavior
 from sqlalchemy.exc import DataError, OperationalError
 from tenacity import wait_none
 
-import db.session
 from core import auth
 from core.errors import UserFacingError, to_http_error
 from core.logger import log_job_failed
-from db import models
-from export_harness import PROJECT_ID, FakeDB, harness, run_until_done  # noqa: F401 (harness is a fixture)
+from export_harness import harness, run_until_done  # noqa: F401 (harness is a fixture)
 from routers import worker
 from schemas.graph import GraphData, GraphNode
 from services import ingestion_processor
@@ -31,7 +29,14 @@ from services.llm.seed_extractor import SeedExtractor
 from test_http_errors import provider_error
 from test_ingest_retry_chunks import pipeline  # noqa: F401 (fixture)
 from test_job_logs import entries  # noqa: F401 (fixture)
-from test_task_dispatch import LLM, FakeQueue, configure, jobs  # noqa: F401 (configure and jobs are fixtures)
+from test_task_dispatch import (  # noqa: F401 (configure, jobs and owned_project are fixtures)
+    LLM,
+    FakeQueue,
+    configure,
+    finalize,
+    jobs,
+    owned_project,
+)
 
 SECRET = "sentence-from-the-pdf"
 
@@ -139,32 +144,12 @@ class TestAIStepErrors:
 
 
 class TestQueueing:
-    @pytest.fixture
-    def project(self, monkeypatch):
-        project = models.Project(id=PROJECT_ID, user_id="u", status="processing", project_metadata={})
-
-        class Session(FakeDB):
-            get = lambda self, model, key: project  # noqa: E731
-            __enter__ = lambda self: self  # noqa: E731
-            __exit__ = lambda self, *args: None  # noqa: E731
-
-        monkeypatch.setattr(db.session, "SessionLocal", lambda: Session(project, []))
-        return project
-
-    def start(self, orchestrator, how):
-        if how == "init":
-            return orchestrator.init_ingestion("notes.pdf", b"%PDF", project_id=str(PROJECT_ID), user_id="u", llm=LLM)
-        if how == "finalize":
-            return orchestrator.finalize_ingestion(str(PROJECT_ID), "uploads/a.pdf", "notes.pdf", LLM, user_id="u")
-        return orchestrator.retry_ingestion("job_1", user_id="u", llm=LLM)
-
-    @pytest.mark.parametrize("how", ["init", "finalize", "retry"])
-    def test_a_queued_job_leaves_one_line_with_ids_and_no_filename(self, configure, jobs, project, entries, how):
-        asyncio.run(self.start(configure(FakeQueue()), how))
+    def test_a_queued_job_leaves_one_line_with_ids_and_no_filename(self, configure, owned_project, entries):
+        asyncio.run(finalize(configure(FakeQueue())))
         (line,) = messages(entries, "queued")
         assert "project" in line and "job" in line
-        assert "notes.pdf" not in str(entries())
-        assert project.status == "processing"
+        assert "a.pdf" not in str(entries())
+        assert owned_project.status == "processing"
 
 
 class TestJobEndings:
