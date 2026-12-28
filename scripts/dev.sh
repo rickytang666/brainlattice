@@ -68,7 +68,9 @@ web_pid=
 api_pid=
 owns_containers=
 cleanup() {
-  trap '' INT TERM HUP
+  # with the terminal closed, printing fails, and that must not end the cleanup early
+  set +e
+  trap '' INT TERM HUP PIPE
   [ -z "$api_pid" ] || stop "$api_pid"
   if [ -n "$owns_containers" ]; then
     echo "Stopping, and deleting the local data" >&2
@@ -80,10 +82,15 @@ cleanup() {
   rm -rf "/tmp/brainlattice-dev.${run_dir##*.}"
 }
 
-# the whole process group, which also holds the server's reloaded child
+# the whole process group, which also holds the server's reloaded child, and only returns once it is gone
 stop() {
-  kill -TERM -- "-$1" 2>/dev/null || true
-  wait "$1" 2>/dev/null || true
+  local tries=0
+  kill -TERM -- "-$1" 2>/dev/null
+  while kill -0 -- "-$1" 2>/dev/null && [ "$tries" -lt 40 ]; do
+    tries=$((tries + 1))
+    sleep 0.1
+  done
+  kill -KILL -- "-$1" 2>/dev/null
 }
 
 add_samples() {
@@ -112,7 +119,7 @@ run_dev() {
   [ -x "$python" ] && [ -d "$root/frontend/node_modules" ] || fail "Packages are missing, run: make setup"
   local port
   for port in $web_port $api_port; do
-    port_is_free "$port" || fail "Port $port is taken, maybe by make dev in another checkout. Stop that first."
+    port_is_free "$port" || fail "Port $port is taken, maybe by make dev in another checkout. Stop that first. To see what uses it: lsof -i :$port"
   done
   check_docker
 
@@ -121,13 +128,15 @@ run_dev() {
   trap cleanup EXIT
   trap 'exit 130' INT
   trap 'exit 143' TERM HUP
-  # gives each background job its own process group, so Ctrl+C can't stop the website before cleanup is done with Docker
-  set -m
 
   # before Docker: whoever holds the website's port owns the containers, so a second start can't delete them
+  # set -m gives a job its own process group, so Ctrl+C can't stop the website before cleanup is done with Docker
+  # it is off again right after, since later commands would take the terminal from a shell that ran make dev &
+  set -m
   (cd "$root/frontend" && clean_env VITE_API_BASE_URL="$api_url" DEV_USER_ID="$user_id" DEV_READY_FILE="$run_dir/ready" \
     node_modules/.bin/vite --config vite.dev.config.ts --clearScreen false) </dev/null &
   web_pid=$!
+  set +m
   until [ -e "$run_dir/ready" ]; do
     kill -0 "$web_pid" 2>/dev/null || fail "The website didn't start. If port $web_port is taken, stop what uses it."
     sleep 0.2
@@ -144,14 +153,22 @@ run_dev() {
   (cd "$run_dir/empty" && clean_env DATABASE_URL="$database_url" "$python" "$root/backend/scripts/migrate.py" --no-baseline)
   add_samples
 
+  set -m
   # from an empty folder, since the server reads .env from the current one, and backend/.env can hold live settings
   (cd "$run_dir/empty" && clean_env DATABASE_URL="$database_url" CORS_ALLOW_ORIGINS="$web_url" \
     R2_S3_API_URL="$storage_url" R2_BUCKET=brainlattice R2_ACCESS_KEY_ID=brainlattice R2_SECRET_ACCESS_KEY=brainlattice \
     "$python" -m uvicorn main:app --app-dir "$root/backend" --reload --reload-dir "$root/backend" \
-    --host 127.0.0.1 --port "$api_port") </dev/null &
+    --host 127.0.0.1 --port "$api_port" --timeout-graceful-shutdown 2) </dev/null &
   api_pid=$!
+  set +m
   local tries=0
-  until "$python" -c 'import sys, urllib.request as r; r.urlopen(sys.argv[1])' "http://127.0.0.1:$api_port/health" 2>/dev/null; do
+  # not urllib, which would send this through a proxy set on the computer
+  until "$python" -c '
+import http.client, sys
+c = http.client.HTTPConnection("127.0.0.1", int(sys.argv[1]), timeout=5)
+c.request("GET", "/health")
+sys.exit(c.getresponse().status != 200)
+' "$api_port" 2>/dev/null; do
     tries=$((tries + 1))
     { [ "$tries" -lt 60 ] && kill -0 "$api_pid" 2>/dev/null; } || fail "The server didn't start."
     sleep 1
