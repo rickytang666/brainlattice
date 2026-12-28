@@ -2,6 +2,7 @@ import os from 'node:os';
 import path from 'node:path';
 import fs from 'node:fs';
 import { randomUUID } from 'node:crypto';
+import { errorMessage } from './errors.js';
 
 export interface CliConfig {
   llm_provider?: string;
@@ -26,8 +27,8 @@ const OWNER_ONLY = 0o600;
 function resolveLinks(file: string): string {
   try {
     return fs.realpathSync.native(file);
-  } catch (error: any) {
-    if (error.code !== 'ENOENT') throw error;
+  } catch (error) {
+    if (!(error instanceof Error && 'code' in error && error.code === 'ENOENT')) throw error;
     if (!fs.lstatSync(file, { throwIfNoEntry: false })?.isSymbolicLink()) return file;
     const target = fs.readlinkSync(file);
     // joined as text: path.join, path.resolve and the plain realpathSync drop `..` without following links first
@@ -71,10 +72,10 @@ function readConfigFile(): CliConfig {
   let content: string;
   try {
     content = fs.readFileSync(CONFIG_FILE, 'utf-8');
-  } catch (error: any) {
+  } catch (error) {
     // the settings inside may be fine, so this must not suggest deleting them
     throw new Error(
-      `could not open your settings in ~/.brainlattice/config.json. Check the file's permissions.\n${error.message}`,
+      `could not open your settings in ~/.brainlattice/config.json. Check the file's permissions.\n${errorMessage(error)}`,
     );
   }
   try {

@@ -2,6 +2,7 @@ import { Command } from 'commander';
 import chalk from 'chalk';
 import { getConfig, isSignedIn, type CliConfig } from '../utils/config.js';
 import { createApiClient } from '../utils/client.js';
+import { errorMessage } from '../utils/errors.js';
 import { providerInfo, readLLMKey, type LLMKey } from '../utils/llmKey.js';
 import type { Project } from '../utils/replies.js';
 import { reportError, stoppable } from '../utils/terminal.js';
@@ -56,9 +57,9 @@ async function checkBackend(signal: AbortSignal): Promise<BackendStatus> {
   try {
     const projects = await createApiClient(signal).get<Project[]>('projects/list');
     return { connected: true, latency_ms: Date.now() - start, project_count: projects.length };
-  } catch (error: any) {
+  } catch (error) {
     if (signal.aborted) throw error;
-    return { connected: false, error: error.message };
+    return { connected: false, error: errorMessage(error) };
   }
 }
 

@@ -5,6 +5,7 @@ import open from 'open';
 import chalk from 'chalk';
 import { saveConfig, getConfig, isSignedIn, type CliConfig } from '../utils/config.js';
 import { createApiClient } from '../utils/client.js';
+import { errorMessage } from '../utils/errors.js';
 import type { Account, TransferResult } from '../utils/replies.js';
 import { reportCancelled, reportError, stoppable } from '../utils/terminal.js';
 import { loading } from '../utils/spinner.js';
@@ -39,9 +40,9 @@ async function moveSignedOutProjects(): Promise<void> {
     );
     saveConfig({ signed_out_id: undefined });
     if (count > 0) done(`Moved ${count} project${count === 1 ? '' : 's'} you made while signed out to your account`);
-  } catch (err: any) {
+  } catch (err) {
     warn(
-      `Could not move the projects you made while signed out: ${err.message}\nThey are safe. Run \`brainlattice login\` again to retry.`,
+      `Could not move the projects you made while signed out: ${errorMessage(err)}\nThey are safe. Run \`brainlattice login\` again to retry.`,
     );
   }
 }
@@ -141,7 +142,7 @@ function waitForBrowserLogin(): Promise<boolean> {
           res.once('close', () => finish(true));
         });
 
-        server.on('error', (e: any) => {
+        server.on('error', (e: NodeJS.ErrnoException) => {
           if (e.code === 'EADDRINUSE') {
             reportError(new Error(`port ${port} is already in use. Is another login running?`));
             finish();
