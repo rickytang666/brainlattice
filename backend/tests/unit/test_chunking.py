@@ -9,7 +9,7 @@ from services.chunking_service import RecursiveMarkdownSplitter
 
 @pytest.fixture
 def splitter():
-    return RecursiveMarkdownSplitter(chunk_size=50, chunk_overlap=0)
+    return RecursiveMarkdownSplitter(chunk_size=50)
 
 def test_split_by_headers(splitter):
     """test header parsing and metadata"""
@@ -38,7 +38,7 @@ Final content.
 
 def test_recursive_split_blocks():
     """test splitting of large text blocks"""
-    splitter = RecursiveMarkdownSplitter(chunk_size=20, chunk_overlap=0)
+    splitter = RecursiveMarkdownSplitter(chunk_size=20)
     text = "# Title\n\nThis paragraph is long. It should get split. It exceeds twenty chars."
     
     chunks = splitter.split_text(text)
@@ -89,7 +89,7 @@ def test_heading_followed_by_subheading_merges():
 
 def test_heading_not_flushed_alone_in_long_section():
     """heading paragraph is carried into the next chunk when the next paragraph overflows"""
-    splitter = RecursiveMarkdownSplitter(chunk_size=50, chunk_overlap=0)
+    splitter = RecursiveMarkdownSplitter(chunk_size=50)
     body = "Chlorophyll absorbs mostly blue and red light."
     text = f"# Pigments\n\n{body}\n\n{body}"
     chunks = splitter.split_text(text)
@@ -102,7 +102,7 @@ def test_heading_not_flushed_alone_in_long_section():
 
 def test_heading_carried_into_oversized_paragraph_split():
     """heading before a sentence-split paragraph lands in the first sentence chunk"""
-    splitter = RecursiveMarkdownSplitter(chunk_size=40, chunk_overlap=0)
+    splitter = RecursiveMarkdownSplitter(chunk_size=40)
     text = "# Calvin cycle\n\nRubisco fixes carbon dioxide. The cycle makes sugar. It needs ATP and NADPH."
     chunks = splitter.split_text(text)
 
@@ -122,7 +122,7 @@ def test_chained_headings_carry_through():
 
 def test_empty_chunk_dropped_without_stray_newline():
     """a near-full first paragraph flushes an empty buffer, which must not leak into the next chunk"""
-    splitter = RecursiveMarkdownSplitter(chunk_size=20, chunk_overlap=0)
+    splitter = RecursiveMarkdownSplitter(chunk_size=20)
     first = "a" * 19
     chunks = splitter.split_text(f"{first}\n\nmore text")
 
@@ -169,7 +169,7 @@ def test_unclosed_fence_does_not_hide_later_headings(stray):
 
 def test_comment_only_piece_of_a_long_code_block_is_kept():
     """splitting a long code block can leave a piece with only comments, which is body text"""
-    splitter = RecursiveMarkdownSplitter(chunk_size=40, chunk_overlap=0)
+    splitter = RecursiveMarkdownSplitter(chunk_size=40)
     comment = "# start the server on its usual port"
     text = f"# Usage\n```\npip install the-package-first\n\n{comment}\n\n{comment}\n```"
     chunks = splitter.split_text(text)

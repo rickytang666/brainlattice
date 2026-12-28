@@ -3,10 +3,6 @@ from functools import lru_cache
 from typing import Optional
 
 class Settings(BaseSettings):
-    # app config
-    APP_NAME: str = "BrainLattice API"
-    DEBUG: bool = False
-
     # clerk auth (jwt verification). set at least one of these in production;
     # without them the backend cannot verify identity.
     CLERK_JWKS_URL: Optional[str] = None
@@ -20,7 +16,6 @@ class Settings(BaseSettings):
     
     # cloudflare r2 storage
     R2_BUCKET: Optional[str] = None
-    R2_ACCOUNT_ID: Optional[str] = None
     R2_ACCESS_KEY_ID: Optional[str] = None
     R2_SECRET_ACCESS_KEY: Optional[str] = None
     R2_S3_API_URL: Optional[str] = None
