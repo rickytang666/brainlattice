@@ -54,7 +54,7 @@ function shorten(title: string): string {
 function printTable(projects: Project[]): void {
   const titles = projects.map((project) => shorten(projectLabel(project)));
   const widths = { id: 10, title: Math.max(...titles.map((title) => title.length), 'title'.length) + 2, status: 14 };
-  console.log(chalk.dim('ID'.padEnd(widths.id) + 'Title'.padEnd(widths.title) + 'Status'.padEnd(widths.status) + 'Created'));
+  console.log(chalk.dim(`${'ID'.padEnd(widths.id)}${'Title'.padEnd(widths.title)}${'Status'.padEnd(widths.status)}Created`));
   projects.forEach(({ id, status, created_at }, index) => {
     const colorStatus = STATUS_COLORS[status] ?? String;
     console.log(

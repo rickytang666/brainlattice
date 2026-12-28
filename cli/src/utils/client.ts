@@ -20,7 +20,7 @@ export function createApiClient(signal?: AbortSignal): ApiClient {
   const config = getConfig();
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (config.user_id) headers['X-User-Id'] = config.user_id;
-  if (config.session_token) headers['Authorization'] = `Bearer ${config.session_token}`;
+  if (config.session_token) headers.Authorization = `Bearer ${config.session_token}`;
 
   async function request(method: string, path: string, body?: unknown, extraHeaders?: Record<string, string>, stop?: AbortSignal): Promise<any> {
     let res: Response;

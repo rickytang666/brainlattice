@@ -22,8 +22,14 @@ export function reportCancelled(message: string): void {
 }
 
 export function reportError(error: any): void {
-  if (error instanceof Stopped) return reportCancelled(error.message);
-  if (isPromptCancelled(error)) return reportCancelled('Cancelled.');
+  if (error instanceof Stopped) {
+    reportCancelled(error.message);
+    return;
+  }
+  if (isPromptCancelled(error)) {
+    reportCancelled('Cancelled.');
+    return;
+  }
   endWith('failed', error.message);
   process.exitCode = 1;
 }

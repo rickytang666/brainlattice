@@ -1,4 +1,4 @@
-import { Command, CommanderError } from 'commander';
+import { type Command, CommanderError } from 'commander';
 import chalk from 'chalk';
 import { getConfig, type CliConfig } from '../utils/config.js';
 import { readLLMKey } from '../utils/llmKey.js';

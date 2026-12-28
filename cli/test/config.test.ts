@@ -111,7 +111,7 @@ describe('a damaged settings file', () => {
     // a folder in its place fails to open even for an account that ignores permissions
     fs.mkdirSync(configPath(), { recursive: true });
     const { getConfig } = await import('../src/utils/config.js');
-    expect(() => getConfig()).toThrow(/^could not open your settings(?![^]*delete)/);
+    expect(() => getConfig()).toThrow(/^could not open your settings(?![\s\S]*delete)/);
   });
 
   it('stops `config` before it asks anything', async () => {

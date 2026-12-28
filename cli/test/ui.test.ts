@@ -3,7 +3,7 @@ import { expect, it, onTestFinished } from 'vitest';
 async function fitTo(columns: number | undefined, text: string) {
   const original = process.stdout.columns;
   process.stdout.columns = columns as number;
-  onTestFinished(() => void (process.stdout.columns = original));
+  onTestFinished(() => { process.stdout.columns = original; });
   return (await import('../src/utils/ui.js')).fit(text);
 }
 
