@@ -128,7 +128,7 @@ async def list_all_projects(
                         if job.status == "failed":
                             base_p["status"] = "failed"
                 else:
-                    # no job after the upload window means the file never arrived
+                    # no job after the upload window means the upload was never finished
                     if p.created_at:
                         p_created = p.created_at
                         if p_created.tzinfo is None:
