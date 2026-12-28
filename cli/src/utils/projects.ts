@@ -1,9 +1,4 @@
-export interface Project {
-  id: string;
-  title: string | null;
-  status: string;
-  created_at: string;
-}
+import type { Project } from './replies.js';
 
 // a full uuid pushes the `list` table past 80 columns
 const SHORT_ID_LENGTH = 8;

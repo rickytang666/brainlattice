@@ -1,7 +1,8 @@
 import { Command } from 'commander';
 import { createApiClient } from '../utils/client.js';
 import { confirm } from '../utils/prompts.js';
-import { findProjects, formatDate, projectLabel, type Project } from '../utils/projects.js';
+import { findProjects, formatDate, projectLabel } from '../utils/projects.js';
+import type { Project } from '../utils/replies.js';
 import {
   canPrompt,
   explainStop,
@@ -46,8 +47,8 @@ export const deleteCommand = new Command('delete')
   });
 
 async function findProject(identifier: string): Promise<Project> {
-  const projects: Project[] = await loading('Loading your projects', () =>
-    stoppable((signal) => createApiClient(signal).get('projects/list')),
+  const projects = await loading('Loading your projects', () =>
+    stoppable((signal) => createApiClient(signal).get<Project[]>('projects/list')),
   );
   const matches = findProjects(projects, identifier);
   if (matches.length === 0) throw new Error(`project "${identifier}" not found.`);

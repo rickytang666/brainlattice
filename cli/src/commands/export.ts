@@ -3,7 +3,8 @@ import { createApiClient, type ApiClient } from '../utils/client.js';
 import { getConfig } from '../utils/config.js';
 import { requireLLMKey } from '../utils/llmKey.js';
 import { choose } from '../utils/prompts.js';
-import { findProjects, formatDate, projectLabel, shortId, type Project } from '../utils/projects.js';
+import { findProjects, formatDate, projectLabel, shortId } from '../utils/projects.js';
+import type { Project } from '../utils/replies.js';
 import { canPrompt, reportError, stoppable } from '../utils/terminal.js';
 import { loading } from '../utils/spinner.js';
 import { answered, openRail, warn } from '../utils/ui.js';
@@ -32,7 +33,7 @@ export const exportCommand = new Command('export')
   });
 
 async function fetchProjects(api: ApiClient): Promise<Project[]> {
-  const projects = await loading('Loading your projects', () => api.get('projects/list'));
+  const projects = await loading('Loading your projects', () => api.get<Project[]>('projects/list'));
   if (projects.length === 0) throw new Error('no projects found. Make one with `brainlattice gen`.');
   return projects;
 }

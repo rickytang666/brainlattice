@@ -1,5 +1,6 @@
 import { getConfig, type CliConfig } from './config.js';
 import { readLLMKey } from './llmKey.js';
+import type { ErrorReply } from './replies.js';
 
 // BRAINLATTICE_API_URL is read at runtime, so self-hosters can point the cli at their own backend
 const rawUrl =
@@ -9,10 +10,10 @@ const rawUrl =
 export const BACKEND_URL = rawUrl.endsWith('/') ? rawUrl : `${rawUrl}/`;
 
 export interface ApiClient {
-  get(path: string): Promise<any>;
-  post(path: string, body?: unknown, timeoutMs?: number): Promise<any>;
-  postWithLLMKey(path: string, body?: unknown): Promise<any>;
-  delete(path: string): Promise<any>;
+  get<T>(path: string): Promise<T>;
+  post<T>(path: string, body?: unknown, timeoutMs?: number): Promise<T>;
+  postWithLLMKey<T>(path: string, body?: unknown): Promise<T>;
+  delete(path: string): Promise<unknown>;
 }
 
 /** `signal` stops only reads: a write cut off midway could still have happened on the server */
@@ -22,13 +23,13 @@ export function createApiClient(signal?: AbortSignal): ApiClient {
   if (config.user_id) headers['X-User-Id'] = config.user_id;
   if (config.session_token) headers.Authorization = `Bearer ${config.session_token}`;
 
-  async function request(
+  async function request<T>(
     method: string,
     path: string,
     body?: unknown,
     extraHeaders?: Record<string, string>,
     stop?: AbortSignal,
-  ): Promise<any> {
+  ): Promise<T> {
     let res: Response;
     let text: string;
     try {
@@ -44,9 +45,9 @@ export function createApiClient(signal?: AbortSignal): ApiClient {
     }
 
     const data = parseJson(text);
-    if (!res.ok) throw new Error(describeFailure(res.status, data?.detail));
+    if (!res.ok) throw new Error(describeFailure(res.status, (data as ErrorReply | undefined)?.detail));
     if (data === undefined) throw new Error('the backend sent a reply the CLI could not read');
-    return data;
+    return data as T;
   }
 
   return {
@@ -64,7 +65,7 @@ function llmKeyHeaders(config: CliConfig): Record<string, string> {
   return llm ? { 'X-LLM-Provider': llm.provider, 'X-LLM-API-Key': llm.apiKey } : {};
 }
 
-function parseJson(text: string): any {
+function parseJson(text: string): unknown {
   try {
     return JSON.parse(text);
   } catch {

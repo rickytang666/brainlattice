@@ -5,6 +5,7 @@ import open from 'open';
 import chalk from 'chalk';
 import { saveConfig, getConfig, isSignedIn, type CliConfig } from '../utils/config.js';
 import { createApiClient } from '../utils/client.js';
+import type { Account, TransferResult } from '../utils/replies.js';
 import { reportCancelled, reportError, stoppable } from '../utils/terminal.js';
 import { loading } from '../utils/spinner.js';
 import { accent, done, warn } from '../utils/ui.js';
@@ -34,7 +35,7 @@ async function moveSignedOutProjects(): Promise<void> {
   if (!sourceId) return;
   try {
     const { transferred_count: count } = await loading('Moving your projects to your account', () =>
-      createApiClient().post('project/transfer', { source_id: sourceId, target_id: accountId }),
+      createApiClient().post<TransferResult>('project/transfer', { source_id: sourceId, target_id: accountId }),
     );
     saveConfig({ signed_out_id: undefined });
     if (count > 0) done(`Moved ${count} project${count === 1 ? '' : 's'} you made while signed out to your account`);
@@ -157,7 +158,7 @@ export const whoamiCommand = new Command('whoami')
 
     try {
       const user = await loading('Loading your account', () =>
-        stoppable((signal) => createApiClient(signal).get('whoami')),
+        stoppable((signal) => createApiClient(signal).get<Account>('whoami')),
       );
       console.log(`${chalk.dim('User ID')}   ${user.user_id}`);
       console.log(`${chalk.dim('Projects')}  ${user.project_count}`);
