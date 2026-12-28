@@ -3,13 +3,22 @@ generates no notes while another dispatch holds the project."""
 
 import asyncio
 import os
-import threading
 import time
 import uuid
 
 import openai
 import pytest
-from export_harness import LLM, PROJECT_ID, FakeDB, FakeHold, FakeNotes, export_meta, harness, timeout  # noqa: F401
+from export_harness import (  # noqa: F401 (harness is a fixture)
+    LLM,
+    PROJECT_ID,
+    FakeDB,
+    FakeHold,
+    FakeNotes,
+    export_meta,
+    harness,
+    renewing_threads,
+    timeout,
+)
 from fastapi import BackgroundTasks, HTTPException
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session
@@ -248,10 +257,6 @@ def wait_until(condition, seconds=2.0):
         time.sleep(0.002)
 
 
-def renewing_threads():
-    return [t for t in threading.enumerate() if getattr(t, "_target", None) is export_hold._keep_renewing]
-
-
 def test_a_live_dispatch_can_miss_renewals_without_losing_its_hold():
     assert export_hold.RENEW_SECONDS * 3 < export_hold.HOLD_SECONDS
 
@@ -300,6 +305,7 @@ class TestRenewal:
         claimed = hold.acquire(None, str(PROJECT_ID), hold.token)
         renewing = export_hold.start_renewing(str(PROJECT_ID), claimed)
         wait_until(lambda: hold.renewals > 0)
+        assert len(renewing_threads()) == 1
         # a killed process takes its renewing thread with it
         renewing.set()
         wait_until(lambda: not renewing_threads())
