@@ -15,7 +15,7 @@
       },
       "suspicious": {
         "noControlCharactersInRegex": "off",
-        "noExplicitAny": "off",
+        "noExplicitAny": "error",
         "noUnusedExpressions": "error",
         "useIterableCallbackReturn": {
           "level": "error",
