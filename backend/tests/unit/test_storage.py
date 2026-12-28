@@ -3,6 +3,8 @@ import sys
 import os
 from unittest.mock import MagicMock, patch
 
+from botocore.exceptions import ClientError
+
 # fix path
 sys.path.append(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
@@ -61,3 +63,25 @@ def test_delete_file(mock_boto3):
     
     # assert
     mock_s3.delete_object.assert_called_once_with(Bucket=service.bucket, Key="test.pdf")
+
+
+def test_file_size(mock_boto3):
+    head = mock_boto3.return_value.head_object
+    head.return_value = {"ContentLength": 42}
+    service = S3StorageService()
+
+    assert service.file_size("test.pdf") == 42
+    head.assert_called_once_with(Bucket=service.bucket, Key="test.pdf")
+
+
+def test_file_size_of_a_missing_file(mock_boto3):
+    mock_boto3.return_value.head_object.side_effect = ClientError({"Error": {"Code": "404"}}, "HeadObject")
+
+    assert S3StorageService().file_size("test.pdf") is None
+
+
+def test_file_size_does_not_hide_other_errors(mock_boto3):
+    mock_boto3.return_value.head_object.side_effect = ClientError({"Error": {"Code": "403"}}, "HeadObject")
+
+    with pytest.raises(ClientError):
+        S3StorageService().file_size("test.pdf")

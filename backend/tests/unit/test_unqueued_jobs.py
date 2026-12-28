@@ -46,7 +46,7 @@ def refuse(sessions, monkeypatch):
 
 def add_project(sessions, status="processing", **metadata):
     with sessions() as session:
-        project = models.Project(title="notes", status=status, user_id="u", project_metadata=metadata)
+        project = models.Project(title="notes", status=status, user_id="u", project_metadata={"s3_key": "uploads/a.pdf", **metadata})
         session.add(project)
         session.commit()
         return str(project.id)

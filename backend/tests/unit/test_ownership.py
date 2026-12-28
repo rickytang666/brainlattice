@@ -11,6 +11,7 @@ from core.llm_key import LLMKey
 from routers import ingest, project
 from schemas.project import ProjectTransferRequest
 from services import task_orchestrator
+from test_project_deletion import FakeStorage
 
 
 OWNER = "user_owner"
@@ -142,7 +143,7 @@ class Project:
         self.id = uuid.uuid4()
         self.user_id = user_id
         self.status = "processing"
-        self.project_metadata = {}
+        self.project_metadata = {"s3_key": "k"}
 
 
 class FakeProjectQuery:
@@ -176,7 +177,7 @@ class FakeProjectDb:
 class TestFinalizeUpload:
     @pytest.fixture
     def orchestrator(self, jobs, monkeypatch):
-        monkeypatch.setattr(task_orchestrator, "get_storage_service", lambda: None)
+        monkeypatch.setattr(task_orchestrator, "get_storage_service", FakeStorage)
         monkeypatch.setattr(task_orchestrator, "get_job_service", lambda: jobs)
         queue = FakeQueue()
         monkeypatch.setattr(task_orchestrator, "get_queue_service", lambda: queue)

@@ -14,6 +14,10 @@ from core.llm_key import LLMKey
 settings = get_settings()
 logger = logging.getLogger(__name__)
 
+# the website refuses larger files before uploading them, so change both together
+MAX_PDF_BYTES = 25 * 1024 * 1024
+
+
 class ProjectNotFound(Exception):
     """the project doesn't exist or belongs to another user"""
 
@@ -160,6 +164,8 @@ class TaskOrchestrator:
         """
         Phase 2: Once file is in R2, trigger the processing job.
         """
+        await self._check_uploaded_file(project_id, s3_key, user_id)
+
         job_id = str(uuid.uuid4())
         # byok keys never enter job state; they travel only in the queue payload
         metadata = {
@@ -216,7 +222,39 @@ class TaskOrchestrator:
             "project_id": project_id
         }
 
-    def abandon_upload(self, project_id: str, user_id: str):
+    async def _check_uploaded_file(self, project_id: str, s3_key: str, user_id: Optional[str]):
+        """refuses a missing or too large file; a too large one is removed and its project failed"""
+        from db import models
+        from db.session import SessionLocal
+
+        db = SessionLocal()
+        try:
+            project = db.query(models.Project).filter(models.Project.id == project_id).first()
+            if not project or project.user_id != user_id:
+                raise ProjectNotFound(project_id)
+            meta = project.project_metadata or {}
+            # a project without a recorded key could name another user's file, which would then be measured and deleted
+            if meta.get("s3_key") != s3_key:
+                raise UserFacingError("this file wasn't uploaded for this project")
+            has_job = bool(meta.get("job_id"))
+        finally:
+            db.close()
+
+        size = await asyncio.to_thread(self.storage.file_size, s3_key)
+        if size is None:
+            raise UserFacingError("The file didn't arrive. Upload it again.")
+        if size <= MAX_PDF_BYTES:
+            return
+        # the upload can be finished twice, and by then the file may belong to a running or finished project
+        if not has_job:
+            try:
+                await asyncio.to_thread(self.storage.delete_file, s3_key)
+            except Exception:
+                logger.exception(f"could not delete the oversized pdf of project {project_id}")
+            self.abandon_upload(project_id, user_id)
+        raise UserFacingError("The PDF is over 25 MB. Split it and upload the parts.")
+
+    def abandon_upload(self, project_id: str, user_id: Optional[str]):
         """fails a project whose client couldn't upload the file, unless the upload was finalized after all"""
         from db import models
         from db.session import SessionLocal

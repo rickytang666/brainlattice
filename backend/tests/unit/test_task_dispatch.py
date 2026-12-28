@@ -13,6 +13,7 @@ from routers import worker
 from services import export_processor, ingestion_processor, task_orchestrator, task_runner
 from services.export_processor import ExportProcessor
 from services.task_orchestrator import TaskOrchestrator
+from test_project_deletion import FakeStorage
 
 LLM = LLMKey("anthropic", "k")
 
@@ -68,7 +69,7 @@ def jobs():
 @pytest.fixture
 def configure(monkeypatch, jobs):
     def apply(queue):
-        monkeypatch.setattr(task_orchestrator, "get_storage_service", lambda: None)
+        monkeypatch.setattr(task_orchestrator, "get_storage_service", FakeStorage)
         monkeypatch.setattr(task_orchestrator, "get_job_service", lambda: jobs)
         monkeypatch.setattr(task_runner, "get_job_service", lambda: jobs)
         monkeypatch.setattr(task_orchestrator, "get_queue_service", lambda: queue)
@@ -93,7 +94,7 @@ def trigger_export(orchestrator, background_tasks=None):
 @pytest.fixture
 def owned_project(monkeypatch):
     """the project an ingest is finalized for, found without a database"""
-    project = models.Project(id=PROJECT_ID, user_id="u", status="processing", project_metadata={})
+    project = models.Project(id=PROJECT_ID, user_id="u", status="processing", project_metadata={"s3_key": "uploads/a.pdf"})
     monkeypatch.setattr(db.session, "SessionLocal", lambda: FakeDB(project, []))
     return project
 
