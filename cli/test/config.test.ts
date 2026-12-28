@@ -187,6 +187,20 @@ describe('saving settings', () => {
     expect(filesBeside(configPath())).toEqual(['config.json']);
   });
 
+  it.each([
+    ['exists', true],
+    ['does not exist yet', false],
+  ])('follows a linked folder before `..` when the file %s', async (_name, exists) => {
+    const hosts = path.join(os.homedir(), 'hosts');
+    fs.mkdirSync(path.join(hosts, 'laptop'), { recursive: true });
+    fs.symlinkSync('hosts/laptop', path.join(os.homedir(), 'current'));
+    if (exists) fs.writeFileSync(path.join(hosts, 'settings.json'), JSON.stringify(saved));
+    linkConfigTo('../current/../settings.json');
+    await saveVault();
+    expect(readConfig().default_vault).toBe('/v');
+    expect(filesBeside(path.join(hosts, 'settings.json')).sort()).toEqual(['laptop', 'settings.json']);
+  });
+
   it('creates the file a link points to when it does not exist yet', async () => {
     const dotfiles = path.join(os.homedir(), 'dotfiles');
     fs.mkdirSync(dotfiles);

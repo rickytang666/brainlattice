@@ -25,11 +25,13 @@ const OWNER_ONLY = 0o600;
 // follows links, even to a file that doesn't exist yet, so saving never replaces a link with a plain file
 function resolveLinks(file: string): string {
   try {
-    return fs.realpathSync(file);
+    return fs.realpathSync.native(file);
   } catch (error: any) {
     if (error.code !== 'ENOENT') throw error;
     if (!fs.lstatSync(file, { throwIfNoEntry: false })?.isSymbolicLink()) return file;
-    return resolveLinks(path.resolve(fs.realpathSync(path.dirname(file)), fs.readlinkSync(file)));
+    const target = fs.readlinkSync(file);
+    // joined as text: path.join, path.resolve and the plain realpathSync drop `..` without following links first
+    return resolveLinks(path.isAbsolute(target) ? target : `${path.dirname(file)}/${target}`);
   }
 }
 
