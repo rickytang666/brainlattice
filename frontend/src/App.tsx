@@ -1,4 +1,4 @@
-import { Routes, Route, useLocation } from "react-router-dom";
+import { Routes, Route, useLocation, useMatch } from "react-router-dom";
 import { useState, useCallback } from "react";
 import { Analytics } from '@vercel/analytics/react';
 import ExampleGraph, { OldExampleRedirect } from "./components/dashboard/ExampleGraph";
@@ -25,6 +25,7 @@ function App() {
   const [crumbSlot, setCrumbSlot] = useState<HTMLDivElement | null>(null);
   const location = useLocation();
   const isLanding = location.pathname === "/";
+  const isCliAuth = useMatch("/cli-auth") !== null;
 
   const refreshKey = useCallback(() => {
     setHasKey(hasSavedKey());
@@ -36,7 +37,8 @@ function App() {
   return (
     <div className={`w-screen antialiased text-foreground bg-background flex flex-col ${isLanding ? "min-h-[100dvh]" : "h-[100dvh] overflow-hidden"}`}>
       <ConfigModal isOpen={isConfigOpen} onClose={handleClose} onConfigSaved={refreshKey} />
-      {showSpotlight && (
+      {/* the CLI never uses the key saved here */}
+      {showSpotlight && !isCliAuth && (
         <KeysSpotlight
           targetSelector="[data-spotlight='key-button']"
           onDismiss={() => setShowSpotlight(false)}
