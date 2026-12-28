@@ -5,7 +5,8 @@ import { accent, layOut, railOnly } from './ui.js';
 
 const FRAMES = unicode ? ['◒', '◐', '◓', '◑'] : ['•', 'o', 'O', '0'];
 
-const canAnimate = (stream: NodeJS.WriteStream): boolean => Boolean(stream.isTTY && process.env.TERM !== 'dumb' && !process.env.CI);
+const canAnimate = (stream: NodeJS.WriteStream): boolean =>
+  Boolean(stream.isTTY && process.env.TERM !== 'dumb' && !process.env.CI);
 
 export function formatElapsed(startedAt: number): string {
   const seconds = Math.floor((performance.now() - startedAt) / 1000);
@@ -34,7 +35,11 @@ async function spin<T>(stream: NodeJS.WriteStream, line: () => string, work: () 
 export const loading = <T>(text: string, work: () => Promise<T>): Promise<T> => spin(process.stderr, () => text, work);
 
 /** shows `active` and the time it has taken while `work` runs, then leaves a finished line behind */
-export async function step<T>(active: string, finished: string, work: (relabel: (text: string) => void) => Promise<T>): Promise<T> {
+export async function step<T>(
+  active: string,
+  finished: string,
+  work: (relabel: (text: string) => void) => Promise<T>,
+): Promise<T> {
   const startedAt = performance.now();
   let label = active;
   const line = () => `${label} ${chalk.dim(`[${formatElapsed(startedAt)}]`)}`;

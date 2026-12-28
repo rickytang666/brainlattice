@@ -1,4 +1,5 @@
 """client mistakes get a 4xx the caller can act on; server faults never echo exception text."""
+
 import asyncio
 import json
 import uuid
@@ -102,7 +103,9 @@ class TestMapping:
         assert err.detail == "List failed"
 
     def test_storage_4xx_is_our_fault_not_the_callers(self):
-        boto = BotoClientError({"Error": {"Code": "AccessDenied"}, "ResponseMetadata": {"HTTPStatusCode": 403}}, "PutObject")
+        boto = BotoClientError(
+            {"Error": {"Code": "AccessDenied"}, "ResponseMetadata": {"HTTPStatusCode": 403}}, "PutObject"
+        )
         assert to_http_error(boto, "ingest").status_code == 500
 
     def test_http_exception_passes_through(self):
@@ -150,10 +153,12 @@ class TestRoutes:
 
         monkeypatch.setattr(note_service, "NodeNoteService", RejectingNotes)
         pid = uuid.uuid4()
-        db = FakeDB({
-            models.Project: models.Project(id=pid, user_id=USER, title="bio"),
-            models.GraphNode: models.GraphNode(project_id=pid, concept_id="stroma", content=None),
-        })
+        db = FakeDB(
+            {
+                models.Project: models.Project(id=pid, user_id=USER, title="bio"),
+                models.GraphNode: models.GraphNode(project_id=pid, concept_id="stroma", content=None),
+            }
+        )
         with pytest.raises(HTTPException) as exc:
             asyncio.run(project.get_node_note(str(pid), "stroma", regenerate=False, db=db, context=ctx()))
         assert exc.value.status_code == 400

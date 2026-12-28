@@ -10,16 +10,19 @@ interface CommandMenuButtonProps {
 }
 
 export function CommandMenuButton({ slot, onOpen }: CommandMenuButtonProps) {
-  return slot && createPortal(
-    <button
-      onClick={onOpen}
-      aria-label="Open the command menu"
-      title="Open the command menu"
-      className="flex items-center justify-center gap-1.5 h-[30px] w-[30px] sm:w-auto sm:px-2 rounded-md whitespace-nowrap hover:bg-muted hover:text-foreground transition-colors"
-    >
-      <IconMenu2 className="w-4 h-4" stroke={1.75} />
-      <span className="max-sm:hidden">{SHORTCUT}</span>
-    </button>,
-    slot,
+  return (
+    slot &&
+    createPortal(
+      <button
+        onClick={onOpen}
+        aria-label="Open the command menu"
+        title="Open the command menu"
+        className="flex items-center justify-center gap-1.5 h-[30px] w-[30px] sm:w-auto sm:px-2 rounded-md whitespace-nowrap hover:bg-muted hover:text-foreground transition-colors"
+      >
+        <IconMenu2 className="w-4 h-4" stroke={1.75} />
+        <span className="max-sm:hidden">{SHORTCUT}</span>
+      </button>,
+      slot,
+    )
   );
 }

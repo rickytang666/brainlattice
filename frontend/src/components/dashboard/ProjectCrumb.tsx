@@ -49,7 +49,9 @@ export function ProjectCrumb({ title, editing, onEditingChange, onRename }: Proj
 
   return (
     <div data-crumb className="flex items-center gap-4 min-w-0 flex-1">
-      <span aria-hidden className="max-sm:hidden text-muted-foreground">/</span>
+      <span aria-hidden className="max-sm:hidden text-muted-foreground">
+        /
+      </span>
       {editing ? (
         <RenameField
           title={title}

@@ -41,24 +41,24 @@ def test_graph_integrity(graph_path, graph_data):
     """
     nodes = graph_data.get("nodes", [])
     assert len(nodes) > 0, f"graph {graph_path!r} is empty"
-    
+
     # map for O(1) existence checks
     node_ids = {n["id"] for n in nodes}
-    
+
     errors = []
     for node in nodes:
         node_id = node["id"]
-        
+
         # 1. check id formatting
         if "_" in node_id:
             errors.append(f"Format error: Node ID '{node_id}' should use spaces.")
-            
+
         # 2. check directed links (adjacency list validity)
         outbound = node.get("outbound_links", [])
         for link in outbound:
             if link not in node_ids:
                 errors.append(f"Dangling link: {node_id} -> {link} (Node '{link}' does not exist)")
-            
+
             if link == node_id:
                 errors.append(f"Self-loop: {node_id} points to itself")
 
@@ -70,7 +70,7 @@ def test_graph_integrity(graph_path, graph_data):
             for target in node.get("outbound_links", []):
                 if target in node_ids:
                     G.add_edge(node["id"], target)
-        
+
         components = list(nx.connected_components(G))
         if len(components) > 1:
             errors.append(f"graph is fragmented into {len(components)} disconnected parts.")

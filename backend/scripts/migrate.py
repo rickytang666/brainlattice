@@ -9,6 +9,7 @@ Usage:
   python scripts/migrate.py --list-pending  # print pending filenames, change nothing
   python scripts/migrate.py --no-baseline   # empty database: run 001 onward too
 """
+
 import argparse
 import os
 import re
@@ -65,9 +66,7 @@ def plan(names: list[str], applied: set[str]) -> list[str]:
         early = [n for n in pending if number(n) < latest]
         if early:
             # a file numbered below an applied one usually means a renumbering or merge mistake
-            raise MigrationError(
-                f"pending migrations sort before applied {latest:03d}: {', '.join(early)}"
-            )
+            raise MigrationError(f"pending migrations sort before applied {latest:03d}: {', '.join(early)}")
     return pending
 
 
@@ -97,9 +96,7 @@ def create_table(conn, names: list[str], baseline: bool, through: int = BASELINE
         with conn.cursor() as cur:
             cur.execute(CREATE_TABLE)
             for name in marked:
-                cur.execute(
-                    f"insert into {TABLE} (filename, baselined) values (%s, true)", (name,)
-                )
+                cur.execute(f"insert into {TABLE} (filename, baselined) values (%s, true)", (name,))
         conn.commit()
     except Exception:
         conn.rollback()

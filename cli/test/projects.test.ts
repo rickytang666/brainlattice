@@ -1,5 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { captureOutput, KEY, pressCtrlC, project, run, startApi, USER_ID, useTerminal, writeConfig } from './helpers.js';
+import {
+  captureOutput,
+  KEY,
+  pressCtrlC,
+  project,
+  run,
+  startApi,
+  USER_ID,
+  useTerminal,
+  writeConfig,
+} from './helpers.js';
 
 const prompts = vi.hoisted(() => ({ confirm: vi.fn() }));
 vi.mock('../src/utils/prompts.js', () => prompts);
@@ -88,7 +98,12 @@ describe('status', () => {
   it('prints only json with --json, without the key', async () => {
     await startApi({ [LIST]: { body: [project('p1', 'Physics')] } });
     const output = await status('--json');
-    expect(JSON.parse(output)).toMatchObject({ signed_in: false, provider: 'anthropic', default_vault: null, backend: { connected: true, project_count: 1 } });
+    expect(JSON.parse(output)).toMatchObject({
+      signed_in: false,
+      provider: 'anthropic',
+      default_vault: null,
+      backend: { connected: true, project_count: 1 },
+    });
     expect(output).not.toContain(KEY.llm_api_key);
   });
 
@@ -105,7 +120,9 @@ describe('delete', () => {
   async function remove(identifier: string, answer: () => Promise<boolean> = async () => true, ...flags: string[]) {
     prompts.confirm.mockImplementation(answer);
     const api = await startApi({
-      [LIST]: { body: [project('p1', 'Physics'), project('p2', 'Notes'), project('p3', 'notes'), { id: 'p4', title: null }] },
+      [LIST]: {
+        body: [project('p1', 'Physics'), project('p2', 'Notes'), project('p3', 'notes'), { id: 'p4', title: null }],
+      },
       'DELETE /api/project/p1': { body: { success: true } },
       'DELETE /api/project/p3': { body: { success: true } },
       'DELETE /api/project/p4': { body: { success: true } },
@@ -113,7 +130,11 @@ describe('delete', () => {
     const output = captureOutput();
     const { deleteCommand } = await import('../src/commands/delete.js');
     await run(deleteCommand, identifier, ...flags);
-    return { output: output(), deleted: api.sent().filter((r) => r.startsWith('DELETE')), sentWithKey: api.sentWithKey() };
+    return {
+      output: output(),
+      deleted: api.sent().filter((r) => r.startsWith('DELETE')),
+      sentWithKey: api.sentWithKey(),
+    };
   }
 
   it.each([

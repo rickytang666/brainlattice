@@ -27,10 +27,13 @@ export async function findUpdateNotice(currentVersion: string): Promise<string |
     if (!fs.existsSync(CONFIG_DIR)) {
       fs.mkdirSync(CONFIG_DIR, { recursive: true });
     }
-    fs.writeFileSync(CACHE_FILE, JSON.stringify({
-      lastCheck: Date.now(),
-      latestVersion
-    }));
+    fs.writeFileSync(
+      CACHE_FILE,
+      JSON.stringify({
+        lastCheck: Date.now(),
+        latestVersion,
+      }),
+    );
 
     if (isNewer(latestVersion, currentVersion)) {
       return `${chalk.dim('Update available:')} ${currentVersion} → ${accent(latestVersion)}. Run \`npm install -g brainlattice\` to get it.`;

@@ -13,19 +13,23 @@ export function useAuthSync() {
 
     const oldSessionId = peekSessionId();
     if (oldSessionId && oldSessionId !== userId) {
-      apiFetch(`${API_BASE}/project/transfer`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ source_id: oldSessionId, target_id: userId })
-      }, userId)
-      .then(res => {
-        if (res.ok) {
-          forgetSessionId();
-        } else {
-          console.error("[useAuthSync] migration request returned non-ok status.");
-        }
-      })
-      .catch(err => console.error("[useAuthSync] migration failed:", err));
+      apiFetch(
+        `${API_BASE}/project/transfer`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ source_id: oldSessionId, target_id: userId }),
+        },
+        userId,
+      )
+        .then((res) => {
+          if (res.ok) {
+            forgetSessionId();
+          } else {
+            console.error("[useAuthSync] migration request returned non-ok status.");
+          }
+        })
+        .catch((err) => console.error("[useAuthSync] migration failed:", err));
     }
   }, [isLoaded, userId]);
 }

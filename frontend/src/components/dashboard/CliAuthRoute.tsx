@@ -45,7 +45,7 @@ export default function CliAuthRoute() {
     );
   }
 
-  // if user is not logged in, show the clerk sign in box 
+  // if user is not logged in, show the clerk sign in box
   if (!session?.user) {
     // clerk goes to the home page by default, and then the cli never hears back
     const thisPage = pathname + search;
@@ -59,9 +59,7 @@ export default function CliAuthRoute() {
   }
 
   // the key drops the result of a login sent for another account
-  return (
-    <LinkTerminal key={session.user.id} session={session} user={session.user} callbackUrl={callbackUrl} />
-  );
+  return <LinkTerminal key={session.user.id} session={session} user={session.user} callbackUrl={callbackUrl} />;
 }
 
 interface LinkTerminalProps {
@@ -102,7 +100,9 @@ function LinkTerminal({ session, user, callbackUrl }: LinkTerminalProps) {
       );
     }
     if (!res.ok) {
-      return fail("Your terminal didn't accept this login. Close this tab and use the newest one that 'brainlattice login' opened.");
+      return fail(
+        "Your terminal didn't accept this login. Close this tab and use the newest one that 'brainlattice login' opened.",
+      );
     }
     setStatus("success");
   }
@@ -110,7 +110,9 @@ function LinkTerminal({ session, user, callbackUrl }: LinkTerminalProps) {
   if (status === "sending") {
     return (
       <div className={PAGE}>
-        <h1 ref={focusOnMount} tabIndex={-1} className={HEADING}>Linking your terminal</h1>
+        <h1 ref={focusOnMount} tabIndex={-1} className={HEADING}>
+          Linking your terminal
+        </h1>
         <LoadingMessage>Sending your login to the terminal</LoadingMessage>
       </div>
     );
@@ -120,7 +122,9 @@ function LinkTerminal({ session, user, callbackUrl }: LinkTerminalProps) {
     return (
       <div className={PAGE}>
         <IconCircleCheck className="h-7 w-7 text-primary" stroke={1.75} />
-        <h1 ref={focusOnMount} tabIndex={-1} className={HEADING}>Your terminal is linked</h1>
+        <h1 ref={focusOnMount} tabIndex={-1} className={HEADING}>
+          Your terminal is linked
+        </h1>
         <p className="text-muted-foreground">You can close this tab and go back to your terminal.</p>
       </div>
     );
@@ -161,7 +165,9 @@ interface LinkFailureProps {
 function LinkFailure({ message, onRetry, headingRef }: LinkFailureProps) {
   return (
     <div className={PAGE}>
-      <h1 ref={headingRef} tabIndex={-1} className={HEADING}>Couldn't link your terminal</h1>
+      <h1 ref={headingRef} tabIndex={-1} className={HEADING}>
+        Couldn't link your terminal
+      </h1>
       <ErrorMessage className="max-w-[520px]" action={onRetry && "Try again"} onAction={onRetry}>
         {message}
       </ErrorMessage>

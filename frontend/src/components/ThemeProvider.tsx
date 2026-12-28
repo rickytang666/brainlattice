@@ -47,7 +47,7 @@ export function ThemeProvider({
         setTheme(theme);
       },
     }),
-    [theme, storageKey]
+    [theme, storageKey],
   );
 
   return (
@@ -61,8 +61,7 @@ export function ThemeProvider({
 export const useTheme = () => {
   const context = useContext(ThemeProviderContext);
 
-  if (context === undefined)
-    throw new Error("useTheme must be used within a ThemeProvider");
+  if (context === undefined) throw new Error("useTheme must be used within a ThemeProvider");
 
   return context;
 };

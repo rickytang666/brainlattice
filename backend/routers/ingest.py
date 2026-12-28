@@ -12,30 +12,25 @@ from schemas.ingest import AbandonUploadRequest, FinalizeUploadRequest, RequestU
 router = APIRouter()
 settings = get_settings()
 
+
 @router.post("/ingest/request-upload")
-async def request_upload(
-    request: RequestUploadRequest,
-    context: UserContext = Depends(get_user_context)
-):
+async def request_upload(request: RequestUploadRequest, context: UserContext = Depends(get_user_context)):
     """get a signed URL to upload the PDF to, and the ID of its new project"""
     try:
         # before the project row exists, so a bad key leaves nothing behind
         await check_llm_key(context.llm)
         from services.task_orchestrator import TaskOrchestrator
+
         orchestrator = TaskOrchestrator()
-        result = await orchestrator.request_ingestion(
-            request.filename,
-            user_id=context.user_id
-        )
+        result = await orchestrator.request_ingestion(request.filename, user_id=context.user_id)
         return result
     except Exception as e:
         raise to_http_error(e, "upload request")
 
+
 @router.post("/ingest/finalize-upload")
 async def finalize_upload(
-    background_tasks: BackgroundTasks,
-    request: FinalizeUploadRequest,
-    context: UserContext = Depends(get_user_context)
+    background_tasks: BackgroundTasks, request: FinalizeUploadRequest, context: UserContext = Depends(get_user_context)
 ):
     """start processing a PDF once it has been uploaded to the signed URL"""
     from services.task_orchestrator import ProjectNotFound, TaskOrchestrator
@@ -49,7 +44,7 @@ async def finalize_upload(
             filename=request.filename,
             background_tasks=background_tasks,
             user_id=context.user_id,
-            llm=llm
+            llm=llm,
         )
         return result
     except ProjectNotFound:
@@ -57,11 +52,9 @@ async def finalize_upload(
     except Exception as e:
         raise to_http_error(e, "finalize")
 
+
 @router.post("/ingest/abandon-upload")
-def abandon_upload(
-    request: AbandonUploadRequest,
-    context: UserContext = Depends(get_user_context)
-):
+def abandon_upload(request: AbandonUploadRequest, context: UserContext = Depends(get_user_context)):
     """marks a project failed when its file never arrived. a project that is already being processed is left alone."""
     from services.task_orchestrator import ProjectNotFound, TaskOrchestrator
 
@@ -73,6 +66,7 @@ def abandon_upload(
     except Exception as e:
         raise to_http_error(e, "abandon upload")
 
+
 def _get_owned_job(job_id: str, user_id: str) -> dict:
     job = get_job_service().get_job(job_id)
     # 404 rather than 403 for a non-owner: don't confirm the job exists
@@ -80,11 +74,9 @@ def _get_owned_job(job_id: str, user_id: str) -> dict:
         raise HTTPException(status_code=404, detail="Job not found")
     return job
 
+
 @router.get("/ingest/status/{job_id}")
-async def get_status(
-    job_id: str,
-    context: UserContext = Depends(get_user_context)
-):
+async def get_status(job_id: str, context: UserContext = Depends(get_user_context)):
     """check job status. only the job's owner may read it."""
     stuck_jobs.check_in_background()
     job = _get_owned_job(job_id, context.user_id)

@@ -1,4 +1,5 @@
 """async job state, stored in postgres."""
+
 import logging
 from typing import Any, Dict, Optional
 
@@ -34,9 +35,7 @@ def _serialize(job: models.Job) -> Dict[str, Any]:
 class PostgresJobService:
     """job state in the pipeline's own database, reusing its pooled connection"""
 
-    def create_job(
-        self, job_id: str, job_type: str, metadata: Dict[str, Any] = None
-    ) -> Dict[str, Any]:
+    def create_job(self, job_id: str, job_type: str, metadata: Dict[str, Any] = None) -> Dict[str, Any]:
         db = SessionLocal()
         try:
             job = models.Job(id=job_id, job_type=job_type, status="pending", progress=0, job_metadata=metadata or {})

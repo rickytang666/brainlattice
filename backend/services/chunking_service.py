@@ -2,8 +2,8 @@ import re
 from typing import List, Dict, Any
 from dataclasses import dataclass
 
-HEADING = re.compile(r'(#{1,6})\s+(.+)')
-CODE_FENCE = re.compile(r'\s*(`{3,}|~{3,})([^`]*)')
+HEADING = re.compile(r"(#{1,6})\s+(.+)")
+CODE_FENCE = re.compile(r"\s*(`{3,}|~{3,})([^`]*)")
 
 
 def create_extraction_chunks(
@@ -36,27 +36,22 @@ class Chunk:
     def page_content(self) -> str:
         return self.text
 
+
 class RecursiveMarkdownSplitter:
     def __init__(self, chunk_size: int = 1000):
         self.chunk_size = chunk_size
 
     def split_text(self, text: str) -> List[Chunk]:
         sections = self._split_by_headers(text)
-        
+
         final_chunks = []
         for section in sections:
-            if len(section['text']) <= self.chunk_size:
-                final_chunks.append(Chunk(
-                    text=section['text'], 
-                    metadata=section['metadata']
-                ))
+            if len(section["text"]) <= self.chunk_size:
+                final_chunks.append(Chunk(text=section["text"], metadata=section["metadata"]))
             else:
-                sub_chunks = self._recursive_split(
-                    section['text'], 
-                    section['metadata']
-                )
+                sub_chunks = self._recursive_split(section["text"], section["metadata"])
                 final_chunks.extend(sub_chunks)
-                
+
         return self._carry_headings_forward(final_chunks)
 
     @staticmethod
@@ -64,7 +59,9 @@ class RecursiveMarkdownSplitter:
         # a piece of a long code block can be all comments, so the line must also be its section's heading
         heading = HEADING.fullmatch(chunk.text.strip())
         # startswith, since a long paragraph is split after "1." in a title like "1. Introduction"
-        return heading is not None and any(title.startswith(heading.group(2)) for title in chunk.metadata['headers'][-1:])
+        return heading is not None and any(
+            title.startswith(heading.group(2)) for title in chunk.metadata["headers"][-1:]
+        )
 
     def _carry_headings_forward(self, chunks: List[Chunk]) -> List[Chunk]:
         """merge heading-only chunks into the next chunk so every chunk has body text"""
@@ -79,7 +76,7 @@ class RecursiveMarkdownSplitter:
                 continue
             if pending:
                 # keeps the next chunk's metadata, which holds the deepest header path
-                chunk = Chunk(text='\n'.join(pending + [chunk.text]), metadata=chunk.metadata)
+                chunk = Chunk(text="\n".join(pending + [chunk.text]), metadata=chunk.metadata)
                 pending = []
             merged.append(chunk)
         # trailing headings with no body anywhere after them carry nothing worth embedding
@@ -88,7 +85,9 @@ class RecursiveMarkdownSplitter:
     @staticmethod
     def _fenced_lines(lines: List[str]) -> set[int]:
         """line numbers inside fenced code blocks, where a # starts a comment"""
-        fences = [(number, *fence.groups()) for number, line in enumerate(lines) if (fence := CODE_FENCE.fullmatch(line))]
+        fences = [
+            (number, *fence.groups()) for number, line in enumerate(lines) if (fence := CODE_FENCE.fullmatch(line))
+        ]
         fenced = set()
         never_closed = set()
         block_end = -1
@@ -107,104 +106,83 @@ class RecursiveMarkdownSplitter:
         return fenced
 
     def _split_by_headers(self, text: str) -> List[Dict[str, Any]]:
-        lines = text.split('\n')
+        lines = text.split("\n")
         sections = []
-        current_headers = [] 
+        current_headers = []
         current_buffer = []
-        
+
         fenced_lines = self._fenced_lines(lines)
         for number, line in enumerate(lines):
             header_match = None if number in fenced_lines else HEADING.fullmatch(line)
-            
+
             if header_match:
                 if current_buffer:
-                    content = '\n'.join(current_buffer).strip()
+                    content = "\n".join(current_buffer).strip()
                     if content:
-                        sections.append({
-                            'text': content,
-                            'metadata': {'headers': list(current_headers)}
-                        })
+                        sections.append({"text": content, "metadata": {"headers": list(current_headers)}})
                     current_buffer = []
-                
+
                 level = len(header_match.group(1))
                 title = header_match.group(2).strip()
-                
+
                 if len(current_headers) >= level:
-                    current_headers = current_headers[:level-1]
-                
+                    current_headers = current_headers[: level - 1]
+
                 current_headers.append(title)
                 current_buffer.append(line)
             else:
                 current_buffer.append(line)
-        
+
         if current_buffer:
-            content = '\n'.join(current_buffer).strip()
+            content = "\n".join(current_buffer).strip()
             if content:
-                sections.append({
-                    'text': content,
-                    'metadata': {'headers': list(current_headers)}
-                })
-                
+                sections.append({"text": content, "metadata": {"headers": list(current_headers)}})
+
         return sections
 
     def _recursive_split(self, text: str, metadata: Dict[str, Any]) -> List[Chunk]:
         """splits by paragraph, and by sentence where one paragraph is too long"""
         chunks = []
-        paragraphs = re.split(r'\n\n+', text)
-        
+        paragraphs = re.split(r"\n\n+", text)
+
         current_chunk = []
         current_len = 0
-        
+
         for para in paragraphs:
             para_len = len(para)
-            
+
             if para_len > self.chunk_size:
                 if current_chunk:
-                    chunks.append(Chunk(
-                        text='\n\n'.join(current_chunk),
-                        metadata=metadata
-                    ))
+                    chunks.append(Chunk(text="\n\n".join(current_chunk), metadata=metadata))
                     current_chunk = []
                     current_len = 0
-                
-                sentences = re.split(r'(?<=[.!?])\s+', para)
+
+                sentences = re.split(r"(?<=[.!?])\s+", para)
                 sent_buffer = []
                 sent_len = 0
-                
+
                 for sent in sentences:
                     if sent_len + len(sent) > self.chunk_size:
                         if sent_buffer:
-                            chunks.append(Chunk(
-                                text=' '.join(sent_buffer),
-                                metadata=metadata
-                            ))
+                            chunks.append(Chunk(text=" ".join(sent_buffer), metadata=metadata))
                         sent_buffer = [sent]
                         sent_len = len(sent)
                     else:
                         sent_buffer.append(sent)
                         sent_len += len(sent)
-                
+
                 if sent_buffer:
-                    chunks.append(Chunk(
-                        text=' '.join(sent_buffer),
-                        metadata=metadata
-                    ))
-            
+                    chunks.append(Chunk(text=" ".join(sent_buffer), metadata=metadata))
+
             elif current_len + para_len + 2 > self.chunk_size:
-                chunks.append(Chunk(
-                    text='\n\n'.join(current_chunk),
-                    metadata=metadata
-                ))
+                chunks.append(Chunk(text="\n\n".join(current_chunk), metadata=metadata))
                 current_chunk = [para]
                 current_len = para_len
             else:
                 current_chunk.append(para)
                 current_len += para_len + 2
-        
+
         if current_chunk:
-            chunks.append(Chunk(
-                text='\n\n'.join(current_chunk),
-                metadata=metadata
-            ))
-            
+            chunks.append(Chunk(text="\n\n".join(current_chunk), metadata=metadata))
+
         return chunks

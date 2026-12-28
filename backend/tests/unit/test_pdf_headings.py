@@ -1,4 +1,5 @@
 """headings and code comments in a pdf must stay distinguishable all the way to the chunks."""
+
 import fitz
 
 from services.chunking_service import RecursiveMarkdownSplitter

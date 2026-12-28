@@ -1,4 +1,5 @@
 """the background cleanup fails work whose worker died, and leaves slow or finished work alone."""
+
 import asyncio
 import queue
 import threading
@@ -66,10 +67,12 @@ def add_job(sessions, project_id, idle, status="processing"):
 
 def hold(sessions, project_id, ended_minutes_ago):
     with sessions() as db:
-        db.query(models.Project).filter(models.Project.id == project_id).update({
-            "export_hold_token": "queued",
-            "export_hold_until": func.now() - timedelta(minutes=ended_minutes_ago),
-        })
+        db.query(models.Project).filter(models.Project.id == project_id).update(
+            {
+                "export_hold_token": "queued",
+                "export_hold_until": func.now() - timedelta(minutes=ended_minutes_ago),
+            }
+        )
         db.commit()
 
 
@@ -267,9 +270,7 @@ class TestBackgroundCheck:
         yield ran
         release.set()
 
-    @pytest.mark.parametrize(
-        "path", ["/api/projects/list", "/api/ingest/status/j1", "/api/project/p1/export/status"]
-    )
+    @pytest.mark.parametrize("path", ["/api/projects/list", "/api/ingest/status/j1", "/api/project/p1/export/status"])
     def test_asking_for_progress_starts_one_without_waiting_for_it(self, checks, monkeypatch, path):
         # no rows, so each route answers from an empty database
         class NoRows:

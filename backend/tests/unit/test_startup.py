@@ -1,4 +1,5 @@
 """a server missing its model or its storage settings fails at startup, so it never takes traffic."""
+
 import pytest
 from fastapi.testclient import TestClient
 

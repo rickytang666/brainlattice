@@ -1,4 +1,5 @@
 """worker endpoint invoked by cloud tasks."""
+
 import logging
 from typing import Any, Dict, Optional
 
@@ -53,9 +54,7 @@ def verify_task_caller(
         from google.auth.transport import requests as google_requests
         from google.oauth2 import id_token
 
-        claims = id_token.verify_oauth2_token(
-            token, google_requests.Request(), audience=settings.WORKER_PUBLIC_URL
-        )
+        claims = id_token.verify_oauth2_token(token, google_requests.Request(), audience=settings.WORKER_PUBLIC_URL)
     except Exception as e:
         # the type only, since google's message for a malformed token quotes the token
         logger.warning(f"rejected worker token: {type(e).__name__}")

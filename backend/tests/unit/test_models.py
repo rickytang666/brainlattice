@@ -6,16 +6,19 @@ sys.path.append(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(
 
 from db.models import Project, File, Chunk, GraphNode
 
+
 # basic model validation (no DB; pgvector/JSONB not exercised)
 def test_project_model():
     p = Project(title="Test Project", status="processing")
     assert p.title == "Test Project"
     assert p.status == "processing"
 
+
 def test_file_model():
     f = File(filename="test.pdf", s3_path="pdfs/test.pdf")
     assert f.filename == "test.pdf"
     assert f.s3_path == "pdfs/test.pdf"
+
 
 def test_chunk_model():
     c = Chunk(content="chunk content")

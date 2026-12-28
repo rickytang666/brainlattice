@@ -1,4 +1,5 @@
 """fakes for driving ExportProcessor without a database, model, or storage."""
+
 import asyncio
 import contextlib
 import time
@@ -168,16 +169,12 @@ def harness(monkeypatch):
         monkeypatch.setattr(storage_service, "get_storage_service", lambda: storage)
 
         def pending(self, _db, exhausted):
-            return FakeQuery(
-                [n for n in nodes if not ExportProcessor._has_note(n) and n.concept_id not in exhausted]
-            )
+            return FakeQuery([n for n in nodes if not ExportProcessor._has_note(n) and n.concept_id not in exhausted])
 
         monkeypatch.setattr(ExportProcessor, "_pending_query", pending)
         monkeypatch.setattr(ExportProcessor, "_stored_embedding_models", lambda self, _db: set(stored_models))
 
-        processor = ExportProcessor(
-            project_id=str(PROJECT_ID), user_id="u", llm=LLM
-        )
+        processor = ExportProcessor(project_id=str(PROJECT_ID), user_id="u", llm=LLM)
         processor.note_service = FakeNotes(failures, delay=delay)
         enqueued = []
 

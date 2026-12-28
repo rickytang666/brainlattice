@@ -1,4 +1,5 @@
 """the single-node note endpoint retrieves rag context for that concept before generating."""
+
 import asyncio
 import time
 from types import SimpleNamespace

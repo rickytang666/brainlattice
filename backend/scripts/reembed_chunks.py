@@ -1,4 +1,5 @@
 """re-embeds every chunk the current local model hasn't embedded yet; safe to interrupt and rerun"""
+
 import sys
 import time
 from pathlib import Path
@@ -34,10 +35,13 @@ def reembed(db, embedder, page_size: int = PAGE_SIZE) -> int:
         if not rows:
             return done
         vectors = embedder.get_embeddings([content for _, content in rows])
-        db.bulk_update_mappings(models.Chunk, [
-            {"id": chunk_id, "embedding_384": vector, "embedding_model": embedder.model_name}
-            for (chunk_id, _), vector in zip(rows, vectors)
-        ])
+        db.bulk_update_mappings(
+            models.Chunk,
+            [
+                {"id": chunk_id, "embedding_384": vector, "embedding_model": embedder.model_name}
+                for (chunk_id, _), vector in zip(rows, vectors)
+            ],
+        )
         db.commit()
         done += len(rows)
         last_id = rows[-1][0]

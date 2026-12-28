@@ -28,10 +28,7 @@ export function NotePane({
     () => (graph ? new Map(graph.nodes.map((n) => [n.id.toLowerCase(), n.id])) : undefined),
     [graph],
   );
-  const aliases = useMemo(
-    () => graph?.nodes.find((n) => n.id === conceptId)?.aliases ?? [],
-    [graph, conceptId],
-  );
+  const aliases = useMemo(() => graph?.nodes.find((n) => n.id === conceptId)?.aliases ?? [], [graph, conceptId]);
 
   return (
     <aside

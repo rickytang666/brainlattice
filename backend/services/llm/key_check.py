@@ -1,4 +1,5 @@
 """asks a provider whether it accepts a key, without generating (or billing) any text."""
+
 import logging
 from typing import Dict, FrozenSet, Optional, Tuple
 
@@ -52,5 +53,7 @@ async def check_llm_key(llm: Optional[LLMKey]) -> LLMKey:
         if not rejected and not response.is_success:
             logger.warning(f"inconclusive {llm.provider} key check: http {response.status_code}")
     if rejected:
-        raise UserFacingError(f"{PROVIDERS[llm.provider]} rejected this API key. Check the key and the provider you picked.")
+        raise UserFacingError(
+            f"{PROVIDERS[llm.provider]} rejected this API key. Check the key and the provider you picked."
+        )
     return llm

@@ -76,17 +76,11 @@ def get_user_context(
 
     # non-uuid id with no token: tolerated only when clerk is unconfigured (local dev)
     if not clerk_configured():
-        logger.warning(
-            f"clerk not configured; accepting unverified user id '{x_user_id}'"
-        )
+        logger.warning(f"clerk not configured; accepting unverified user id '{x_user_id}'")
         return UserContext(user_id=x_user_id, is_anonymous=True, llm=llm)
 
     is_impersonation_attempt = x_user_id.startswith(CLERK_ID_PREFIX)
     raise HTTPException(
         status_code=401,
-        detail=(
-            "Sign-in required for this account"
-            if is_impersonation_attempt
-            else "Invalid user ID"
-        ),
+        detail=("Sign-in required for this account" if is_impersonation_attempt else "Invalid user ID"),
     )

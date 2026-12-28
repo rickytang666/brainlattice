@@ -84,9 +84,7 @@ export function ListStatus({ slow, loadFailed, retrying, retry }: ListStatusProp
     );
   }
   if (slow) {
-    return (
-      <LoadingMessage className="px-2 py-2">Waking the server, this can take a few seconds.</LoadingMessage>
-    );
+    return <LoadingMessage className="px-2 py-2">Waking the server, this can take a few seconds.</LoadingMessage>;
   }
   return null;
 }
@@ -110,9 +108,7 @@ function SelectionBar({ count, total, confirming, setConfirming, onToggleAll, on
         onChange={onToggleAll}
       />
       <span aria-live="polite">
-        {confirming
-          ? `Delete ${count} forever?`
-          : count > 0 ? `${count} selected` : "Select all"}
+        {confirming ? `Delete ${count} forever?` : count > 0 ? `${count} selected` : "Select all"}
       </span>
       {count > 0 && !confirming && (
         <button
@@ -132,10 +128,7 @@ function SelectionBar({ count, total, confirming, setConfirming, onToggleAll, on
           >
             Cancel
           </button>
-          <button
-            onClick={onDelete}
-            className="rounded-md bg-destructive px-2.5 py-1 font-medium text-background"
-          >
+          <button onClick={onDelete} className="rounded-md bg-destructive px-2.5 py-1 font-medium text-background">
             Delete
           </button>
         </div>
@@ -279,35 +272,34 @@ interface RowConfirmProps {
 }
 
 function RowConfirm({ title, isOpen, onCancel, onLeave, onDelete }: RowConfirmProps) {
-  return isOpen && (
-    <div
-      role="group"
-      aria-label={`Delete ${title} forever?`}
-      className="absolute inset-0 z-10 flex items-center justify-end gap-4 bg-card px-3"
-      onKeyDown={(e) => {
-        if (e.key === "Escape") onCancel();
-      }}
-      // Safari doesn't focus a clicked button, and the blur would close this before the click lands
-      onMouseDown={(e) => e.preventDefault()}
-      onBlur={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget)) onLeave();
-      }}
-    >
-      <span className="text-muted-foreground">Delete forever?</span>
-      <button
-        autoFocus
-        onClick={onCancel}
-        className="rounded-md px-2 py-1 font-medium text-muted-foreground hover:text-foreground"
+  return (
+    isOpen && (
+      <div
+        role="group"
+        aria-label={`Delete ${title} forever?`}
+        className="absolute inset-0 z-10 flex items-center justify-end gap-4 bg-card px-3"
+        onKeyDown={(e) => {
+          if (e.key === "Escape") onCancel();
+        }}
+        // Safari doesn't focus a clicked button, and the blur would close this before the click lands
+        onMouseDown={(e) => e.preventDefault()}
+        onBlur={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget)) onLeave();
+        }}
       >
-        Cancel
-      </button>
-      <button
-        onClick={onDelete}
-        className="rounded-md bg-destructive px-2.5 py-1 font-medium text-background"
-      >
-        Delete
-      </button>
-    </div>
+        <span className="text-muted-foreground">Delete forever?</span>
+        <button
+          autoFocus
+          onClick={onCancel}
+          className="rounded-md px-2 py-1 font-medium text-muted-foreground hover:text-foreground"
+        >
+          Cancel
+        </button>
+        <button onClick={onDelete} className="rounded-md bg-destructive px-2.5 py-1 font-medium text-background">
+          Delete
+        </button>
+      </div>
+    )
   );
 }
 
@@ -326,7 +318,17 @@ interface ProjectListProps extends ListStatusProps {
   onDelete: (ids: string[]) => Promise<boolean>;
 }
 
-export function ProjectList({ rows, loading, stale, canUpload, onReplace, deleting, deleteErrors, onDelete, ...status }: ProjectListProps) {
+export function ProjectList({
+  rows,
+  loading,
+  stale,
+  canUpload,
+  onReplace,
+  deleting,
+  deleteErrors,
+  onDelete,
+  ...status
+}: ProjectListProps) {
   const [query, setQuery] = useState("");
   // one value for the whole list, so only one menu or confirmation is open at a time
   const [open, setOpen] = useState<{ id: string; kind: "menu" | "confirm" } | null>(null);

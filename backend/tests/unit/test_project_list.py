@@ -1,4 +1,5 @@
 """the project list says how far each project is, in a fixed number of queries and without raw error text."""
+
 import os
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -29,7 +30,9 @@ def engine():
     engine = create_engine(TEST_DB, connect_args={"options": f"-csearch_path={schema}"})
     with engine.begin() as conn:
         conn.execute(text(f"create schema {schema}"))
-    models.Base.metadata.create_all(engine, tables=[m.__table__ for m in (models.Project, models.Job, models.GraphNode)])
+    models.Base.metadata.create_all(
+        engine, tables=[m.__table__ for m in (models.Project, models.Job, models.GraphNode)]
+    )
     yield engine
     with engine.begin() as conn:
         conn.execute(text(f"drop schema {schema} cascade"))
@@ -75,17 +78,26 @@ def add_project(db, status="complete", concepts=0, export=None, job=None, user=U
     if job:
         job_status, progress, job_metadata, result = job
         metadata["job_id"] = job_id = str(uuid.uuid4())
-        db.add(models.Job(
-            id=job_id,
-            job_type="ingest_pdf",
-            status=job_status,
-            progress=progress,
-            job_metadata={"project_id": str(project_id), **job_metadata},
-            result=result,
-        ))
-    db.add(models.Project(
-        id=project_id, title="notes.pdf", status=status, user_id=user, project_metadata=metadata, created_at=created_at
-    ))
+        db.add(
+            models.Job(
+                id=job_id,
+                job_type="ingest_pdf",
+                status=job_status,
+                progress=progress,
+                job_metadata={"project_id": str(project_id), **job_metadata},
+                result=result,
+            )
+        )
+    db.add(
+        models.Project(
+            id=project_id,
+            title="notes.pdf",
+            status=status,
+            user_id=user,
+            project_metadata=metadata,
+            created_at=created_at,
+        )
+    )
     db.flush()
     db.add_all(models.GraphNode(project_id=project_id, concept_id=f"concept {i}") for i in range(concepts))
     db.commit()
@@ -103,7 +115,11 @@ def failed_job(reason):
         ({"status": "none"}, {"state": "not_exported", "failed_notes": 0}),
         ({"status": "pending", "progress": 0}, {"state": "exporting", "failed_notes": 0}),
         (
-            {"status": "generating", "progress": 40, "note_failures": {"concept 1": {"attempts": 1, "error": "timed out"}}},
+            {
+                "status": "generating",
+                "progress": 40,
+                "note_failures": {"concept 1": {"attempts": 1, "error": "timed out"}},
+            },
             {"state": "exporting", "failed_notes": 0},
         ),
         ({"status": "complete", "failed_notes": 0, "total_notes": 4}, {"state": "ready", "failed_notes": 0}),

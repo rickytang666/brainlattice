@@ -8,29 +8,27 @@ import io
 
 settings = get_settings()
 
+
 def export_key(project_id) -> str:
     # a caller can write the same id in another case; every spelling must name one file
     return f"exports/{uuid.UUID(str(project_id))}.zip"
 
+
 class S3StorageService:
     def __init__(self):
         self.s3_client = boto3.client(
-            's3',
+            "s3",
             endpoint_url=settings.R2_S3_API_URL,
             aws_access_key_id=settings.R2_ACCESS_KEY_ID,
             aws_secret_access_key=settings.R2_SECRET_ACCESS_KEY,
-            config=Config(signature_version='s3v4'),
-            region_name='auto'  # r2 uses 'auto' or specific region
+            config=Config(signature_version="s3v4"),
+            region_name="auto",  # r2 uses 'auto' or specific region
         )
         self.bucket = settings.R2_BUCKET
 
     def upload_file(self, content: bytes, filename: str) -> str:
         try:
-            self.s3_client.upload_fileobj(
-                io.BytesIO(content),
-                self.bucket,
-                filename
-            )
+            self.s3_client.upload_fileobj(io.BytesIO(content), self.bucket, filename)
             return filename
         except Exception as e:
             raise Exception(f"failed to upload to r2: {str(e)}")
@@ -61,28 +59,23 @@ class S3StorageService:
     def get_download_url(self, filename: str, expires_in: int = 3600) -> str:
         try:
             url = self.s3_client.generate_presigned_url(
-                'get_object',
-                Params={'Bucket': self.bucket, 'Key': filename},
-                ExpiresIn=expires_in
+                "get_object", Params={"Bucket": self.bucket, "Key": filename}, ExpiresIn=expires_in
             )
             return url
         except Exception as e:
             raise Exception(f"failed to generate signed url: {str(e)}")
 
-    def get_upload_url(self, filename: str, content_type: str = 'application/pdf', expires_in: int = 3600) -> str:
+    def get_upload_url(self, filename: str, content_type: str = "application/pdf", expires_in: int = 3600) -> str:
         try:
             url = self.s3_client.generate_presigned_url(
-                'put_object',
-                Params={
-                    'Bucket': self.bucket, 
-                    'Key': filename,
-                    'ContentType': content_type
-                },
-                ExpiresIn=expires_in
+                "put_object",
+                Params={"Bucket": self.bucket, "Key": filename, "ContentType": content_type},
+                ExpiresIn=expires_in,
             )
             return url
         except Exception as e:
             raise Exception(f"failed to generate upload url: {str(e)}")
+
 
 def get_storage_service():
     return S3StorageService()

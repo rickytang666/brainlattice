@@ -33,10 +33,7 @@ export default function SearchBar({ data, search, onSearch, onSelectNode, inputR
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
-      if (
-        wrapperRef.current &&
-        !wrapperRef.current.contains(event.target as Node)
-      ) {
+      if (wrapperRef.current && !wrapperRef.current.contains(event.target as Node)) {
         setIsOpen(false);
       }
     }
@@ -117,9 +114,7 @@ export default function SearchBar({ data, search, onSearch, onSelectNode, inputR
                 selectedIndex === index ? "bg-muted" : ""
               }`}
             >
-              <span className="text-foreground font-medium truncate">
-                {result.id}
-              </span>
+              <span className="text-foreground font-medium truncate">{result.id}</span>
               {result.aliases && result.aliases.length > 0 && (
                 <span className="text-muted-foreground text-xs truncate">
                   Also known as: {result.aliases.join(", ")}

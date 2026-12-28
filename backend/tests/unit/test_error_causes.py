@@ -1,4 +1,5 @@
 """every failure leaves its cause in the logs once, without quoting a token, the ai provider or its reply."""
+
 import asyncio
 import base64
 import json
@@ -47,7 +48,9 @@ def messages(entries, text):
 
 class TestFailedRequests:
     def test_an_unreachable_database_leaves_its_traceback(self, entries):
-        assert to_http_error(OperationalError("SELECT 1", {}, Exception("neon is down")), "graph get").status_code == 503
+        assert (
+            to_http_error(OperationalError("SELECT 1", {}, Exception("neon is down")), "graph get").status_code == 503
+        )
         (entry,) = entries()
         assert (entry["severity"], entry["message"]) == ("WARNING", "graph get returned 503: Connection error")
         assert "neon is down" in entry["traceback"]
@@ -67,7 +70,6 @@ class TestFailedRequests:
         (entry,) = entries()
         assert f"HTTP {code}" in entry["message"]
         assert "sk-abc" not in str(entry)
-
 
     def test_bad_data_we_sent_the_database_leaves_its_traceback(self, entries):
         assert to_http_error(DataError("UPDATE x", {}, Exception("integer out of range")), "save").status_code == 400
@@ -89,7 +91,9 @@ def ai_errors():
 
 class TestTracebacksOfAIErrors:
     @pytest.mark.parametrize("error", ai_errors(), ids=lambda e: type(e).__name__)
-    @pytest.mark.parametrize("log", [log_job_failed, lambda e: to_http_error(e, "note generation")], ids=["job", "request"])
+    @pytest.mark.parametrize(
+        "log", [log_job_failed, lambda e: to_http_error(e, "note generation")], ids=["job", "request"]
+    )
     def test_keep_where_it_failed_and_its_type_but_no_text(self, entries, log, error):
         def step_that_failed():
             raise error
@@ -168,7 +172,9 @@ class TestJobEndings:
         assert "1 of 1 chunks failed" in entry["message"]
 
     def test_an_export_with_failed_notes_ends_with_a_warning(self, harness, entries):
-        processor, *_ = harness(["grana", "stroma"], {"grana": lambda: provider_error(openai.UnprocessableEntityError, 422)})
+        processor, *_ = harness(
+            ["grana", "stroma"], {"grana": lambda: provider_error(openai.UnprocessableEntityError, 422)}
+        )
         assert run_until_done(processor)["failed_notes"] == 1
         (entry,) = [e for e in entries() if "assembled vault" in e["message"]]
         assert entry["severity"] == "WARNING"

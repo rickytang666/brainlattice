@@ -42,7 +42,11 @@ async function getClerkToken(): Promise<string | null> {
   }
 }
 
-export async function apiFetch(input: RequestInfo | URL, init?: RequestInit, clerkUserId?: string | null): Promise<Response> {
+export async function apiFetch(
+  input: RequestInfo | URL,
+  init?: RequestInit,
+  clerkUserId?: string | null,
+): Promise<Response> {
   const headers = new Headers(init?.headers);
 
   // the backend ignores X-User-Id when a token is present; signed-out users send the uuid
@@ -57,12 +61,16 @@ export async function apiFetch(input: RequestInfo | URL, init?: RequestInit, cle
 
   return fetch(input, {
     ...init,
-    headers
+    headers,
   });
 }
 
 // only for routes that check or may use the key, so it isn't exposed on any other
-export async function apiFetchWithLLMKey(input: RequestInfo | URL, init?: RequestInit, clerkUserId?: string | null): Promise<Response> {
+export async function apiFetchWithLLMKey(
+  input: RequestInfo | URL,
+  init?: RequestInit,
+  clerkUserId?: string | null,
+): Promise<Response> {
   const headers = new Headers(init?.headers);
 
   const llmKey = readLLMKey();

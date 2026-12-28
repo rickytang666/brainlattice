@@ -1,4 +1,5 @@
 """embeddings come from one shared local model, in small batches, and never from a provider api."""
+
 import numpy as np
 import pytest
 

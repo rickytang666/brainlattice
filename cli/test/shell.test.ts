@@ -1,6 +1,16 @@
 import { Command } from 'commander';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { captureOutput, damageConfig, KEY, pressCtrlC, readConfig, run, startApi, useTerminal, writeConfig } from './helpers.js';
+import {
+  captureOutput,
+  damageConfig,
+  KEY,
+  pressCtrlC,
+  readConfig,
+  run,
+  startApi,
+  useTerminal,
+  writeConfig,
+} from './helpers.js';
 
 const prompts = vi.hoisted(() => ({ choose: vi.fn(), enterKey: vi.fn(), enterText: vi.fn(), readShellLine: vi.fn() }));
 vi.mock('../src/utils/prompts.js', () => prompts);
@@ -43,7 +53,10 @@ describe('shell', () => {
     const { infoCommand } = await import('../src/commands/info.js');
     const { configCommand } = await import('../src/commands/config.js');
     const program = new Command().version('1.2.3');
-    program.command('gen').argument('<pdf>').action((pdf) => gen(pdf));
+    program
+      .command('gen')
+      .argument('<pdf>')
+      .action((pdf) => gen(pdf));
     [listCommand, infoCommand, configCommand].forEach((command) => program.addCommand(command));
 
     await expect(runShell(program, notice)).rejects.toThrow('exit 0');

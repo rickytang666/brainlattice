@@ -11,9 +11,11 @@ from typing import Any, Dict
 SUCCESS_LEVEL_NUM = 25
 logging.addLevelName(SUCCESS_LEVEL_NUM, "SUCCESS")
 
+
 def success(self, message, *args, **kws):
     if self.isEnabledFor(SUCCESS_LEVEL_NUM):
         self._log(SUCCESS_LEVEL_NUM, message, args, **kws)
+
 
 logging.Logger.success = success
 
@@ -80,6 +82,7 @@ class CloudJsonFormatter(logging.Formatter):
             return _traceback_without_messages(causes)
         return super().formatException(ei)
 
+
 class ColorFormatter(logging.Formatter):
     """readable lines colored by level, for local runs"""
 
@@ -100,30 +103,31 @@ class ColorFormatter(logging.Formatter):
             SUCCESS_LEVEL_NUM: self.GREEN + self.format_str + self.RESET,
             logging.WARNING: self.YELLOW + self.format_str + self.RESET,
             logging.ERROR: self.RED + self.format_str + self.RESET,
-            logging.CRITICAL: self.BOLD_RED + self.format_str + self.RESET
+            logging.CRITICAL: self.BOLD_RED + self.format_str + self.RESET,
         }
 
     def format(self, record):
         formats = self.get_formats()
         log_fmt = formats.get(record.levelno, self.format_str)
-        
+
         return logging.Formatter(log_fmt, datefmt="%H:%M:%S").format(record)
+
 
 def setup_logger():
     """configures the root logger: json on cloud run, colored lines elsewhere"""
     root_logger = logging.getLogger()
-    
+
     # a handler that is already there would print every line a second time
     if root_logger.hasHandlers():
         root_logger.handlers.clear()
-        
+
     root_logger.setLevel(logging.INFO)
 
     console_handler = logging.StreamHandler(sys.stdout)
     # cloud run always sets K_SERVICE
     on_cloud_run = bool(os.getenv("K_SERVICE"))
     console_handler.setFormatter(CloudJsonFormatter() if on_cloud_run else ColorFormatter())
-    
+
     root_logger.addHandler(console_handler)
 
     if on_cloud_run:
@@ -134,7 +138,7 @@ def setup_logger():
             uvicorn_logger.propagate = True
         # cloud run already logs every request
         logging.getLogger("uvicorn.access").setLevel(logging.WARNING)
-    
+
     logging.getLogger("urllib3").setLevel(logging.WARNING)
     logging.getLogger("httpx").setLevel(logging.WARNING)
     logging.getLogger("botocore").setLevel(logging.WARNING)

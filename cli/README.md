@@ -32,7 +32,7 @@ brainlattice
 | :------- | :------------------------------------------------------------------------------------------------------------------ |
 | `login`  | Authenticate your terminal via the BrainLattice dashboard. Projects you made while signed out move to your account. |
 | `whoami` | Display current authenticated user and project usage stats.                                                         |
-| `config` | Interactive setup for your AI provider, API key and default Obsidian vault. Your key is never shown.               |
+| `config` | Interactive setup for your AI provider, API key and default Obsidian vault. Your key is never shown.                |
 | `list`   | List all your remote projects with their IDs. `--json` prints them for scripts.                                     |
 | `delete` | Delete a project by ID or title. `--yes` skips the confirmation.                                                    |
 | `info`   | Display info of this project and repository link.                                                                   |

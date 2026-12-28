@@ -1,5 +1,6 @@
 """a note that fails to generate must be reported, never shipped as a real note or as 100%;
 and an export must not compare query vectors against chunks another embedding model wrote."""
+
 import asyncio
 import io
 import zipfile
@@ -25,9 +26,7 @@ from services.export_processor import MAX_NOTE_ATTEMPTS
 class TestPartialFailure:
     def test_failed_notes_reported_not_shipped(self, harness):
         concepts = [f"concept {i}" for i in range(14)] + ["thylakoid", "stroma"]
-        processor, project, nodes, storage, _ = harness(
-            concepts, {"thylakoid": empty_note, "stroma": empty_note}
-        )
+        processor, project, nodes, storage, _ = harness(concepts, {"thylakoid": empty_note, "stroma": empty_note})
 
         result = run_until_done(processor)
 
@@ -73,9 +72,7 @@ class TestProviderRejection:
     @pytest.mark.parametrize("code", [400, 401, 402, 403, 404])
     def test_rejection_fails_the_export_and_starts_no_more_notes(self, harness, code):
         concepts = [f"concept {i:02d}" for i in range(25)]
-        processor, project, nodes, storage, enqueued = harness(
-            concepts, {"concept 03": lambda: client_error(code)}
-        )
+        processor, project, nodes, storage, enqueued = harness(concepts, {"concept 03": lambda: client_error(code)})
 
         result = run_until_done(processor)
 
@@ -109,9 +106,7 @@ class TestProviderRejection:
 
 class TestTotalFailure:
     def test_every_note_failing_fails_the_export(self, harness):
-        processor, project, _, storage, _ = harness(
-            ["grana", "stroma"], {"grana": empty_note, "stroma": empty_note}
-        )
+        processor, project, _, storage, _ = harness(["grana", "stroma"], {"grana": empty_note, "stroma": empty_note})
         result = run_until_done(processor)
         assert result["export_status"] == "failed"
         assert export_meta(project)["status"] == "failed"
@@ -168,7 +163,10 @@ class TestStepFailures:
 
         processor._enqueue_next_step = enqueue
         result = asyncio.run(processor.process())
-        assert result == {"export_status": "failed", "error": "The AI provider rejected the request (HTTP 401). Check your API key and credit."}
+        assert result == {
+            "export_status": "failed",
+            "error": "The AI provider rejected the request (HTTP 401). Check your API key and credit.",
+        }
         assert export_meta(project)["status"] == "failed"
 
 

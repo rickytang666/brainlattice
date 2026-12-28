@@ -88,7 +88,7 @@ export function useProject(
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ title: newTitle }),
         },
-        userId
+        userId,
       );
       if (!res.ok) throw new Error(`rename failed: ${res.status}`);
       renameSaved(currentProject.id, newTitle);

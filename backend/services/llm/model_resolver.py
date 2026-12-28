@@ -1,4 +1,5 @@
 """every llm model id lives here as a pydantic ai `provider:model` string; resolve_model turns one into a client"""
+
 from dataclasses import dataclass
 
 from pydantic_ai import Agent

@@ -46,6 +46,7 @@ class DownloadStats(BaseModel):
     cli_copies: int
     total: int
 
+
 @router.get("/downloads", response_model=DownloadStats)
 async def get_download_stats():
     npm_count = 0
@@ -68,11 +69,8 @@ async def get_download_stats():
     finally:
         db.close()
 
-    return DownloadStats(
-        npm_downloads=npm_count,
-        cli_copies=copies_count,
-        total=npm_count + copies_count
-    )
+    return DownloadStats(npm_downloads=npm_count, cli_copies=copies_count, total=npm_count + copies_count)
+
 
 @router.post("/copy")
 async def track_cli_copy():

@@ -1,4 +1,5 @@
 """finishing an upload checks the stored file's size before any job exists, and only ever touches the caller's own file."""
+
 import asyncio
 import threading
 import uuid
@@ -176,7 +177,9 @@ def test_a_file_that_never_arrived_starts_no_job(db, files):
 
 def test_a_storage_failure_starts_no_job(db, files):
     project_id, key = start_upload(db, files, TOO_LARGE)
-    files.size_error = ClientError({"Error": {"Code": "403"}, "ResponseMetadata": {"HTTPStatusCode": 403}}, "HeadObject")
+    files.size_error = ClientError(
+        {"Error": {"Code": "403"}, "ResponseMetadata": {"HTTPStatusCode": 403}}, "HeadObject"
+    )
 
     assert refusal(project_id, key).status_code == 500
 

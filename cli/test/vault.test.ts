@@ -21,7 +21,15 @@ it.each([
 });
 
 it('takes --vault over the saved default, and says which one it used', () => {
-  expect(chooseVault('~/picked', '~/saved')).toEqual({ vaultPath: path.join(os.homedir(), 'picked'), isDefaultVault: false });
-  expect(chooseVault(undefined, '~/saved')).toEqual({ vaultPath: path.join(os.homedir(), 'saved'), isDefaultVault: true });
-  expect(() => chooseVault()).toThrow('no vault path specified. Pass --vault or set a default with `brainlattice config`.');
+  expect(chooseVault('~/picked', '~/saved')).toEqual({
+    vaultPath: path.join(os.homedir(), 'picked'),
+    isDefaultVault: false,
+  });
+  expect(chooseVault(undefined, '~/saved')).toEqual({
+    vaultPath: path.join(os.homedir(), 'saved'),
+    isDefaultVault: true,
+  });
+  expect(() => chooseVault()).toThrow(
+    'no vault path specified. Pass --vault or set a default with `brainlattice config`.',
+  );
 });

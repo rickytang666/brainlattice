@@ -46,9 +46,7 @@ class CloudTasksService:
         )
 
         try:
-            created = self._client.create_task(
-                request=tasks_v2.CreateTaskRequest(parent=self._queue_path, task=task)
-            )
+            created = self._client.create_task(request=tasks_v2.CreateTaskRequest(parent=self._queue_path, task=task))
             return created.name
         except Exception as e:
             raise Exception(f"cloud tasks publish failed: {str(e)}")

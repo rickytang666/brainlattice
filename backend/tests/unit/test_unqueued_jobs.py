@@ -1,4 +1,5 @@
 """a job the queue refused is marked failed, but one a worker already started or finished is left alone."""
+
 import asyncio
 
 import pytest
@@ -46,7 +47,9 @@ def refuse(sessions, monkeypatch):
 
 def add_project(sessions, status="processing", **metadata):
     with sessions() as session:
-        project = models.Project(title="notes", status=status, user_id="u", project_metadata={"s3_key": "uploads/a.pdf", **metadata})
+        project = models.Project(
+            title="notes", status=status, user_id="u", project_metadata={"s3_key": "uploads/a.pdf", **metadata}
+        )
         session.add(project)
         session.commit()
         return str(project.id)

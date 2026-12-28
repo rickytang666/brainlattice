@@ -5,6 +5,7 @@ from sklearn.cluster import AgglomerativeClustering
 from schemas.graph import GraphNode
 from services.embedding_service import EmbeddingService
 
+
 class EntityResolver:
     """merges near-synonyms by clustering their embeddings, without an llm"""
 
@@ -29,10 +30,7 @@ class EntityResolver:
 
         dist_threshold = np.sqrt(2 * (1 - self.threshold))
         clustering = AgglomerativeClustering(
-            n_clusters=None,
-            distance_threshold=dist_threshold,
-            metric="euclidean",
-            linkage="average"
+            n_clusters=None, distance_threshold=dist_threshold, metric="euclidean", linkage="average"
         )
         labels = clustering.fit_predict(X_norm)
 

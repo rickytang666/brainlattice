@@ -51,9 +51,7 @@ export function CliCommand({ className = "" }: { className?: string }) {
 
     setTotalDownloads((prev) => (prev !== null ? prev + 1 : 1));
 
-    apiFetch(`${API_BASE}/stats/copy`, { method: "POST" }).catch((err) =>
-      console.error("failed to track copy:", err),
-    );
+    apiFetch(`${API_BASE}/stats/copy`, { method: "POST" }).catch((err) => console.error("failed to track copy:", err));
   };
 
   return (

@@ -2,7 +2,17 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { captureOutput, configPath, damageConfig, pressCtrlC, readConfig, run, USER_ID, useTerminal, writeConfig } from './helpers.js';
+import {
+  captureOutput,
+  configPath,
+  damageConfig,
+  pressCtrlC,
+  readConfig,
+  run,
+  USER_ID,
+  useTerminal,
+  writeConfig,
+} from './helpers.js';
 
 const prompts = vi.hoisted(() => ({ choose: vi.fn(), enterKey: vi.fn(), enterText: vi.fn() }));
 vi.mock('../src/utils/prompts.js', () => prompts);
@@ -219,7 +229,11 @@ describe('saving settings', () => {
 
 describe('saved key', () => {
   it.each([
-    ['new fields', { llm_provider: 'gemini', llm_api_key: '\u200bAIzaX\n', openrouter_key: 'r' }, { provider: 'gemini', apiKey: 'AIzaX' }],
+    [
+      'new fields',
+      { llm_provider: 'gemini', llm_api_key: '\u200bAIzaX\n', openrouter_key: 'r' },
+      { provider: 'gemini', apiKey: 'AIzaX' },
+    ],
     ['both old keys', { gemini_key: 'g', openrouter_key: 'r' }, { provider: 'openrouter', apiKey: 'r' }],
     ['only an old gemini key', { gemini_key: 'g' }, { provider: 'gemini', apiKey: 'g' }],
     ['only an old openai key', { openai_key: 'o' }, null],

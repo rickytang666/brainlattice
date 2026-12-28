@@ -1,4 +1,5 @@
 """a retried ingest must reuse the chunks a previous attempt saved, not store or embed them again."""
+
 import asyncio
 import uuid
 
@@ -328,8 +329,7 @@ class TestRetriedIngest:
         with pytest.raises(openai.APITimeoutError):
             run(extraction_error=openai.APITimeoutError(request=REQUEST))
         db.chunks += [
-            models.Chunk(file_id=c.file_id, content=c.content, embedding_model=c.embedding_model)
-            for c in db.chunks
+            models.Chunk(file_id=c.file_id, content=c.content, embedding_model=c.embedding_model) for c in db.chunks
         ]
 
         run()

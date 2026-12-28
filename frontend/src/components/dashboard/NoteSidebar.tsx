@@ -12,12 +12,7 @@ import ReactMarkdown from "react-markdown";
 import remarkMath from "remark-math";
 import remarkGfm from "remark-gfm";
 import rehypeKatex from "rehype-katex";
-import {
-  IconX,
-  IconArrowLeft,
-  IconHash,
-  IconRefresh,
-} from "@tabler/icons-react";
+import { IconX, IconArrowLeft, IconHash, IconRefresh } from "@tabler/icons-react";
 import { useSafeAuth } from "../../hooks/useSafeAuth";
 import "katex/dist/katex.min.css";
 import { API_BASE, apiFetchWithLLMKey } from "../../config";
@@ -51,10 +46,7 @@ function NoteSidebar({
   // the angle brackets let a link's target contain spaces
   const processedContent = useMemo(() => {
     if (!content) return null;
-    let md = content.replace(
-      /\[\[([^\]]+)\]\]/g,
-      (_, concept) => `[${concept}](<${concept}>)`,
-    );
+    let md = content.replace(/\[\[([^\]]+)\]\]/g, (_, concept) => `[${concept}](<${concept}>)`);
 
     // block math needs $$ on its own line; a function, since "$$" in a replacement string means one $
     md = md.replace(/\s*\$\$\s*/g, () => "\n\n$$\n\n");
@@ -91,11 +83,7 @@ function NoteSidebar({
   useEffect(() => {
     let ignore = false;
 
-    apiFetchWithLLMKey(
-      `${API_BASE}/project/${projectId}/node/${encodeURIComponent(conceptId)}/note`,
-      undefined,
-      userId,
-    )
+    apiFetchWithLLMKey(`${API_BASE}/project/${projectId}/node/${encodeURIComponent(conceptId)}/note`, undefined, userId)
       .then((res) => {
         if (!res.ok) throw new Error("failed to load note");
         return res.json();
@@ -119,7 +107,8 @@ function NoteSidebar({
     };
   }, [conceptId, projectId, userId]);
 
-  const iconButton = "flex items-center justify-center w-[30px] h-[30px] rounded-md bg-card text-muted-foreground hover:bg-muted hover:text-foreground transition-colors";
+  const iconButton =
+    "flex items-center justify-center w-[30px] h-[30px] rounded-md bg-card text-muted-foreground hover:bg-muted hover:text-foreground transition-colors";
 
   return (
     <div className="absolute inset-0 overflow-y-auto bg-card">
@@ -175,32 +164,12 @@ function NoteSidebar({
               remarkPlugins={[remarkMath, remarkGfm]}
               rehypePlugins={[rehypeKatex]}
               components={{
-                h1: ({ children }) => (
-                  <h2 className="text-xl font-semibold mt-[34px] mb-1.5">
-                    {children}
-                  </h2>
-                ),
-                h2: ({ children }) => (
-                  <h2 className="font-semibold mt-[34px] mb-1.5">
-                    {children}
-                  </h2>
-                ),
-                h3: ({ children }) => (
-                  <h3 className="font-medium mt-6 mb-1.5">
-                    {children}
-                  </h3>
-                ),
+                h1: ({ children }) => <h2 className="text-xl font-semibold mt-[34px] mb-1.5">{children}</h2>,
+                h2: ({ children }) => <h2 className="font-semibold mt-[34px] mb-1.5">{children}</h2>,
+                h3: ({ children }) => <h3 className="font-medium mt-6 mb-1.5">{children}</h3>,
                 // no `p` here: replacing it breaks how display formulas nest
-                ul: ({ children }) => (
-                  <ul className="list-disc list-outside ml-[18px] mb-3.5">
-                    {children}
-                  </ul>
-                ),
-                ol: ({ children }) => (
-                  <ol className="list-decimal list-outside ml-[22px] mb-3.5">
-                    {children}
-                  </ol>
-                ),
+                ul: ({ children }) => <ul className="list-disc list-outside ml-[18px] mb-3.5">{children}</ul>,
+                ol: ({ children }) => <ol className="list-decimal list-outside ml-[22px] mb-3.5">{children}</ol>,
                 li: ({ children }) => <li className="mb-2.5">{children}</li>,
                 blockquote: ({ children }) => (
                   <blockquote className="border-l-2 border-border pl-4 my-4 text-muted-foreground">
@@ -209,28 +178,14 @@ function NoteSidebar({
                 ),
                 table: ({ children }) => (
                   <div className="overflow-x-auto mb-6 border border-border rounded-lg">
-                    <table className="w-full text-sm text-left text-muted-foreground border-collapse">
-                      {children}
-                    </table>
+                    <table className="w-full text-sm text-left text-muted-foreground border-collapse">{children}</table>
                   </div>
                 ),
-                thead: ({ children }) => (
-                  <thead className="bg-muted">{children}</thead>
-                ),
-                th: ({ children }) => (
-                  <th className="px-4 py-2.5 font-semibold border-b border-border">
-                    {children}
-                  </th>
-                ),
-                td: ({ children }) => (
-                  <td className="px-4 py-2.5 border-b border-border">
-                    {children}
-                  </td>
-                ),
+                thead: ({ children }) => <thead className="bg-muted">{children}</thead>,
+                th: ({ children }) => <th className="px-4 py-2.5 font-semibold border-b border-border">{children}</th>,
+                td: ({ children }) => <td className="px-4 py-2.5 border-b border-border">{children}</td>,
                 pre: ({ children }) => (
-                  <pre className="bg-muted p-3 rounded-lg overflow-x-auto mb-4 border border-border">
-                    {children}
-                  </pre>
+                  <pre className="bg-muted p-3 rounded-lg overflow-x-auto mb-4 border border-border">{children}</pre>
                 ),
                 code: ({ className, children }) => {
                   const isInline = !className;
@@ -246,15 +201,9 @@ function NoteSidebar({
                   const raw = (href || "").replace(/^<|>$/g, "").trim();
                   const targetId = decodeConceptId(raw) ?? raw;
                   // a link's casing follows its sentence, but the api needs the exact id
-                  const nodeId = nodeIdsByLowercase
-                    ? nodeIdsByLowercase.get(targetId.toLowerCase())
-                    : targetId;
+                  const nodeId = nodeIdsByLowercase ? nodeIdsByLowercase.get(targetId.toLowerCase()) : targetId;
                   if (!nodeId) {
-                    return (
-                      <span className="text-muted-foreground">
-                        {children}
-                      </span>
-                    );
+                    return <span className="text-muted-foreground">{children}</span>;
                   }
                   return (
                     <button

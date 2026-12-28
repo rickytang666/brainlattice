@@ -1,4 +1,5 @@
 """cloud tasks retries any non-2xx, so the worker must 500 only when a retry can help."""
+
 import asyncio
 
 import httpx
@@ -179,9 +180,7 @@ class TestIngest:
 
     def test_processor_error_not_overwritten(self, client, jobs, monkeypatch):
         jobs.jobs["j1"].update(status="failed", result={"error": "specific reason"})
-        monkeypatch.setattr(
-            ingestion_processor, "IngestionProcessor", failing_processor(ValueError("boom"))
-        )
+        monkeypatch.setattr(ingestion_processor, "IngestionProcessor", failing_processor(ValueError("boom")))
         assert client.post("/worker", json=INGEST).status_code == 200
         assert jobs.jobs["j1"]["result"] == {"error": "specific reason"}
 

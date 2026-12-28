@@ -29,10 +29,7 @@ class OrphanLinkService:
         canonical_ids: Set[str] = set(node_map.keys())
         canonical_list = sorted(canonical_ids)
 
-        orphans = [
-            n for n in graph_data.nodes
-            if not n.outbound_links and not n.inbound_links
-        ]
+        orphans = [n for n in graph_data.nodes if not n.outbound_links and not n.inbound_links]
 
         if not orphans:
             logger.info("no degree-0 nodes to fix.")

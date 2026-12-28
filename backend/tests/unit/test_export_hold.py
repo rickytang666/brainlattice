@@ -1,5 +1,6 @@
 """at most one export chain runs per project: a second trigger or a duplicate task delivery
 generates no notes while another dispatch holds the project."""
+
 import asyncio
 import os
 import threading
@@ -49,9 +50,11 @@ def route(monkeypatch):
     monkeypatch.setattr(task_orchestrator, "TaskOrchestrator", orchestrator)
 
     def trigger(context=None):
-        return asyncio.run(export.trigger_obsidian_export(
-            str(PROJECT_ID), BackgroundTasks(), db=FakeDB(project, []), context=context or ctx()
-        ))
+        return asyncio.run(
+            export.trigger_obsidian_export(
+                str(PROJECT_ID), BackgroundTasks(), db=FakeDB(project, []), context=context or ctx()
+            )
+        )
 
     return trigger, project, hold, orchestrator
 

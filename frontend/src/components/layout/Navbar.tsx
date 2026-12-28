@@ -57,11 +57,7 @@ export function Navbar({ onOpenConfig, hasKey, crumbSlotRef, menuSlotRef }: Navb
           className="flex items-center justify-center w-[30px] h-[30px] rounded-md hover:bg-muted hover:text-foreground transition-colors"
           title={hasKey ? "API key set" : "Add your API key"}
         >
-          {hasKey ? (
-            <IconSettings className="w-4 h-4" stroke={1.75} />
-          ) : (
-            <IconKey className="w-4 h-4" stroke={1.75} />
-          )}
+          {hasKey ? <IconSettings className="w-4 h-4" stroke={1.75} /> : <IconKey className="w-4 h-4" stroke={1.75} />}
         </button>
 
         {import.meta.env.VITE_CLERK_PUBLISHABLE_KEY && (

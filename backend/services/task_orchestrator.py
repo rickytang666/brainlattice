@@ -104,14 +104,11 @@ class TaskOrchestrator:
             # best effort, so the caller still sees why queueing failed
             logger.exception(f"could not mark job {job_id} failed after it wasn't queued")
 
-    async def request_ingestion(
-        self, 
-        filename: str, 
-        user_id: Optional[str] = None
-    ) -> Dict[str, Any]:
+    async def request_ingestion(self, filename: str, user_id: Optional[str] = None) -> Dict[str, Any]:
         """creates the project and a signed link to upload its file to; the job starts in finalize_ingestion"""
         from db.session import SessionLocal
         from db import models
+
         file_id = str(uuid.uuid4())
         ext = os.path.splitext(filename)[1]
         s3_key = f"uploads/{file_id}{ext}"
@@ -120,7 +117,7 @@ class TaskOrchestrator:
         project_id = None
         try:
             new_proj = models.Project(
-                title=filename, 
+                title=filename,
                 status="processing",
                 user_id=user_id,
                 # kept here so deleting the project finds the pdf even if ingest never records it
@@ -137,13 +134,8 @@ class TaskOrchestrator:
             db.close()
 
         upload_url = self.storage.get_upload_url(s3_key)
-        
-        return {
-            "upload_url": upload_url,
-            "s3_key": s3_key,
-            "project_id": project_id,
-            "filename": filename
-        }
+
+        return {"upload_url": upload_url, "s3_key": s3_key, "project_id": project_id, "filename": filename}
 
     async def finalize_ingestion(
         self,
@@ -152,7 +144,7 @@ class TaskOrchestrator:
         filename: str,
         llm: LLMKey,
         user_id: Optional[str] = None,
-        background_tasks: Optional[Any] = None
+        background_tasks: Optional[Any] = None,
     ) -> Dict[str, Any]:
         """starts the job for a project whose file has been uploaded"""
         await self._check_uploaded_file(project_id, s3_key, user_id)
@@ -160,14 +152,15 @@ class TaskOrchestrator:
         job_id = str(uuid.uuid4())
         # byok keys never enter job state; they travel only in the queue payload
         metadata = {
-            "filename": filename, 
+            "filename": filename,
             "s3_key": s3_key,
             "project_id": project_id,
             "user_id": user_id,
         }
-        
+
         from db.session import SessionLocal
         from db import models
+
         db = SessionLocal()
         try:
             # locked, so an abandon at the same moment can't leave a project with a running job marked failed
@@ -186,17 +179,14 @@ class TaskOrchestrator:
             meta["job_id"] = job_id
             project.project_metadata = meta
             from sqlalchemy.orm.attributes import flag_modified
+
             flag_modified(project, "project_metadata")
             db.commit()
         finally:
             db.close()
 
-        self.jobs.create_job(
-            job_id=job_id,
-            job_type="ingest_pdf",
-            metadata=metadata
-        )
-        
+        self.jobs.create_job(job_id=job_id, job_type="ingest_pdf", metadata=metadata)
+
         msg_id = self._dispatch_ingest(
             background_tasks,
             job_id=job_id,
@@ -204,13 +194,8 @@ class TaskOrchestrator:
             file_key=s3_key,
             llm=llm,
         )
-        
-        return {
-            "status": "queued",
-            "job_id": job_id,
-            "msg_id": msg_id,
-            "project_id": project_id
-        }
+
+        return {"status": "queued", "job_id": job_id, "msg_id": msg_id, "project_id": project_id}
 
     async def _check_uploaded_file(self, project_id: str, s3_key: str, user_id: Optional[str]):
         """refuses a missing or too large file; a too large one is removed and its project failed"""
@@ -261,8 +246,8 @@ class TaskOrchestrator:
             return abandoned == 1
 
     async def trigger_export(
-        self, 
-        project_id: str, 
+        self,
+        project_id: str,
         user_id: str,
         llm: LLMKey,
         background_tasks: Optional[Any] = None,
@@ -277,6 +262,5 @@ class TaskOrchestrator:
             "export_token": hold_token,
         }
         msg_id = self._dispatch(payload, background_tasks)
-        
-        return msg_id
 
+        return msg_id

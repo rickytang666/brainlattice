@@ -1,4 +1,5 @@
 """classify pipeline failures as transient (worth retrying) or permanent."""
+
 import asyncio
 import re
 import sys
@@ -35,18 +36,21 @@ _REJECTED = "The AI provider rejected the request (HTTP {status}). Check your AP
 _PROVIDER_STATUS = "Provider returned HTTP {status}"
 _STORAGE_STATUS = "File storage returned HTTP {status}"
 
-_SHOWN_REASONS = {message.lower(): message for message in (
-    DAILY_QUOTA_MESSAGE,
-    NO_QUOTA_MESSAGE,
-    EMPTY_PDF_MESSAGE,
-    UNREADABLE_PDF_MESSAGE,
-    UNREADABLE_REPLY_MESSAGE,
-    MISSING_KEY_MESSAGE,
-    INGEST_STOPPED_MESSAGE,
-    QUEUE_FAILED_MESSAGE,
-    TIMED_OUT_MESSAGE,
-    CONNECTION_ERROR_MESSAGE,
-)}
+_SHOWN_REASONS = {
+    message.lower(): message
+    for message in (
+        DAILY_QUOTA_MESSAGE,
+        NO_QUOTA_MESSAGE,
+        EMPTY_PDF_MESSAGE,
+        UNREADABLE_PDF_MESSAGE,
+        UNREADABLE_REPLY_MESSAGE,
+        MISSING_KEY_MESSAGE,
+        INGEST_STOPPED_MESSAGE,
+        QUEUE_FAILED_MESSAGE,
+        TIMED_OUT_MESSAGE,
+        CONNECTION_ERROR_MESSAGE,
+    )
+}
 _SHOWN_STATUS_REASONS = {
     template: re.compile(re.escape(template).replace(re.escape("{status}"), r"(\d{3})"), re.IGNORECASE)
     for template in (_REJECTED, _PROVIDER_STATUS, _STORAGE_STATUS)

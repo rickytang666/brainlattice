@@ -40,7 +40,9 @@ export const listCommand = new Command('list')
       printTable(projects);
       if (!signedIn) {
         console.log();
-        warn("You're signed out, so only this computer can see these. `brainlattice login` moves them to your account.");
+        warn(
+          "You're signed out, so only this computer can see these. `brainlattice login` moves them to your account.",
+        );
       }
     } catch (error) {
       reportError(error);
@@ -54,7 +56,9 @@ function shorten(title: string): string {
 function printTable(projects: Project[]): void {
   const titles = projects.map((project) => shorten(projectLabel(project)));
   const widths = { id: 10, title: Math.max(...titles.map((title) => title.length), 'title'.length) + 2, status: 14 };
-  console.log(chalk.dim(`${'ID'.padEnd(widths.id)}${'Title'.padEnd(widths.title)}${'Status'.padEnd(widths.status)}Created`));
+  console.log(
+    chalk.dim(`${'ID'.padEnd(widths.id)}${'Title'.padEnd(widths.title)}${'Status'.padEnd(widths.status)}Created`),
+  );
   projects.forEach(({ id, status, created_at }, index) => {
     const colorStatus = STATUS_COLORS[status] ?? String;
     console.log(

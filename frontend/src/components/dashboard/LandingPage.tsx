@@ -158,7 +158,9 @@ function HomeHero({ isNew, uploading, canUpload, notice, onChoose }: HomeHeroPro
 
       {isNew && <HomePicture />}
 
-      <div className={`flex flex-col items-center gap-x-4 gap-y-3 text-muted-foreground sm:flex-row ${isNew ? "" : "mt-6"}`}>
+      <div
+        className={`flex flex-col items-center gap-x-4 gap-y-3 text-muted-foreground sm:flex-row ${isNew ? "" : "mt-6"}`}
+      >
         <button
           onClick={onChoose}
           disabled={!canUpload}
@@ -173,9 +175,7 @@ function HomeHero({ isNew, uploading, canUpload, notice, onChoose }: HomeHeroPro
         </button>
         <span>or drop one anywhere, up to 25 MB</span>
       </div>
-      {notice && (
-        <ErrorMessage className="mt-3 max-w-[520px]">{notice}</ErrorMessage>
-      )}
+      {notice && <ErrorMessage className="mt-3 max-w-[520px]">{notice}</ErrorMessage>}
 
       {isNew && (
         <p className="mt-[22px] text-muted-foreground">
@@ -222,7 +222,8 @@ function usePdfUpload(
   const deleteProject = async (id: string): Promise<string | null> => {
     try {
       const res = await apiFetch(`${API_BASE}/project/${id}`, { method: "DELETE" }, userId);
-      if (!res.ok && res.status !== 404) return await failureReason(res, "Couldn't delete the project. Try again in a moment.");
+      if (!res.ok && res.status !== 404)
+        return await failureReason(res, "Couldn't delete the project. Try again in a moment.");
       removeProject(id);
       return null;
     } catch (err) {
@@ -272,7 +273,9 @@ function usePdfUpload(
       });
     } catch (err) {
       console.error("failed to upload PDF:", err);
-      setNotice(err instanceof UploadError ? err.message : "Couldn't reach the server. Check your connection and try again.");
+      setNotice(
+        err instanceof UploadError ? err.message : "Couldn't reach the server. Check your connection and try again.",
+      );
       setPending(null);
       if (projectId) failUpload(projectId);
       return;

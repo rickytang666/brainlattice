@@ -1,4 +1,5 @@
 """marks ingests and exports failed when their worker died without recording it, for example out of memory."""
+
 import logging
 import threading
 import time
@@ -27,7 +28,9 @@ CHECK_EVERY_SECONDS = 300
 # cloud run can pause the server mid-check; postgres then drops the check, so its row locks can't block a user
 PAUSED_CHECK_LIMIT = "5s"
 
-EXPORT_STOPPED_MESSAGE = "The export stopped before it finished. Export again to continue from the notes already written."
+EXPORT_STOPPED_MESSAGE = (
+    "The export stopped before it finished. Export again to continue from the notes already written."
+)
 
 Project, Job = models.Project, models.Job
 
@@ -126,7 +129,9 @@ def _fail_exports(db: Session) -> list[str]:
     last_alive = func.coalesce(Project.export_hold_until, Project.updated_at)
     stuck = (
         db.query(Project)
-        .filter(Project.project_metadata["export"]["status"].astext.in_(("pending", "generating")), _is_stale(last_alive))
+        .filter(
+            Project.project_metadata["export"]["status"].astext.in_(("pending", "generating")), _is_stale(last_alive)
+        )
         .with_for_update(skip_locked=True)
         .all()
     )

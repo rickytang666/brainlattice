@@ -51,7 +51,11 @@ export default function ProjectDashboard({ crumbSlot, menuSlot }: ProjectDashboa
   }, []);
   // one error line for both, so starting anything clears the last failure
   const { exportStatus, exportLoading, startExport, downloadVault } = useVaultExport(projectIdFromUrl, setError);
-  const { currentProject, projectGraph, graphLoading, renameProject } = useProject(projectIdFromUrl, setError, resetView);
+  const { currentProject, projectGraph, graphLoading, renameProject } = useProject(
+    projectIdFromUrl,
+    setError,
+    resetView,
+  );
 
   // any selection empties the search field, so the graph never stays faded behind a note
   const openConcept = useCallback((id: string | null) => {
@@ -85,7 +89,9 @@ export default function ProjectDashboard({ crumbSlot, menuSlot }: ProjectDashboa
       {selectedProjectId && (
         <div className="flex-1 flex min-w-0 min-h-0 relative">
           {/* under the note on a phone, so out of tab order and out of a screen reader's reach there */}
-          <section className={`flex-1 min-w-0 flex flex-col ${selectedNodeId && !noteHidden ? "max-md:invisible" : ""}`}>
+          <section
+            className={`flex-1 min-w-0 flex flex-col ${selectedNodeId && !noteHidden ? "max-md:invisible" : ""}`}
+          >
             {projectGraph && (
               <ProjectToolbar
                 graph={projectGraph}
@@ -157,15 +163,17 @@ export default function ProjectDashboard({ crumbSlot, menuSlot }: ProjectDashboa
         </div>
       )}
 
-      {crumbSlot && currentProject && createPortal(
-        <ProjectCrumb
-          title={currentProject.title}
-          editing={editingTitle}
-          onEditingChange={setEditingTitle}
-          onRename={renameProject}
-        />,
-        crumbSlot,
-      )}
+      {crumbSlot &&
+        currentProject &&
+        createPortal(
+          <ProjectCrumb
+            title={currentProject.title}
+            editing={editingTitle}
+            onEditingChange={setEditingTitle}
+            onRename={renameProject}
+          />,
+          crumbSlot,
+        )}
 
       <CommandMenuButton slot={menuSlot} onOpen={() => setCmdOpen(true)} />
 

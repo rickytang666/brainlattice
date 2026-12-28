@@ -1,4 +1,5 @@
 """who may read, finalize, or claim another caller's jobs and projects."""
+
 import asyncio
 import uuid
 
@@ -75,7 +76,9 @@ class TestJobStatus:
             asyncio.run(ingest.get_status("job_1", context=ctx(OTHER)))
         assert exc.value.status_code == 404
 
-    @pytest.mark.parametrize("result", [{"error": "(psycopg2.OperationalError) host 10.0.0.4"}, {"error": None}, {}, None])
+    @pytest.mark.parametrize(
+        "result", [{"error": "(psycopg2.OperationalError) host 10.0.0.4"}, {"error": None}, {}, None]
+    )
     def test_a_failure_shows_no_raw_error_text(self, jobs, result):
         jobs.jobs["job_1"]["result"] = result
         job = asyncio.run(ingest.get_status("job_1", context=ctx(OWNER)))

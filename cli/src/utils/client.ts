@@ -22,7 +22,13 @@ export function createApiClient(signal?: AbortSignal): ApiClient {
   if (config.user_id) headers['X-User-Id'] = config.user_id;
   if (config.session_token) headers.Authorization = `Bearer ${config.session_token}`;
 
-  async function request(method: string, path: string, body?: unknown, extraHeaders?: Record<string, string>, stop?: AbortSignal): Promise<any> {
+  async function request(
+    method: string,
+    path: string,
+    body?: unknown,
+    extraHeaders?: Record<string, string>,
+    stop?: AbortSignal,
+  ): Promise<any> {
     let res: Response;
     let text: string;
     try {

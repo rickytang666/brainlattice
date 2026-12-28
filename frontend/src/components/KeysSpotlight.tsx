@@ -137,6 +137,6 @@ export function KeysSpotlight({ targetSelector, onDismiss }: KeysSpotlightProps)
         </div>
       </div>
     </>,
-    document.body
+    document.body,
   );
 }

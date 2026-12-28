@@ -1,4 +1,5 @@
 """re-ingesting a project must update graph nodes in place, not wipe their notes."""
+
 import uuid
 from pathlib import Path
 
@@ -83,9 +84,7 @@ class TestReingest:
         stale = db_node("mitochondria", content="old note")
         session = FakeSession([kept, stale])
 
-        GraphPersistenceService(session).save_graph(
-            str(PROJECT_ID), graph(("stroma", []), ("thylakoid", []))
-        )
+        GraphPersistenceService(session).save_graph(str(PROJECT_ID), graph(("stroma", []), ("thylakoid", [])))
 
         assert session.added == ["thylakoid"]
         assert session.deleted == [stale]
@@ -113,9 +112,7 @@ class TestReingest:
     def test_duplicate_incoming_concept_inserted_once(self):
         session = FakeSession([])
 
-        GraphPersistenceService(session).save_graph(
-            str(PROJECT_ID), graph(("stroma", []), ("stroma", ["x"]))
-        )
+        GraphPersistenceService(session).save_graph(str(PROJECT_ID), graph(("stroma", []), ("stroma", ["x"])))
 
         assert session.added == ["stroma"]
 
@@ -145,8 +142,17 @@ class TestOverlappingIngest:
     """a concurrent or redelivered ingest may insert the same concept between our read and our write"""
 
     def compiled(self):
-        rows = [{"id": uuid.uuid4(), "project_id": PROJECT_ID, "concept_id": "stroma", "aliases": [],
-                 "outbound_links": ["thylakoid"], "inbound_links": [], "node_metadata": {}}]
+        rows = [
+            {
+                "id": uuid.uuid4(),
+                "project_id": PROJECT_ID,
+                "concept_id": "stroma",
+                "aliases": [],
+                "outbound_links": ["thylakoid"],
+                "inbound_links": [],
+                "node_metadata": {},
+            }
+        ]
         return str(upsert_nodes_statement(rows).compile(dialect=postgresql.dialect()))
 
     def test_insert_conflicts_on_project_concept_instead_of_raising(self):

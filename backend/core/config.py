@@ -2,6 +2,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from functools import lru_cache
 from typing import Optional
 
+
 class Settings(BaseSettings):
     # clerk auth (jwt verification). set at least one of these in production;
     # without them the backend cannot verify identity.
@@ -10,9 +11,9 @@ class Settings(BaseSettings):
 
     # comma-separated list of allowed browser origins. "*" only for local dev.
     CORS_ALLOW_ORIGINS: str = "*"
-    
+
     DATABASE_URL: str
-    
+
     R2_BUCKET: Optional[str] = None
     R2_ACCESS_KEY_ID: Optional[str] = None
     R2_SECRET_ACCESS_KEY: Optional[str] = None
@@ -29,11 +30,8 @@ class Settings(BaseSettings):
     # full url of the /worker route: the queue's delivery target and the oidc audience
     WORKER_PUBLIC_URL: Optional[str] = None
 
-    model_config = SettingsConfigDict(
-        env_file=".env",
-        case_sensitive=True,
-        extra="ignore"
-    )
+    model_config = SettingsConfigDict(env_file=".env", case_sensitive=True, extra="ignore")
+
 
 @lru_cache()
 def get_settings():

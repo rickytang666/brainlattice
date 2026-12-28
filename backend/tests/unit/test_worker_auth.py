@@ -2,6 +2,7 @@
 the worker runs the full llm pipeline, so an open endpoint is both a data and a
 cost problem. these cover the cases where verification must refuse.
 """
+
 import pytest
 from fastapi import HTTPException
 

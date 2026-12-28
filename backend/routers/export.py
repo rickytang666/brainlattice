@@ -12,12 +12,13 @@ from services.project_access import get_owned_project
 logger = logging.getLogger(__name__)
 router = APIRouter()
 
+
 @router.post("/project/{project_id}/export/obsidian")
 async def trigger_obsidian_export(
     project_id: str,
     background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
-    context: UserContext = Depends(get_user_context)
+    context: UserContext = Depends(get_user_context),
 ):
     """trigger the asynchronous obsidian vault export process"""
     hold_token = None
@@ -36,16 +37,13 @@ async def trigger_obsidian_export(
             }
 
         metadata = project.project_metadata or {}
-        metadata["export"] = {
-            "status": "pending",
-            "progress": 0,
-            "message": "Export requested..."
-        }
+        metadata["export"] = {"status": "pending", "progress": 0, "message": "Export requested..."}
         project.project_metadata = metadata
         flag_modified(project, "project_metadata")
         db.commit()
 
         from services.task_orchestrator import QUEUE_FAILED_MESSAGE, TaskOrchestrator
+
         try:
             await TaskOrchestrator().trigger_export(
                 project_id=project_id,
@@ -84,11 +82,10 @@ def _release_quietly(db: Session, project_id: str, hold_token: str):
         db.rollback()
         logger.exception(f"could not release the export hold on project {project_id}")
 
+
 @router.get("/project/{project_id}/export/status")
 async def get_export_status(
-    project_id: str,
-    db: Session = Depends(get_db),
-    context: UserContext = Depends(get_user_context)
+    project_id: str, db: Session = Depends(get_db), context: UserContext = Depends(get_user_context)
 ):
     """get current status of obsidian export"""
     stuck_jobs.check_in_background()
@@ -100,11 +97,10 @@ async def get_export_status(
     except Exception as e:
         raise to_http_error(e, "status")
 
+
 @router.get("/project/{project_id}/export/download")
 async def download_obsidian_export(
-    project_id: str,
-    db: Session = Depends(get_db),
-    context: UserContext = Depends(get_user_context)
+    project_id: str, db: Session = Depends(get_db), context: UserContext = Depends(get_user_context)
 ):
     """get signed download URL for the obsidian vault zip"""
     try:
@@ -112,7 +108,7 @@ async def download_obsidian_export(
 
         metadata = project.project_metadata or {}
         export_meta = metadata.get("export", {})
-        
+
         if export_meta.get("status") != "complete":
             raise HTTPException(status_code=400, detail="Export not ready")
 
@@ -121,6 +117,7 @@ async def download_obsidian_export(
             raise HTTPException(status_code=404, detail="Export file not found")
 
         from services.storage_service import get_storage_service
+
         storage = get_storage_service()
         download_url = storage.get_download_url(file_key)
 

@@ -37,18 +37,11 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(
-    lifespan=lifespan,
-    title="BrainLattice API",
-    description="pdf to knowledge graph api",
-    version="1.0.0"
-)
+app = FastAPI(lifespan=lifespan, title="BrainLattice API", description="pdf to knowledge graph api", version="1.0.0")
 
 _origins = [o.strip() for o in settings.CORS_ALLOW_ORIGINS.split(",") if o.strip()]
 if _origins == ["*"]:
-    logger.warning(
-        "CORS_ALLOW_ORIGINS is '*'. set it to your frontend origins in production."
-    )
+    logger.warning("CORS_ALLOW_ORIGINS is '*'. set it to your frontend origins in production.")
 
 app.add_middleware(
     CORSMiddleware,
@@ -64,14 +57,18 @@ app.include_router(export.router, prefix="/api", tags=["export"])
 app.include_router(stats.router, prefix="/api/stats", tags=["stats"])
 app.include_router(worker.router, tags=["worker"])
 
+
 @app.get("/")
 async def root():
     return {"message": "api running"}
+
 
 @app.get("/health")
 async def health_check():
     return {"status": "healthy"}
 
+
 if __name__ == "__main__":
     import uvicorn
+
     uvicorn.run(app, host="0.0.0.0", port=8000)

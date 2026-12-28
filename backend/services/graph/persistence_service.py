@@ -10,6 +10,7 @@ import logging
 
 logger = logging.getLogger(__name__)
 
+
 class GraphPersistenceService:
     def __init__(self, db: Session):
         self.db = db
@@ -20,9 +21,7 @@ class GraphPersistenceService:
         nodes that survive, matched ignoring casing, keep their generated note content; stale ones are removed.
         """
         try:
-            existing = self.db.query(models.GraphNode).filter(
-                models.GraphNode.project_id == project_id
-            ).all()
+            existing = self.db.query(models.GraphNode).filter(models.GraphNode.project_id == project_id).all()
 
             by_concept: dict[str, models.GraphNode] = {}
             for node in existing:
@@ -49,15 +48,17 @@ class GraphPersistenceService:
 
                 db_node = by_concept.get(key)
                 if db_node is None:
-                    new_nodes.append({
-                        "id": uuid.uuid4(),
-                        "project_id": project_id,
-                        "concept_id": node.id,
-                        "aliases": node.aliases,
-                        "outbound_links": node.outbound_links,
-                        "inbound_links": node.inbound_links,
-                        "node_metadata": {},
-                    })
+                    new_nodes.append(
+                        {
+                            "id": uuid.uuid4(),
+                            "project_id": project_id,
+                            "concept_id": node.id,
+                            "aliases": node.aliases,
+                            "outbound_links": node.outbound_links,
+                            "inbound_links": node.inbound_links,
+                            "node_metadata": {},
+                        }
+                    )
                 else:
                     db_node.concept_id = node.id
                     db_node.aliases = node.aliases

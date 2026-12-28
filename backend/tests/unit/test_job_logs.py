@@ -1,4 +1,5 @@
 """a failed job must be findable in cloud logging: ids on every line, and one error entry with the traceback."""
+
 import asyncio
 import io
 import json
@@ -172,7 +173,6 @@ class TestJobFailed:
         # error reporting would email about this one
         assert "stack_trace" not in entry
 
-
     @pytest.mark.parametrize("header,failures", [(FIRST_ATTEMPT, 0), (LAST_ATTEMPT, 1)])
     def test_an_export_that_cannot_queue_its_next_step(self, client, monkeypatch, harness, entries, header, failures):
         enqueue_next_step = ExportProcessor._enqueue_next_step
@@ -199,7 +199,9 @@ class TestTaskFields:
 
         lines = ours(entries())
         assert sum("generated note" in e["message"] for e in lines) == 12
-        assert {(e.get("project_id"), e.get("action"), e.get("retry_count")) for e in lines} == {("p1", "prepare_export", 0)}
+        assert {(e.get("project_id"), e.get("action"), e.get("retry_count")) for e in lines} == {
+            ("p1", "prepare_export", 0)
+        }
 
     def test_two_jobs_at_once_keep_their_own_ids(self, monkeypatch, entries):
         class Slow:

@@ -73,7 +73,9 @@ function readConfigFile(): CliConfig {
     content = fs.readFileSync(CONFIG_FILE, 'utf-8');
   } catch (error: any) {
     // the settings inside may be fine, so this must not suggest deleting them
-    throw new Error(`could not open your settings in ~/.brainlattice/config.json. Check the file's permissions.\n${error.message}`);
+    throw new Error(
+      `could not open your settings in ~/.brainlattice/config.json. Check the file's permissions.\n${error.message}`,
+    );
   }
   try {
     const parsed: unknown = JSON.parse(content);

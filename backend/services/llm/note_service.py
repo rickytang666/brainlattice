@@ -55,12 +55,15 @@ class NodeNoteService:
         # called from a worker thread, and sessions can't be shared across threads
         db = SessionLocal()
         try:
-            rows = db.execute(_BATCH_CHUNK_SEARCH, {
-                "ords": list(range(len(vectors))),
-                "vectors": ["[" + ",".join(map(str, v)) + "]" for v in vectors],
-                "project_id": str(project_id),
-                "per_note": RAG_CHUNKS_PER_NOTE,
-            }).all()
+            rows = db.execute(
+                _BATCH_CHUNK_SEARCH,
+                {
+                    "ords": list(range(len(vectors))),
+                    "vectors": ["[" + ",".join(map(str, v)) + "]" for v in vectors],
+                    "project_id": str(project_id),
+                    "per_note": RAG_CHUNKS_PER_NOTE,
+                },
+            ).all()
         finally:
             db.close()
             self.timings["rag_search"] += time.perf_counter() - search_start
