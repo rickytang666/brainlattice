@@ -44,7 +44,10 @@ export function KeysSpotlight({ targetSelector, onDismiss }: KeysSpotlightProps)
   };
 
   const onEscape = useEffectEvent((e: KeyboardEvent) => {
-    if (e.key === "Escape") dismiss();
+    if (e.key !== "Escape") return;
+    // an Escape typed in a field behind the hint is meant for that field
+    if (e.target instanceof Element && e.target.matches("input, textarea, select, [contenteditable]")) return;
+    dismiss();
   });
 
   // the hint is invisible until measured, so an earlier Escape is meant for something else
