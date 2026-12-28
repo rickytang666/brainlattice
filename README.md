@@ -26,14 +26,14 @@ Or watch it on [YouTube](https://youtu.be/T3rIfQf7UWE).
 
 PDFs are linear, but knowledge is a network. Tools like NotebookLM or ChatPDF are great for quick Q & A, but they lock your data inside their SaaS ecosystems.
 
-Turning a 200+ page textbook into a structured system of notes, links, and concepts in your own Obsidian vault, is a manual work that most people never finish.
+Turning a 200+ page textbook into a structured system of notes, links, and concepts in your own Obsidian vault is manual work that most people never finish.
 
 ## The Solution
 
 BrainLattice reads the PDF and does all of it automatically: extracts concepts, maps relationships, and writes full markdown notes. Drop it into Obsidian and you're way ahead in learning the contents.
 
 - **Obsidian Vaults**: Auto-generated notes with `[[backlinks]]` ready to open in Obsidian.
-- **WebGL Knowledge Graph**: Interactive, searchable force graph. See the whole textbook in one canvas.
+- **Interactive Knowledge Graph**: Searchable force graph. See the whole textbook in one canvas.
 - **Source-grounded Notes**: Every note is written from the matching passages in your PDF.
 - **Concept Hierarchy**: Ancestors (prerequisites) and descendants for every node.
 - **CLI Workflow**: `brainlattice` -> `config` -> `gen path/to/pdf`, done.
@@ -55,11 +55,11 @@ Requires one API key from [Anthropic](https://platform.claude.com/settings/keys)
 
 1. Open [BrainLattice web app](https://brainlattice.rickytang.dev).
 2. Pick your provider and add its API key by clicking the key icon in the top navigation bar.
-3. (Optional) You can sign up for an account to sync your projects across devices; otherwise it's local-only.
+3. (Optional) Sign up for an account to sync your projects across devices. Without one, they are stored on our server, but only the browser you used can open them.
 4. Upload a PDF.
 5. Wait for the graph generation to complete.
 6. Click on any node to view the LLM-generated notes.
-7. If you want a Obsidian vault with full notes, click "export" to export the graph, and click "download" to download the prepared zip file. Then unzip the file and open it in Obsidian (File > Open Vault > Open Folder as Vault).
+7. If you want an Obsidian vault with full notes, click "Export vault", then "Download" once it's ready. Unzip the file and open it in Obsidian (File > Open Vault > Open Folder as Vault).
 
 ### BrainLattice CLI
 

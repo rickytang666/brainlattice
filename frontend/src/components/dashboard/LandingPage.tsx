@@ -61,7 +61,7 @@ async function sendPdf(file: File, userId: string | null | undefined, onProject:
   const { upload_url, s3_key, project_id } = await requestRes.json();
   onProject(project_id);
 
-  // direct upload to r2 (bypasses lambda 6mb limit)
+  // a plain fetch, since this goes to storage, which must not see the login or the API key
   const uploadRes = await fetch(upload_url, {
     method: "PUT",
     // the upload url is signed for this type, and some systems report none for a PDF
@@ -106,7 +106,7 @@ async function reportFailedUpload(
       const mayStillMove = res.status === 404 && currentUser() !== uploadedAs;
       if (res.status < 500 && !mayStillMove) return;
     } catch (err) {
-      console.error(err);
+      console.error("failed to report the unfinished upload:", err);
     }
     await sleep(REPORT_RETRY_MS);
   }
@@ -226,7 +226,7 @@ function usePdfUpload(
       removeProject(id);
       return null;
     } catch (err) {
-      console.error(err);
+      console.error("failed to delete project:", err);
       return "Couldn't reach the server. Refresh to see whether the project was deleted.";
     }
   };
@@ -271,7 +271,7 @@ function usePdfUpload(
         setPending({ ...row, id });
       });
     } catch (err) {
-      console.error(err);
+      console.error("failed to upload PDF:", err);
       setNotice(err instanceof UploadError ? err.message : "Couldn't reach the server. Check your connection and try again.");
       setPending(null);
       if (projectId) failUpload(projectId);

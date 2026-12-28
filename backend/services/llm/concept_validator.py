@@ -1,7 +1,4 @@
-"""
-conceptvalidator: llm pass to identify invalid concept ids (metadata, dates, etc.).
-c3 — single call per document to clean extraction noise.
-"""
+"""finds concept ids that aren't concepts, such as dates and document metadata, with one llm call per document."""
 import asyncio
 import json
 import logging
@@ -27,18 +24,11 @@ def _is_worth_retrying(error: BaseException) -> bool:
 
 
 class ConceptValidator:
-    """
-    identifies invalid concept ids via llm.
-    """
-
     def __init__(self, llm: LLMKey):
         self._agent = text_agent(llm)
         self.prompts = get_prompt_service()
 
     async def get_invalid_concepts(self, concept_ids: List[str]) -> Set[str]:
-        """
-        return set of concept ids that are invalid (dates, metadata, etc.).
-        """
         if not concept_ids:
             return set()
 
@@ -52,7 +42,7 @@ class ConceptValidator:
             async with asyncio.timeout(TIME_LIMIT_SECONDS):
                 invalid = await self._call_model(prompt)
 
-            # only return ids that were in the original list (case-insensitive)
+            # the reply can change an id's casing or name one that wasn't asked about
             id_lower_to_orig = {c.lower(): c for c in concept_ids}
             result = set()
             for x in invalid:

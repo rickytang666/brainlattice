@@ -17,7 +17,7 @@ async def request_upload(
     request: RequestUploadRequest,
     context: UserContext = Depends(get_user_context)
 ):
-    """Phase 1: Get presigned URL for direct upload to R2"""
+    """get a signed URL to upload the PDF to, and the ID of its new project"""
     try:
         # before the project row exists, so a bad key leaves nothing behind
         await check_llm_key(context.llm)
@@ -37,7 +37,7 @@ async def finalize_upload(
     request: FinalizeUploadRequest,
     context: UserContext = Depends(get_user_context)
 ):
-    """Phase 2: Trigger processing after the file has been uploaded to R2"""
+    """start processing a PDF once it has been uploaded to the signed URL"""
     from services.task_orchestrator import ProjectNotFound, TaskOrchestrator
 
     try:

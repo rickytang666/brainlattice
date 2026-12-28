@@ -91,7 +91,7 @@ function waitForBrowserLogin(): Promise<boolean> {
       if (url.searchParams.get('state') !== state) {
         res.writeHead(400, { 'Access-Control-Allow-Origin': '*' });
         res.end('Unknown login request');
-        // the web page can't see this rejection and tells the user the login worked
+        // keeps waiting, since the newest tab can still finish this login
         warn('Ignored a login from an older tab. Use the newest one.');
         return;
       }

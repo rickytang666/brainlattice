@@ -121,7 +121,6 @@ class PostgresJobService:
             job = db.get(models.Job, job_id)
             if job is None or job.extraction_cache is None:
                 return None
-            logger.info(f"found cached extraction results for job {job_id}")
             return job.extraction_cache
         finally:
             db.close()

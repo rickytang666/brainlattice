@@ -50,7 +50,7 @@ function setupHint(): string | null {
 }
 
 export async function runShell(program: Command, updateNotice: Promise<string | null>) {
-  // apply exit override and custom output to all commands
+  // by default commander exits on an error or --help, which would close the shell
   const applyConfig = (cmd: Command) => {
     cmd.exitOverride();
     cmd.configureOutput({
@@ -105,6 +105,6 @@ export async function runShell(program: Command, updateNotice: Promise<string | 
       // commander already printed its own errors through configureOutput
       if (!(err instanceof CommanderError)) reportError(err);
     }
-    console.log(); // spacer
+    console.log();
   }
 }

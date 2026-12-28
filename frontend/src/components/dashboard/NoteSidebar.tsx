@@ -48,8 +48,7 @@ function NoteSidebar({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // process content to handle [[obsidian-links]] -> markdown links
-  // use angle brackets <href> so concepts with spaces parse correctly
+  // the angle brackets let a link's target contain spaces
   const processedContent = useMemo(() => {
     if (!content) return null;
     let md = content.replace(
@@ -57,10 +56,8 @@ function NoteSidebar({
       (_, concept) => `[${concept}](<${concept}>)`,
     );
 
-    // normalize block math: ensure $$ starts on its own line and has padding
-    // use a function as replacement to avoid the js '$$' string literal trap
+    // block math needs $$ on its own line; a function, since "$$" in a replacement string means one $
     md = md.replace(/\s*\$\$\s*/g, () => "\n\n$$\n\n");
-    // also collapse unnecessary multiple newlines created by the above
     md = md.replace(/\n{3,}/g, "\n\n");
 
     return md;
@@ -92,7 +89,6 @@ function NoteSidebar({
   };
 
   useEffect(() => {
-    console.log(`[Interaction] fetch_note: ${conceptId}`);
     let ignore = false;
 
     apiFetchWithLLMKey(
@@ -106,7 +102,6 @@ function NoteSidebar({
       })
       .then((data) => {
         if (!ignore) {
-          console.log(`[Interaction] fetch_note_success: ${conceptId}`);
           setContent(data.content);
           setLoading(false);
         }
@@ -195,7 +190,7 @@ function NoteSidebar({
                     {children}
                   </h3>
                 ),
-                // removed 'p' component to allow rehype-katex display blocks to render correctly without nesting issues
+                // no `p` here: replacing it breaks how display formulas nest
                 ul: ({ children }) => (
                   <ul className="list-disc list-outside ml-[18px] mb-3.5">
                     {children}

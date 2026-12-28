@@ -1,6 +1,3 @@
-"""
-SeedExtractor: extract canonical concept IDs from document headers.
-"""
 import json
 import logging
 from typing import List
@@ -17,19 +14,13 @@ logger = logging.getLogger(__name__)
 
 
 class SeedExtractor:
-    """
-    extracts a canonical concept id list from document headers (h1/h2/h3).
-    """
+    """finds concept names in the document's headings, for every chunk's extraction to reuse"""
 
     def __init__(self, llm: LLMKey):
         self._agent = text_agent(llm)
         self.prompts = get_prompt_service()
 
     async def extract_seed_from_headers(self, header_text: str) -> List[str]:
-        """
-        convert document headers into canonical concept ids.
-        returns a list of strings (e.g. ["calculus", "limit", "derivative"]).
-        """
         if not header_text.strip():
             logger.warning("empty header text, returning empty seed")
             return []
@@ -52,7 +43,6 @@ class SeedExtractor:
         return self._parse_json_array(raw)
 
     def _parse_json_array(self, raw: str) -> List[str]:
-        """parse json array from string, handling common wrapper patterns."""
         raw = strip_code_fence(raw)
         arr = json.loads(raw)
         if not isinstance(arr, list):

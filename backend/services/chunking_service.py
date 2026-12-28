@@ -11,10 +11,7 @@ def create_extraction_chunks(
     chunk_size: int = 8000,
     overlap: int = 200,
 ) -> List["Chunk"]:
-    """
-    Sliding-window chunker for per-chunk graph extraction.
-    Produces larger chunks (~8k chars) to reduce LLM call count.
-    """
+    """large overlapping chunks for graph extraction, since each one costs an llm call"""
     if not text.strip():
         return []
     chunks = []
@@ -37,30 +34,23 @@ class Chunk:
 
     @property
     def page_content(self) -> str:
-        """langchain-compatible alias for text"""
         return self.text
 
 class RecursiveMarkdownSplitter:
-    """recursive markdown splitter respecting headers and structure"""
-    
     def __init__(self, chunk_size: int = 1000):
         self.chunk_size = chunk_size
 
     def split_text(self, text: str) -> List[Chunk]:
-        """split text into chunks preserving hierarchy"""
-        # split by headers first
         sections = self._split_by_headers(text)
         
         final_chunks = []
         for section in sections:
-            # keep small sections as-is
             if len(section['text']) <= self.chunk_size:
                 final_chunks.append(Chunk(
                     text=section['text'], 
                     metadata=section['metadata']
                 ))
             else:
-                # recursively split large sections
                 sub_chunks = self._recursive_split(
                     section['text'], 
                     section['metadata']
@@ -117,7 +107,6 @@ class RecursiveMarkdownSplitter:
         return fenced
 
     def _split_by_headers(self, text: str) -> List[Dict[str, Any]]:
-        """parse content into sections based on markdown headers"""
         lines = text.split('\n')
         sections = []
         current_headers = [] 
@@ -128,7 +117,6 @@ class RecursiveMarkdownSplitter:
             header_match = None if number in fenced_lines else HEADING.fullmatch(line)
             
             if header_match:
-                # flush previous section
                 if current_buffer:
                     content = '\n'.join(current_buffer).strip()
                     if content:
@@ -138,11 +126,9 @@ class RecursiveMarkdownSplitter:
                         })
                     current_buffer = []
                 
-                # update header hierarchy
                 level = len(header_match.group(1))
                 title = header_match.group(2).strip()
                 
-                # truncate deeper levels to maintain hierarchy
                 if len(current_headers) >= level:
                     current_headers = current_headers[:level-1]
                 
@@ -151,7 +137,6 @@ class RecursiveMarkdownSplitter:
             else:
                 current_buffer.append(line)
         
-        # flush final section
         if current_buffer:
             content = '\n'.join(current_buffer).strip()
             if content:
@@ -163,7 +148,7 @@ class RecursiveMarkdownSplitter:
         return sections
 
     def _recursive_split(self, text: str, metadata: Dict[str, Any]) -> List[Chunk]:
-        """split large text blocks by paragraph then sentence"""
+        """splits by paragraph, and by sentence where one paragraph is too long"""
         chunks = []
         paragraphs = re.split(r'\n\n+', text)
         
@@ -173,9 +158,7 @@ class RecursiveMarkdownSplitter:
         for para in paragraphs:
             para_len = len(para)
             
-            # handle oversized paragraphs
             if para_len > self.chunk_size:
-                # flush current chunk
                 if current_chunk:
                     chunks.append(Chunk(
                         text='\n\n'.join(current_chunk),
@@ -184,7 +167,6 @@ class RecursiveMarkdownSplitter:
                     current_chunk = []
                     current_len = 0
                 
-                # split by sentences
                 sentences = re.split(r'(?<=[.!?])\s+', para)
                 sent_buffer = []
                 sent_len = 0
@@ -208,7 +190,6 @@ class RecursiveMarkdownSplitter:
                         metadata=metadata
                     ))
             
-            # aggregate normal-sized paragraphs
             elif current_len + para_len + 2 > self.chunk_size:
                 chunks.append(Chunk(
                     text='\n\n'.join(current_chunk),
@@ -220,7 +201,6 @@ class RecursiveMarkdownSplitter:
                 current_chunk.append(para)
                 current_len += para_len + 2
         
-        # flush final chunk
         if current_chunk:
             chunks.append(Chunk(
                 text='\n\n'.join(current_chunk),

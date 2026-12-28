@@ -1,6 +1,3 @@
-"""
-orphanlinkservice: fix degree-0 nodes by suggesting related concepts via llm.
-"""
 import json
 import logging
 from typing import Dict, List, Set
@@ -18,11 +15,7 @@ logger = logging.getLogger(__name__)
 
 
 class OrphanLinkService:
-    """
-    suggests outbound + inbound links for degree-0 nodes.
-    only runs for nodes with 0 outbound and 0 inbound links.
-    no rag — uses canonical list only.
-    """
+    """asks the llm to link concepts that have no links at all; it sees only concept names, no pdf text"""
 
     MAX_LINKS_PER_DIRECTION = 5
 
@@ -31,10 +24,7 @@ class OrphanLinkService:
         self.prompts = get_prompt_service()
 
     async def fix_degree_zero_nodes(self, graph_data: GraphData) -> GraphData:
-        """
-        for each degree-0 node, ask llm which concepts relate (outbound + inbound).
-        adds valid links in-place. returns the same graph_data (modified).
-        """
+        """adds the links to `graph_data` itself, and returns it"""
         node_map = {n.id: n for n in graph_data.nodes}
         canonical_ids: Set[str] = set(node_map.keys())
         canonical_list = sorted(canonical_ids)
@@ -70,7 +60,6 @@ class OrphanLinkService:
                     node.id,
                 )
 
-                # add outbound: node -> target
                 for target_id in outbound_valid[: self.MAX_LINKS_PER_DIRECTION]:
                     if target_id not in node.outbound_links:
                         node.outbound_links.append(target_id)
@@ -78,7 +67,6 @@ class OrphanLinkService:
                     if target_node and node.id not in target_node.inbound_links:
                         target_node.inbound_links.append(node.id)
 
-                # add inbound: source -> node
                 for source_id in inbound_valid[: self.MAX_LINKS_PER_DIRECTION]:
                     if source_id not in node.inbound_links:
                         node.inbound_links.append(source_id)
@@ -103,7 +91,6 @@ class OrphanLinkService:
         id_lower_to_canonical: Dict[str, str],
         exclude_id: str,
     ) -> List[str]:
-        """filter to valid canonical ids, exclude self, dedupe."""
         valid = []
         seen = set()
         for rid in ids:
@@ -121,7 +108,6 @@ class OrphanLinkService:
         concept_id: str,
         canonical_list: List[str],
     ) -> Dict[str, List[str]]:
-        """call cheap llm to suggest outbound + inbound links."""
         prompt = self.prompts.render(
             "orphan_link_completion.jinja",
             concept_id=concept_id,
@@ -132,7 +118,6 @@ class OrphanLinkService:
         return self._parse_structured(result.output)
 
     def _parse_structured(self, raw: str) -> Dict[str, List[str]]:
-        """parse {"outbound": [...], "inbound": [...]} from string."""
         try:
             obj = json.loads(strip_code_fence(raw))
             if not isinstance(obj, dict):

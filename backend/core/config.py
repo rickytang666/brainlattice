@@ -11,16 +11,13 @@ class Settings(BaseSettings):
     # comma-separated list of allowed browser origins. "*" only for local dev.
     CORS_ALLOW_ORIGINS: str = "*"
     
-    # database (neon postgres)
     DATABASE_URL: str
     
-    # cloudflare r2 storage
     R2_BUCKET: Optional[str] = None
     R2_ACCESS_KEY_ID: Optional[str] = None
     R2_SECRET_ACCESS_KEY: Optional[str] = None
     R2_S3_API_URL: Optional[str] = None
 
-    # google cloud (async task queue)
     GCP_PROJECT_ID: Optional[str] = None
     CLOUD_TASKS_QUEUE: Optional[str] = None
     CLOUD_TASKS_LOCATION: str = "us-central1"
@@ -40,5 +37,4 @@ class Settings(BaseSettings):
 
 @lru_cache()
 def get_settings():
-    """get cached settings"""
     return Settings()

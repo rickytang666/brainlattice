@@ -44,7 +44,7 @@ async def _run_heavy(step: Callable, *args) -> Any:
 
 
 def extract_headers_for_seed(text: str) -> str:
-    """extracts h1/h2/h3 headers for seed extraction. pure function, no side effects."""
+    """the h1, h2 and h3 lines"""
     headers = []
     for line in text.split("\n"):
         if re.match(r"^#{1,3}\s+(.+)$", line):
@@ -52,11 +52,6 @@ def extract_headers_for_seed(text: str) -> str:
     return "\n".join(headers)
 
 class IngestionProcessor:
-    """
-    orchestrates multi-step ingestion pipeline:
-    download -> parse -> chunk -> embed -> extract graph -> resolve concepts
-    """
-
     def __init__(
         self,
         job_id: str,
@@ -79,7 +74,6 @@ class IngestionProcessor:
         self.connector = GraphConnector(self.embedder)
         
     async def process(self) -> Dict[str, Any]:
-        """runs the full pipeline asynchronously"""
         db = SessionLocal()
         self.timings = {}
         pipeline_start = time.time()
@@ -98,7 +92,6 @@ class IngestionProcessor:
                 project.status = "processing"
                 db.commit()
 
-            # download file from storage
             logger.info(f"downloading the pdf of project {project_id}")
             file_bytes = await asyncio.to_thread(self.storage.download_file, self.file_key)
             self.jobs.update_progress(self.job_id, "processing", 20)
@@ -115,7 +108,7 @@ class IngestionProcessor:
             if not project_id:
                 raise ValueError(f"No project_id found in metadata for job {self.job_id}. Cannot process file without a parent project.")
             
-            # check if file already exists to avoid duplicates on retry
+            # an earlier attempt may have saved it
             db_file = db.query(models.File).filter(
                 models.File.project_id == project_id,
                 models.File.s3_path == self.file_key
@@ -131,12 +124,11 @@ class IngestionProcessor:
                 db.add(db_file)
                 db.flush()
             else:
-                logger.info(f"file {db_file.id} already exists in project {project_id}, skipping duplicate creation.")
+                logger.info(f"reusing file {db_file.id} of project {project_id}")
 
             # another ingest can hold the heavy thread for minutes, too long to keep a transaction and its connection
             db.commit()
 
-            # parse pdf to markdown
             logger.info("parsing pdf...")
             parse_start = time.time()
             markdown_content = await _run_heavy(self.pdf_service.extract_content, file_bytes)
@@ -149,7 +141,6 @@ class IngestionProcessor:
             self.timings['pdf_parsing'] = time.time() - parse_start
             self.jobs.update_progress(self.job_id, "processing", 40)
 
-            # chunk text and generate embeddings
             logger.info("chunking and embedding...")
             embed_start = time.time()
             chunks = self.splitter.split_text(markdown_content)
@@ -159,17 +150,14 @@ class IngestionProcessor:
             self.jobs.update_metadata(self.job_id, {"extraction_done": None})
             self.jobs.update_progress(self.job_id, "processing", 60)
 
-            # extract conceptual graph (stateful windowing)
             logger.info("extracting conceptual graph...")
             extract_start = time.time()
             # the first client for a provider loads its library, which takes seconds; the steps below then build theirs at once
             await asyncio.to_thread(text_agent, llm)
             
-            # check for cached results first
             cached_extraction = self.jobs.get_extraction_cache(self.job_id)
             if cached_extraction:
                 logger.info(f"using cached extraction results for job {self.job_id}")
-                # reconstruct pydantic objects from cached dicts
                 from schemas.graph import GraphData
                 graph_data = [GraphData(**g) for g in cached_extraction]
                 extraction_stats = {k: metadata.get(k, 0) for k in EXTRACTION_STAT_KEYS}
@@ -177,17 +165,14 @@ class IngestionProcessor:
                 graph_data, extraction_stats = await self._run_graph_extraction(markdown_content, llm)
                 # stats live in metadata so a retry that reuses the cache still reports them
                 self.jobs.update_metadata(self.job_id, extraction_stats)
-                # cache the results for potential retries
                 self.jobs.set_extraction_cache(self.job_id, [g.model_dump() for g in graph_data])
                 
             self.timings['total_extraction'] = time.time() - extract_start
             self.jobs.update_progress(self.job_id, "processing", 80)
             
-            # resolve and merge concepts
             logger.info("resolving concepts...")
             resolved_graph = await _run_heavy(self.builder.build, graph_data)
 
-            # filter invalid nodes (date regex + llm validation)
             logger.info("filtering invalid concepts...")
             filter_start = time.time()
             date_invalid = get_date_like_ids(resolved_graph)
@@ -198,25 +183,20 @@ class IngestionProcessor:
             filtered_graph = filter_invalid_nodes(resolved_graph, all_invalid)
             self.timings['concept_validation'] = time.time() - filter_start
 
-            # connectivity phase: ensure graph is a single connected component
             logger.info("connecting orphan components...")
             connected_graph = await _run_heavy(self.connector.connect_orphans, filtered_graph)
 
-            # fix degree-0 nodes
-            logger.info("fixing degree-0 nodes...")
             orphan_svc = OrphanLinkService(llm)
             connected_graph = await orphan_svc.fix_degree_zero_nodes(connected_graph)
 
             graph_dump = connected_graph.model_dump()
             
-            # persist graph to db
             logger.info("persisting graph to database...")
             persistence = GraphPersistenceService(db)
             persistence.save_graph(str(project_id), connected_graph)
 
             self.timings['total_pipeline'] = time.time() - pipeline_start
 
-            # finalize job
             self.jobs.update_progress(self.job_id, "completed", 100, {
                 "chunks_count": len(chunks),
                 "graph_nodes": len(connected_graph.nodes),
@@ -225,7 +205,6 @@ class IngestionProcessor:
                 **extraction_stats,
             })
             
-            # update project status to complete
             project = db.query(models.Project).filter(models.Project.id == project_id).first()
             if project:
                 project.status = "complete"
@@ -238,7 +217,7 @@ class IngestionProcessor:
                     f"{failed_chunks} of {extraction_stats['extraction_chunks']} chunks failed"
                 )
             else:
-                logger.success(f"pipeline complete: project {project_id} is now live")
+                logger.success(f"pipeline complete: project {project_id}")
             
             return {
                 "project_id": str(project_id),
@@ -255,7 +234,6 @@ class IngestionProcessor:
                 raise
             self.jobs.update_progress(self.job_id, "failed", details={"error": describe_error(e)})
             
-            # update project status to failed
             try:
                 if project_id:
                     # after a failed save, the session refuses every query until it's rolled back
@@ -265,7 +243,8 @@ class IngestionProcessor:
                         project.status = "failed"
                         db.commit()
             except Exception as db_err:
-                logger.exception(f"failed to update project status: {db_err}")
+                # named here because cloud logs drop chained errors' text when the job failed on an AI provider error
+                logger.exception(f"could not mark project {project_id} failed: {db_err}")
                 
             raise e
         finally:
@@ -309,13 +288,12 @@ class IngestionProcessor:
         text: str,
         llm: LLMKey,
     ) -> Tuple[List[Any], Dict[str, int]]:
-        """runs per-chunk extraction (step 1 seed + step 2 map). returns graphs and chunk counts."""
+        """extracts a graph from each chunk, returning the graphs and the chunk counts"""
 
         extraction_chunks = create_extraction_chunks(text, chunk_size=8000, overlap=200)
         # before the seed call, so the list shows 0 of the total while the seed is found
         self._save_parts_done(0, len(extraction_chunks))
 
-        # step 1: global seed from headers (h1/h2/h3)
         header_text = self._extract_headers(text)
         seed_ids: List[str] = []
         if header_text:
@@ -330,11 +308,10 @@ class IngestionProcessor:
             except Exception as e:
                 logger.warning(f"seed extraction failed, continuing without seed: {describe_error(e)}")
 
-        # step 2: extract from each chunk (~8k chars)
         logger.info(f"extracting graph from {len(extraction_chunks)} chunks...")
 
         chunk_extractor = ChunkExtractor(llm)
-        sem = asyncio.Semaphore(5)  # limit concurrent provider calls
+        sem = asyncio.Semaphore(5)
 
         failures: List[Exception] = []
         done = 0
@@ -381,5 +358,4 @@ class IngestionProcessor:
             logger.warning(f"could not save extraction progress: {describe_error(e)}")
 
     def _extract_headers(self, text: str) -> str:
-        """extracts h1/h2/h3 headers for seed extraction (regex)"""
         return extract_headers_for_seed(text)

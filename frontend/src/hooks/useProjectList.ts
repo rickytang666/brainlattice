@@ -74,7 +74,7 @@ export function useProjectList(uploading: boolean) {
       setFailedFor((failed) => (failed === id ? null : failed));
       return data;
     } catch (err) {
-      console.error(err);
+      console.error("failed to fetch projects:", err);
       if (!isOutdated()) setFailedFor(id);
       return null;
     }

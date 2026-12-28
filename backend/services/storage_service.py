@@ -13,8 +13,6 @@ def export_key(project_id) -> str:
     return f"exports/{uuid.UUID(str(project_id))}.zip"
 
 class S3StorageService:
-    """s3-compatible storage service for cloudflare r2"""
-    
     def __init__(self):
         self.s3_client = boto3.client(
             's3',
@@ -27,7 +25,6 @@ class S3StorageService:
         self.bucket = settings.R2_BUCKET
 
     def upload_file(self, content: bytes, filename: str) -> str:
-        """upload bytes to r2 and return the key"""
         try:
             self.s3_client.upload_fileobj(
                 io.BytesIO(content),
@@ -39,7 +36,6 @@ class S3StorageService:
             raise Exception(f"failed to upload to r2: {str(e)}")
 
     def download_file(self, filename: str) -> bytes:
-        """download bytes from r2"""
         try:
             buffer = io.BytesIO()
             self.s3_client.download_fileobj(self.bucket, filename, buffer)
@@ -57,14 +53,12 @@ class S3StorageService:
             raise
 
     def delete_file(self, filename: str):
-        """delete file from r2"""
         try:
             self.s3_client.delete_object(Bucket=self.bucket, Key=filename)
         except Exception as e:
             raise Exception(f"failed to delete from r2: {str(e)}")
 
     def get_download_url(self, filename: str, expires_in: int = 3600) -> str:
-        """generate a signed url for downloading from r2"""
         try:
             url = self.s3_client.generate_presigned_url(
                 'get_object',
@@ -76,7 +70,6 @@ class S3StorageService:
             raise Exception(f"failed to generate signed url: {str(e)}")
 
     def get_upload_url(self, filename: str, content_type: str = 'application/pdf', expires_in: int = 3600) -> str:
-        """generate a signed url for uploading (PUT) to r2"""
         try:
             url = self.s3_client.generate_presigned_url(
                 'put_object',

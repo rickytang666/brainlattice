@@ -73,7 +73,6 @@ def run_test(
     print(f"success! job created: {job_id}")
     print("polling status...")
     
-    # poll the status endpoint
     while True:
         try:
             status_res = requests.get(f"{BASE_URL}/ingest/status/{job_id}", headers=headers)
@@ -83,7 +82,6 @@ def run_test(
             status = status_data.get("status")
             progress = status_data.get("progress", 0)
             
-            # neat little progress bar
             bar_length = 30
             filled = int(bar_length * (float(progress) / 100))
             bar = '█' * filled + '-' * (bar_length - filled)
@@ -111,7 +109,6 @@ def run_test(
                 print("\n--- results summary ---")
                 print(json.dumps(result, indent=2))
                 
-                # fetch and save graph json
                 project_id = metadata.get("project_id")
                 if project_id and output_file:
                     print(f"\nfetching graph json for project {project_id}...")

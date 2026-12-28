@@ -52,11 +52,6 @@ async def _run_local(payload: Dict[str, Any]):
 
 
 class TaskOrchestrator:
-    """
-    handles high-level api ingestion and task dispatching:
-    sign an upload link -> create job -> publish task to the queue
-    """
-
     def __init__(self):
         self.storage = get_storage_service()
         self.jobs = get_job_service()
@@ -114,10 +109,7 @@ class TaskOrchestrator:
         filename: str, 
         user_id: Optional[str] = None
     ) -> Dict[str, Any]:
-        """
-        Phase 1: Pre-allocate project and S3 key.
-        Returns presigned URL for PUT.
-        """
+        """creates the project and a signed link to upload its file to; the job starts in finalize_ingestion"""
         from db.session import SessionLocal
         from db import models
         file_id = str(uuid.uuid4())
@@ -162,9 +154,7 @@ class TaskOrchestrator:
         user_id: Optional[str] = None,
         background_tasks: Optional[Any] = None
     ) -> Dict[str, Any]:
-        """
-        Phase 2: Once file is in R2, trigger the processing job.
-        """
+        """starts the job for a project whose file has been uploaded"""
         await self._check_uploaded_file(project_id, s3_key, user_id)
 
         job_id = str(uuid.uuid4())
@@ -176,7 +166,6 @@ class TaskOrchestrator:
             "user_id": user_id,
         }
         
-        # update project metadata with job_id for frontend tracking
         from db.session import SessionLocal
         from db import models
         db = SessionLocal()
@@ -279,9 +268,6 @@ class TaskOrchestrator:
         background_tasks: Optional[Any] = None,
         hold_token: Optional[str] = None,
     ) -> str:
-        """
-        triggers the vault export process by publishing a prepare_export task
-        """
         payload = {
             "action": "prepare_export",
             "project_id": project_id,

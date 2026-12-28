@@ -54,11 +54,6 @@ class QuotaExhausted(UserFacingError):
 
 
 class ExportProcessor:
-    """
-    handles note generation and vault assembly for obsidian exports.
-    a dispatch that runs out of time budget re-enqueues itself for the remaining notes.
-    """
-
     def __init__(
         self, 
         project_id: str, 
@@ -88,7 +83,6 @@ class ExportProcessor:
 
     async def process(self):
         """
-        main entry point for the export worker.
         generates pending notes until the time budget is spent, then either
         re-enqueues itself for the rest or assembles the vault.
         """
@@ -131,7 +125,7 @@ class ExportProcessor:
                         "timings": self._finish_timings(start),
                     }
             else:
-                logger.info(f"no notes left to generate for project {self.project_id}. moving to assembly.")
+                logger.info(f"no notes left to generate for project {self.project_id}")
                 self.timings["setup"] = time.perf_counter() - start
 
             assembly_start = time.perf_counter()
@@ -413,9 +407,6 @@ class ExportProcessor:
         )
 
     async def _assemble_vault(self, db: Session, note_failures: Dict[str, dict]) -> dict:
-        """
-        gathers all nodes, generates markdown, and zips them for export.
-        """
         import io
         import zipfile
         from services.storage_service import export_key, get_storage_service
@@ -440,7 +431,6 @@ class ExportProcessor:
                     content = self._format_node_as_markdown(node)
                     zip_file.writestr(filename, content)
 
-            # upload to storage
             storage = get_storage_service()
             zip_filename = export_key(self.project_id)
             storage.upload_file(zip_buffer.getvalue(), zip_filename)
@@ -459,7 +449,7 @@ class ExportProcessor:
                 # a partial vault never reads as 100%
                 "progress": int((total - len(failed)) / total * 100),
                 "message": message,
-                "download_url": zip_filename, # frontend will convert to public url or signed url
+                "download_url": zip_filename,  # a storage key; the download route turns it into a signed url
                 "retrying": False,
                 **summary,
             })
@@ -496,8 +486,6 @@ class ExportProcessor:
         return bool(node.content) and not node.content.startswith(LEGACY_FAILED_NOTE_PREFIX)
 
     def _format_node_as_markdown(self, node: models.GraphNode) -> str:
-        """formats a graph node as an obsidian-style markdown file"""
-        # frontmatter
         aliases = node.aliases or []
         lines = ["---"]
         if aliases:
@@ -505,7 +493,6 @@ class ExportProcessor:
         lines.append("---")
         lines.append("")
 
-        # content
         if self._has_note(node):
             lines.append(node.content)
             lines.append("")

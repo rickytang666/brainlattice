@@ -12,10 +12,7 @@ export function useAuthSync() {
     if (!userId) return;
 
     const oldSessionId = peekSessionId();
-    // if we have an anonymous session and it's different from the clerk user id
     if (oldSessionId && oldSessionId !== userId) {
-      console.log(`[useAuthSync] migrating anonymous projects from ${oldSessionId} to ${userId}`);
-      
       apiFetch(`${API_BASE}/project/transfer`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -23,7 +20,6 @@ export function useAuthSync() {
       }, userId)
       .then(res => {
         if (res.ok) {
-          console.log("[useAuthSync] migration complete, clearing anonymous session map.");
           forgetSessionId();
         } else {
           console.error("[useAuthSync] migration request returned non-ok status.");

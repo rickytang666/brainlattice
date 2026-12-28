@@ -1,7 +1,3 @@
-"""
-chunkextractor: extract graphdata (nodes/edges) from a text chunk.
-per-chunk extraction with seed list for cross-chunk linking.
-"""
 import asyncio
 import json
 import logging
@@ -37,9 +33,7 @@ class ExtractionParseError(UserFacingError):
 
 
 class ChunkExtractor:
-    """
-    extracts raw nodes/edges from a text chunk. uses seed list for cross-chunk link consistency.
-    """
+    """extracts concepts and links from one chunk; the seed list keeps their names the same across chunks"""
 
     def __init__(self, llm: LLMKey):
         self._agent = text_agent(llm)
@@ -51,9 +45,6 @@ class ChunkExtractor:
         chunk_text: str,
         seed_list: Optional[List[str]] = None,
     ) -> GraphData:
-        """
-        extract nodes from a single chunk. returns graphdata.
-        """
         if not chunk_text.strip():
             return GraphData(nodes=[])
 
@@ -92,7 +83,6 @@ class ChunkExtractor:
             await asyncio.sleep(pause)
 
     def _parse_graph_data(self, raw: str) -> GraphData:
-        """parse json to graphdata, handling common wrapper patterns."""
         raw = strip_code_fence(raw)
         try:
             data = json.loads(raw)

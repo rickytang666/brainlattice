@@ -34,11 +34,6 @@ _BATCH_CHUNK_SEARCH = text("""
 
 
 class NodeNoteService:
-    """
-    generates concise, obsidian-style study notes for graph nodes using rag.
-    student-focused: essential content, formulas from chunks when possible.
-    """
-
     def __init__(self, llm: LLMKey):
         self.agent = text_agent(llm)
         self.embedder = EmbeddingService()
@@ -82,10 +77,7 @@ class NodeNoteService:
         valid_concept_ids: set[str],
         outbound_links: List[str] | None = None,
     ) -> str:
-        """
-        Generates a short, study-focused note for a concept.
-        Targeted synthesis from the chunks prepare_contexts retrieved, no context cache.
-        """
+        """`context_chunks` is what prepare_contexts returned for this concept"""
         links_str = ", ".join([f"[[{link}]]" for link in (outbound_links or [])])
 
         prompt = self.prompts.render(
@@ -107,7 +99,6 @@ class NodeNoteService:
             raise ValueError(f"Model returned an empty note for {concept_id}")
         note_content = repair_note_markdown(note_content, valid_concept_ids=valid_concept_ids)
 
-        # append missing links to content
         if outbound_links:
             lower_content = note_content.lower()
             missing_links = [link for link in outbound_links if f"[[{link.lower()}]]" not in lower_content]

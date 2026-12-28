@@ -1,4 +1,3 @@
-"""unit tests for global seed extraction"""
 import sys
 import os
 
@@ -8,7 +7,6 @@ from services.ingestion_processor import extract_headers_for_seed
 
 
 def test_extract_headers_h1_h2_h3():
-    """extract_headers_for_seed returns h1/h2/h3 lines only."""
     text = """# Calculus
 
 Some intro text.
@@ -46,7 +44,6 @@ More content.
 
 
 def test_extract_headers_includes_h3_excludes_h4():
-    """extract_headers_for_seed includes h1-h3, excludes h4+."""
     text = """# Root
 ## Child
 ### Grandchild
@@ -58,7 +55,6 @@ def test_extract_headers_includes_h3_excludes_h4():
 
 
 def test_global_seed_header_prompt_renders():
-    """global_seed_header.jinja renders with header_text."""
     from services.llm.prompt_service import get_prompt_service
 
     prompts = get_prompt_service()
@@ -66,11 +62,10 @@ def test_global_seed_header_prompt_renders():
     assert "convert these document headers" in out.lower()
     assert "# Calculus" in out
     assert "## Limits" in out
-    assert "header_text" not in out  # variable should be rendered
+    assert "header_text" not in out
 
 
 def test_create_extraction_chunks():
-    """create_extraction_chunks produces ~8k char chunks with overlap."""
     from services.chunking_service import create_extraction_chunks
 
     # 20k chars -> ~3 chunks (8k + 8k + 4k)
@@ -82,7 +77,6 @@ def test_create_extraction_chunks():
 
 
 def test_chunk_extraction_prompt_renders():
-    """chunk_extraction.jinja renders with chunk_text and seed_list."""
     from services.llm.prompt_service import get_prompt_service
 
     prompts = get_prompt_service()

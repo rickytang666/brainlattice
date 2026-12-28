@@ -24,7 +24,6 @@ def create_private_engine(url: str, **kwargs):
     event.listen(private_engine, "handle_error", _keep_first_line_only)
     return private_engine
 
-# pooled connection for neon or local postgres
 engine = create_private_engine(settings.DATABASE_URL, **engine_kwargs)
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
@@ -32,7 +31,6 @@ SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
 
 def get_db():
-    """fastapi dependency for database sessions"""
     db = SessionLocal()
     try:
         yield db

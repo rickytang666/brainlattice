@@ -7,15 +7,10 @@ def strip_code_fence(raw: str) -> str:
 
 
 def repair_note_markdown(text: str, valid_concept_ids: set[str] | None = None) -> str:
-    """
-    repair common llm markdown issues in study notes.
-    safe, non-destructive fixes.
-    valid_concept_ids: if provided, [[x]] for x not in this set is converted to plain text (prevents broken links).
-    """
+    """repairs markdown mistakes models make; with `valid_concept_ids`, a [[link]] to any other concept becomes plain text"""
     if not text or not text.strip():
         return text
 
-    # strip invalid [[concept]] links (hallucinated concepts not in graph)
     if valid_concept_ids is not None:
         valid_lower = {c.lower() for c in valid_concept_ids}
 
@@ -25,7 +20,7 @@ def repair_note_markdown(text: str, valid_concept_ids: set[str] | None = None) -
 
         text = re.sub(r'\[\[([^\]]+)\]\]', replace_invalid_link, text)
 
-    # unwrap if llm wrapped entire output in ```markdown or ``` code block
+    # some replies are wrapped whole in a code block
     text = text.strip()
     for opener in (r'```\s*markdown\s*\n', r'```\s*md\s*\n', r'```\s*\n'):
         if re.match(opener, text, re.IGNORECASE):
@@ -42,23 +37,18 @@ def repair_note_markdown(text: str, valid_concept_ids: set[str] | None = None) -
     text = re.sub(r'([^<\s]*)<sup>([^<]+)</sup>', r'$\1^{\2}$', text)
     text = re.sub(r'([^<\s]*)<sub>([^<]+)</sub>', r'$\1_{\2}$', text)
 
-    # fix isolated/unpaired delimiters that break rendering
-    # odd $ (latex) - remove last stray $
+    # an unpaired delimiter breaks the rendering after it, so the last one goes
     if text.count('$') % 2 == 1:
         text = text.rsplit('$', 1)[0] + text.rsplit('$', 1)[1]
-    # odd number of ``` - remove trailing unclosed fence
     fence_count = text.count('```')
     if fence_count % 2 == 1:
         text = text.rsplit('```', 1)[0] + text.rsplit('```', 1)[1]
-    # odd ` (inline code) - remove last stray backtick
     if text.count('`') % 2 == 1:
         text = text.rsplit('`', 1)[0] + text.rsplit('`', 1)[1]
-    # odd ** (bold) - remove last stray **
     if text.count('**') % 2 == 1:
         parts = text.rsplit('**', 1)
         text = parts[0] + parts[1]
 
-    # normalize excessive newlines (keep max 2 consecutive)
     text = re.sub(r'\n{3,}', '\n\n', text)
 
     # fix list items missing space after marker: "-word" or "*word" -> "- word" / "* word"
@@ -67,7 +57,6 @@ def repair_note_markdown(text: str, valid_concept_ids: set[str] | None = None) -
     # fix numbered list missing space: "1.word" -> "1. word"
     text = re.sub(r'^(\s*)(\d+)\.([^\s\d])', r'\1\2. \3', text, flags=re.MULTILINE)
 
-    # trim each line, remove leading/trailing blank lines
     lines = [line.rstrip() for line in text.split('\n')]
     while lines and not lines[0].strip():
         lines.pop(0)

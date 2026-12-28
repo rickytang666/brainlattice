@@ -11,10 +11,6 @@ import logging
 logger = logging.getLogger(__name__)
 
 class GraphPersistenceService:
-    """
-    manages saving and retrieving concept graphs from postgresql.
-    """
-
     def __init__(self, db: Session):
         self.db = db
 
