@@ -15,7 +15,8 @@ settings = get_settings()
 logger = logging.getLogger(__name__)
 
 # the website refuses larger files before uploading them, so change both together
-MAX_PDF_BYTES = 25 * 1024 * 1024
+MAX_PDF_MB = 25
+MAX_PDF_BYTES = MAX_PDF_MB * 1024 * 1024
 
 
 class ProjectNotFound(Exception):
@@ -250,7 +251,7 @@ class TaskOrchestrator:
                 await asyncio.to_thread(self.storage.delete_file, s3_key)
             except Exception:
                 logger.exception(f"could not delete the oversized pdf of project {project_id}")
-        raise UserFacingError("The PDF is over 25 MB. Split it and upload the parts.")
+        raise UserFacingError(f"The PDF is over {MAX_PDF_MB} MB. Split it and upload the parts.")
 
     def abandon_upload(self, project_id: str, user_id: Optional[str]) -> bool:
         """fails a project whose upload didn't work out; false when it was finalized after all, so its file is in use"""
