@@ -14,11 +14,9 @@ AI steps use the provider and key sent with each request, so the server needs no
 
 ## Tests
 
-Plain `uv run pytest` can't import the app, so use:
+Run `make test-backend` from the repo root. It uses a database address that can't connect, so the tests never reach the database in `backend/.env`.
 
-```bash
-uv run python -m pytest tests
-```
+Tests that need Postgres are skipped unless `MIGRATE_TEST_DATABASE_URL` points to a throwaway database. CI always runs them.
 
 ## Scripts
 
