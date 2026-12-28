@@ -20,12 +20,16 @@ function run(args: string[], env: Record<string, string> = {}) {
 
 function checkBuild(api: string, website: string) {
   const out = fs.mkdtempSync(path.join(os.tmpdir(), 'brainlattice-build-'));
-  const build = run(['node_modules/tsup/dist/cli-default.js', '--out-dir', out], {
-    BRAINLATTICE_DEFAULT_API_URL: api,
-    BRAINLATTICE_FRONTEND_URL: website,
-  });
-  expect(build.status, build.output).toBe(0);
-  return run(['scripts/check-release.js', path.join(out, 'index.js')]);
+  try {
+    const build = run(['node_modules/tsup/dist/cli-default.js', '--out-dir', out], {
+      BRAINLATTICE_DEFAULT_API_URL: api,
+      BRAINLATTICE_FRONTEND_URL: website,
+    });
+    expect(build.status, build.output).toBe(0);
+    return run(['scripts/check-release.js', path.join(out, 'index.js')]);
+  } finally {
+    fs.rmSync(out, { recursive: true });
+  }
 }
 
 it('lets a build with public addresses through', { timeout: 30_000 }, () => {
