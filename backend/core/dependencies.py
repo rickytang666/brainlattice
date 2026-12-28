@@ -65,11 +65,11 @@ def get_user_context(
             claims = verify_clerk_token(token)
         except InvalidToken as e:
             logger.warning(f"rejected bearer token: {e}")
-            raise HTTPException(status_code=401, detail="invalid or expired session")
+            raise HTTPException(status_code=401, detail="Invalid or expired session")
         return UserContext(user_id=claims["sub"], is_anonymous=False, llm=llm)
 
     if not x_user_id:
-        raise HTTPException(status_code=401, detail="missing credentials")
+        raise HTTPException(status_code=401, detail="Missing credentials")
 
     if is_anonymous_id(x_user_id):
         return UserContext(user_id=x_user_id, is_anonymous=True, llm=llm)
@@ -85,8 +85,8 @@ def get_user_context(
     raise HTTPException(
         status_code=401,
         detail=(
-            "sign-in required for this account"
+            "Sign-in required for this account"
             if is_impersonation_attempt
-            else "invalid user id"
+            else "Invalid user ID"
         ),
     )

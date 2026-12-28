@@ -24,12 +24,12 @@ UPLOAD_WINDOW = timedelta(minutes=10)
 
 def delete_project(db: Session, project: models.Project):
     if _is_ingesting(db, project):
-        raise UserFacingError("the project is still processing. try again once it finishes.")
+        raise UserFacingError("The project is still processing. Try again once it finishes.")
     project_id = str(project.id)
     # holding the export hold also keeps a new export from uploading a zip halfway through the delete
     hold = export_hold.acquire(db, project_id)
     if hold is None:
-        raise UserFacingError("the project is being exported or deleted. try again shortly.")
+        raise UserFacingError("The project is being exported or deleted. Try again shortly.")
     renewing = export_hold.start_renewing(project_id, hold)
     try:
         storage = get_storage_service()

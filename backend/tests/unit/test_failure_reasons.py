@@ -53,11 +53,36 @@ def test_a_missing_key_is_shown_as_saved():
         errors.NO_QUOTA_MESSAGE,
         INGEST_STOPPED_MESSAGE,
         QUEUE_FAILED_MESSAGE,
-        "file storage returned http 403",
+        "File storage returned HTTP 403",
     ],
 )
 def test_fixed_messages_are_shown_as_saved(saved):
     assert shown_failure_reason(saved) == saved
+
+
+@pytest.mark.parametrize(
+    ("saved", "shown"),
+    [
+        ("your api key's daily quota is used up. try again tomorrow.", errors.DAILY_QUOTA_MESSAGE),
+        ("your api key has no quota left. check your plan and billing.", errors.NO_QUOTA_MESSAGE),
+        ("the PDF is empty. Please ensure it contains searchable text.", errors.EMPTY_PDF_MESSAGE),
+        ("this pdf couldn't be read. it may be damaged.", errors.UNREADABLE_PDF_MESSAGE),
+        ("the ai model's reply couldn't be read. try again.", errors.UNREADABLE_REPLY_MESSAGE),
+        ("an ai provider api key is required. add one in your settings.", errors.MISSING_KEY_MESSAGE),
+        ("processing stopped before it finished. please try again.", INGEST_STOPPED_MESSAGE),
+        ("the job couldn't be queued. try again shortly.", QUEUE_FAILED_MESSAGE),
+        ("timed out", "Timed out"),
+        ("connection error", "Connection error"),
+        (
+            "the ai provider rejected the request (http 401). check your api key and credit.",
+            "The AI provider rejected the request (HTTP 401). Check your API key and credit.",
+        ),
+        ("provider returned http 500", "Provider returned HTTP 500"),
+        ("file storage returned http 403", "File storage returned HTTP 403"),
+    ],
+)
+def test_a_message_saved_in_lowercase_is_shown_in_sentence_case(saved, shown):
+    assert shown_failure_reason(saved) == shown
 
 
 @pytest.mark.parametrize(

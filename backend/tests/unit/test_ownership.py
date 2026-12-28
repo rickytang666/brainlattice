@@ -7,11 +7,13 @@ from fastapi import HTTPException
 
 from core.auth import BYOK_FIELDS
 from core.dependencies import UserContext
+from core.errors import DAILY_QUOTA_MESSAGE, INGEST_FAILED_MESSAGE
 from core.llm_key import LLMKey
 from fake_db import FakeQuery
 from routers import ingest, project
 from schemas.project import ProjectTransferRequest
 from services import task_orchestrator
+from test_project_deletion import FakeStorage
 
 
 OWNER = "user_owner"
@@ -73,6 +75,27 @@ class TestJobStatus:
             asyncio.run(ingest.get_status("job_1", context=ctx(OTHER)))
         assert exc.value.status_code == 404
 
+    @pytest.mark.parametrize("result", [{"error": "(psycopg2.OperationalError) host 10.0.0.4"}, {"error": None}, {}, None])
+    def test_a_failure_shows_no_raw_error_text(self, jobs, result):
+        jobs.jobs["job_1"]["result"] = result
+        job = asyncio.run(ingest.get_status("job_1", context=ctx(OWNER)))
+        assert job["result"] == {"error": INGEST_FAILED_MESSAGE}
+
+    def test_a_failure_keeps_a_reason_we_wrote(self, jobs):
+        jobs.jobs["job_1"]["result"] = {"error": DAILY_QUOTA_MESSAGE, "detail": "raw"}
+        job = asyncio.run(ingest.get_status("job_1", context=ctx(OWNER)))
+        assert job["result"] == {"error": DAILY_QUOTA_MESSAGE}
+
+    def test_a_completed_result_is_returned_as_saved(self, jobs):
+        result = {"graph_nodes": 3, "error": "x"}
+        jobs.jobs["job_1"].update(status="completed", result=result)
+        assert asyncio.run(ingest.get_status("job_1", context=ctx(OWNER)))["result"] == result
+
+    @pytest.mark.parametrize("status", ["pending", "processing"])
+    def test_a_job_that_runs_again_does_not_show_its_old_failure(self, jobs, status):
+        jobs.jobs["job_1"].update(status=status, result={"error": "raw"})
+        assert asyncio.run(ingest.get_status("job_1", context=ctx(OWNER)))["result"] is None
+
     def test_missing_job_gets_404(self, jobs):
         with pytest.raises(HTTPException) as exc:
             asyncio.run(ingest.get_status("nope", context=ctx(OWNER)))
@@ -132,7 +155,7 @@ class Project:
         self.id = uuid.uuid4()
         self.user_id = user_id
         self.status = "processing"
-        self.project_metadata = {}
+        self.project_metadata = {"s3_key": "k"}
 
 
 class FakeProjectDb:
@@ -152,7 +175,7 @@ class FakeProjectDb:
 class TestFinalizeUpload:
     @pytest.fixture
     def orchestrator(self, jobs, monkeypatch):
-        monkeypatch.setattr(task_orchestrator, "get_storage_service", lambda: None)
+        monkeypatch.setattr(task_orchestrator, "get_storage_service", FakeStorage)
         monkeypatch.setattr(task_orchestrator, "get_job_service", lambda: jobs)
         queue = FakeQueue()
         monkeypatch.setattr(task_orchestrator, "get_queue_service", lambda: queue)

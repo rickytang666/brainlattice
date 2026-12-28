@@ -14,6 +14,11 @@ from core.llm_key import LLMKey
 settings = get_settings()
 logger = logging.getLogger(__name__)
 
+# the website refuses larger files before uploading them, so change both together
+MAX_PDF_MB = 25
+MAX_PDF_BYTES = MAX_PDF_MB * 1024 * 1024
+
+
 class ProjectNotFound(Exception):
     """the project doesn't exist or belongs to another user"""
 
@@ -160,6 +165,8 @@ class TaskOrchestrator:
         """
         Phase 2: Once file is in R2, trigger the processing job.
         """
+        await self._check_uploaded_file(project_id, s3_key, user_id)
+
         job_id = str(uuid.uuid4())
         # byok keys never enter job state; they travel only in the queue payload
         metadata = {
@@ -186,7 +193,7 @@ class TaskOrchestrator:
             meta = project.project_metadata or {}
             # another user's key would let this project read, and later delete, their file
             if meta.get("s3_key", s3_key) != s3_key:
-                raise UserFacingError("this file wasn't uploaded for this project")
+                raise UserFacingError("This file wasn't uploaded for this project")
             meta["job_id"] = job_id
             project.project_metadata = meta
             from sqlalchemy.orm.attributes import flag_modified
@@ -216,8 +223,38 @@ class TaskOrchestrator:
             "project_id": project_id
         }
 
-    def abandon_upload(self, project_id: str, user_id: str):
-        """fails a project whose client couldn't upload the file, unless the upload was finalized after all"""
+    async def _check_uploaded_file(self, project_id: str, s3_key: str, user_id: Optional[str]):
+        """refuses a missing or too large file; a too large one is removed and its project failed"""
+        from db import models
+        from db.session import SessionLocal
+
+        db = SessionLocal()
+        try:
+            project = db.query(models.Project).filter(models.Project.id == project_id).first()
+            if not project or project.user_id != user_id:
+                raise ProjectNotFound(project_id)
+            meta = project.project_metadata or {}
+            # a project without a recorded key could name another user's file, which would then be measured and deleted
+            if meta.get("s3_key") != s3_key:
+                raise UserFacingError("This file wasn't uploaded for this project")
+        finally:
+            db.close()
+
+        size = await asyncio.to_thread(self.storage.file_size, s3_key)
+        if size is None:
+            raise UserFacingError("The file didn't arrive. Upload it again.")
+        if size <= MAX_PDF_BYTES:
+            return
+        # failed first, since a project that has a job by now, or is complete, still needs its file
+        if await asyncio.to_thread(self.abandon_upload, project_id, user_id):
+            try:
+                await asyncio.to_thread(self.storage.delete_file, s3_key)
+            except Exception:
+                logger.exception(f"could not delete the oversized pdf of project {project_id}")
+        raise UserFacingError(f"The PDF is over {MAX_PDF_MB} MB. Split it and upload the parts.")
+
+    def abandon_upload(self, project_id: str, user_id: Optional[str]) -> bool:
+        """fails a project whose upload didn't work out; false when it was finalized after all, so its file is in use"""
         from db import models
         from db.session import SessionLocal
 
@@ -225,12 +262,14 @@ class TaskOrchestrator:
             owned = db.query(models.Project).filter(models.Project.id == project_id, models.Project.user_id == user_id)
             if owned.first() is None:
                 raise ProjectNotFound(project_id)
-            owned.filter(
-                models.Project.status == "processing",
+            abandoned = owned.filter(
+                # the cleanup may have failed it already
+                models.Project.status.in_(("processing", "failed")),
                 # the client can lose the reply to a finalize that worked, and then the project has a job
                 models.Project.project_metadata["job_id"].astext.is_(None),
             ).update({"status": "failed"}, synchronize_session=False)
             db.commit()
+            return abandoned == 1
 
     async def trigger_export(
         self, 

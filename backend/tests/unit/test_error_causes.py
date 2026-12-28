@@ -49,7 +49,7 @@ class TestFailedRequests:
     def test_an_unreachable_database_leaves_its_traceback(self, entries):
         assert to_http_error(OperationalError("SELECT 1", {}, Exception("neon is down")), "graph get").status_code == 503
         (entry,) = entries()
-        assert (entry["severity"], entry["message"]) == ("WARNING", "graph get returned 503: connection error")
+        assert (entry["severity"], entry["message"]) == ("WARNING", "graph get returned 503: Connection error")
         assert "neon is down" in entry["traceback"]
 
     def test_a_plain_value_error_leaves_its_traceback(self, entries):
@@ -65,7 +65,7 @@ class TestFailedRequests:
     def test_a_provider_error_leaves_its_status_but_not_its_text(self, entries, cls, code):
         to_http_error(provider_error(cls, code), "note generation")
         (entry,) = entries()
-        assert f"http {code}" in entry["message"]
+        assert f"HTTP {code}" in entry["message"]
         assert "sk-abc" not in str(entry)
 
 
@@ -134,7 +134,7 @@ class TestAIStepErrors:
     def test_the_line_shows_the_status_not_the_retry_wrapper(self, entries, step):
         asyncio.run(self.run_step(step, provider_error(openai.AuthenticationError, 401)))
         (line,) = messages(entries, "failed")
-        assert "http 401" in line and "RetryError" not in line
+        assert "HTTP 401" in line and "RetryError" not in line
 
     @pytest.mark.parametrize("step", [SeedExtractor, OrphanLinkService, ConceptValidator])
     def test_the_models_reply_is_never_quoted(self, entries, step):
@@ -156,7 +156,7 @@ class TestJobEndings:
     def test_a_pdf_with_no_text_fails_without_naming_the_file(self, pipeline, monkeypatch):
         _, jobs, run = pipeline
         monkeypatch.setattr(ingestion_processor.PDFService, "extract_content", lambda self, path: " ")
-        with pytest.raises(ValueError, match="^the PDF is empty"):
+        with pytest.raises(ValueError, match="^The PDF is empty"):
             run()
         assert jobs.metadata["filename"] not in str(jobs.details)
 

@@ -58,7 +58,7 @@ class TestBudgetSpent:
         assert enqueued == [1]
         assert sum(n.content is not None for n in nodes) == NOTE_CONCURRENCY
         # the next dispatch must see these notes, so they are committed before re-enqueueing
-        assert export_meta(project)["message"] == f"generating notes: {NOTE_CONCURRENCY}/{len(CONCEPTS)}"
+        assert export_meta(project)["message"] == f"Generating notes: {NOTE_CONCURRENCY}/{len(CONCEPTS)}"
 
     def test_split_export_generates_each_note_once(self, harness):
         processor, project, nodes, _, enqueued = harness(CONCEPTS, {})
@@ -118,7 +118,7 @@ class TestConcurrency:
         asyncio.run(processor.process())
 
         meta = export_meta(project)
-        assert meta["note_failures"]["stroma"] == {"attempts": MAX_NOTE_ATTEMPTS, "error": "timed out"}
+        assert meta["note_failures"]["stroma"] == {"attempts": MAX_NOTE_ATTEMPTS, "error": "Timed out"}
         assert meta["status"] == "complete"
 
     def test_finished_notes_committed_while_the_round_runs(self, harness, monkeypatch):
@@ -172,5 +172,5 @@ class TestRoundFailure:
         processor.note_service.prepare_contexts = hang
         result = asyncio.run(processor.process())
 
-        assert result == {"export_status": "failed", "error": "timed out"}
+        assert result == {"export_status": "failed", "error": "Timed out"}
         assert processor.note_service.calls == {}

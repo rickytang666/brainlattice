@@ -104,7 +104,7 @@ class NodeNoteService:
 
         note_content = note_content.strip()
         if not note_content:
-            raise ValueError(f"model returned an empty note for {concept_id}")
+            raise ValueError(f"Model returned an empty note for {concept_id}")
         note_content = repair_note_markdown(note_content, valid_concept_ids=valid_concept_ids)
 
         # append missing links to content

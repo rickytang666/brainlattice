@@ -5,7 +5,7 @@ from typing import Dict, Optional
 from core.errors import MISSING_KEY_MESSAGE, UserFacingError
 
 # the names clients send in X-LLM-Provider
-PROVIDERS = ("anthropic", "openai", "gemini", "openrouter")
+PROVIDERS = {"anthropic": "Anthropic", "openai": "OpenAI", "gemini": "Gemini", "openrouter": "OpenRouter"}
 
 
 @dataclass(frozen=True)
@@ -24,11 +24,11 @@ def read_llm_key(provider: Optional[str], api_key: Optional[str]) -> Optional[LL
     provider = (provider or "").strip().lower()
     api_key = (api_key or "").strip()
     if provider and provider not in PROVIDERS:
-        raise UserFacingError(f"unknown ai provider. expected one of: {', '.join(PROVIDERS)}")
+        raise UserFacingError(f"Unknown AI provider. Expected one of: {', '.join(PROVIDERS)}")
     if not api_key:
         return None
     if not provider:
-        raise UserFacingError(f"an ai provider is required with the api key. expected one of: {', '.join(PROVIDERS)}")
+        raise UserFacingError(f"An AI provider is required with the API key. Expected one of: {', '.join(PROVIDERS)}")
     return LLMKey(provider, api_key)
 
 

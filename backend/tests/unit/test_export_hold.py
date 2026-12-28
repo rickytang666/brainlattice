@@ -104,7 +104,7 @@ class TestTrigger:
             trigger(UserContext(user_id=USER, is_anonymous=False))
 
         assert exc.value.status_code == 400
-        assert "api key is required" in exc.value.detail
+        assert "API key is required" in exc.value.detail
         assert hold.token is None
         assert project.project_metadata == {}
         assert orchestrator.triggers == []

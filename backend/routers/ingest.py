@@ -1,5 +1,5 @@
 from fastapi import APIRouter, HTTPException, Depends, BackgroundTasks
-from core.errors import to_http_error
+from core.errors import shown_failure_reason, to_http_error
 from core.auth import BYOK_FIELDS
 from core.dependencies import get_user_context, UserContext
 from services import stuck_jobs
@@ -53,7 +53,7 @@ async def finalize_upload(
         )
         return result
     except ProjectNotFound:
-        raise HTTPException(status_code=404, detail="project not found")
+        raise HTTPException(status_code=404, detail="Project not found")
     except Exception as e:
         raise to_http_error(e, "finalize")
 
@@ -69,7 +69,7 @@ def abandon_upload(
         TaskOrchestrator().abandon_upload(str(request.project_id), user_id=context.user_id)
         return {"success": True}
     except ProjectNotFound:
-        raise HTTPException(status_code=404, detail="project not found")
+        raise HTTPException(status_code=404, detail="Project not found")
     except Exception as e:
         raise to_http_error(e, "abandon upload")
 
@@ -77,7 +77,7 @@ def _get_owned_job(job_id: str, user_id: str) -> dict:
     job = get_job_service().get_job(job_id)
     # 404 rather than 403 for a non-owner: don't confirm the job exists
     if not job or (job.get("metadata") or {}).get("user_id") != user_id:
-        raise HTTPException(status_code=404, detail="job not found")
+        raise HTTPException(status_code=404, detail="Job not found")
     return job
 
 @router.get("/ingest/status/{job_id}")
@@ -92,4 +92,10 @@ async def get_status(
 
     # strip keys left on jobs created before they stopped being stored
     safe_metadata = {k: v for k, v in metadata.items() if k not in BYOK_FIELDS}
-    return {**job, "metadata": safe_metadata}
+    shown = {**job, "metadata": safe_metadata}
+    if job["status"] == "failed":
+        shown["result"] = {"error": shown_failure_reason((job.get("result") or {}).get("error"))}
+    elif job["status"] != "completed":
+        # a failed job that runs again still holds its old raw error
+        shown["result"] = None
+    return shown

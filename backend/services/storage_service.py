@@ -1,6 +1,8 @@
 import boto3
 import uuid
+from typing import Optional
 from botocore.config import Config
+from botocore.exceptions import ClientError
 from core.config import get_settings
 import io
 
@@ -44,6 +46,15 @@ class S3StorageService:
             return buffer.getvalue()
         except Exception as e:
             raise Exception(f"failed to download from r2: {str(e)}")
+
+    def file_size(self, filename: str) -> Optional[int]:
+        """size in bytes, or None when r2 has no such file"""
+        try:
+            return self.s3_client.head_object(Bucket=self.bucket, Key=filename)["ContentLength"]
+        except ClientError as e:
+            if e.response["Error"]["Code"] in ("404", "NoSuchKey", "NotFound"):
+                return None
+            raise
 
     def delete_file(self, filename: str):
         """delete file from r2"""

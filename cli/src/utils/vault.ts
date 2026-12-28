@@ -9,7 +9,7 @@ import { sleep } from './sleep.js';
 import { canPrompt, explainStop } from './terminal.js';
 import { downloadFile } from './transfer.js';
 import { formatElapsed, loading, step } from './spinner.js';
-import { closeRail, done, warn } from './ui.js';
+import { closeRail, done, midSentence, warn } from './ui.js';
 import { unzipInto } from './unzip.js';
 
 const POLL_INTERVAL_MS = 2000;
@@ -109,6 +109,6 @@ async function waitForExport(api: ApiClient, projectId: string, relabel: (text: 
     if (exported.status === 'complete') return exported;
     const count = exported.message?.match(/\d+\/\d+/)?.[0];
     if (count) relabel(`Writing notes ${count}`);
-    if (exported.retrying) relabel(`Writing notes, ${exported.message}`);
+    if (exported.retrying) relabel(`Writing notes, ${midSentence(exported.message)}`);
   }
 }

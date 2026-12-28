@@ -85,7 +85,7 @@ class TestParseFailuresRaise:
     def test_unreadable_response_is_explained_without_quoting_it(self, chunk_extractor, raw):
         with pytest.raises(ExtractionParseError) as caught:
             chunk_extractor._parse_graph_data(raw)
-        assert describe_error(caught.value) == "the ai model's reply couldn't be read. try again."
+        assert describe_error(caught.value) == "The AI model's reply couldn't be read. Try again."
         assert "Rubisco" not in "".join(traceback.format_exception(caught.value))
 
     def test_empty_node_list_is_not_a_failure(self, chunk_extractor):

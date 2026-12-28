@@ -188,8 +188,8 @@ class ExportProcessor:
         mismatched = sorted(model or "an older model" for model in self._stored_embedding_models(db) - {current})
         if mismatched:
             raise EmbeddingModelMismatch(
-                f"this project's text was embedded with {', '.join(mismatched)}, not {current}, "
-                "so it needs re-embedding before export. please try again later."
+                f"This project's text was embedded with {', '.join(mismatched)}, not {current}, "
+                "so it needs re-embedding before export. Please try again later."
             )
 
     def _stored_embedding_models(self, db: Session) -> set[Optional[str]]:
@@ -360,9 +360,9 @@ class ExportProcessor:
         self.timings["save"] = self.timings.get("save", 0.0) + time.perf_counter() - save_start
 
         if exhausted:
-            raise QuotaExhausted(f"note generation stopped: {exhausted[0]}")
+            raise QuotaExhausted(f"Note generation stopped: {exhausted[0]}")
         if rejected:
-            raise ProviderRejected(f"note generation stopped: {rejected[0]}")
+            raise ProviderRejected(f"Note generation stopped: {rejected[0]}")
 
     def _record_note(
         self,
@@ -379,7 +379,7 @@ class ExportProcessor:
             logger.info(f"generated note for {concept_id}")
             return True
 
-        reason = describe_error(error) if error else "empty note"
+        reason = describe_error(error) if error else "Empty note"
         attempts = note_failures.get(concept_id, {}).get("attempts", 0) + 1
         # a rejected request (bad key, no credit) fails the same way on every attempt
         if error is not None and not is_transient(error):
@@ -396,7 +396,7 @@ class ExportProcessor:
         self._update_metadata(db, {
             "status": "generating",
             "progress": int((done / total) * 100) if total > 0 else 0,
-            "message": f"generating notes: {done}/{total}",
+            "message": f"Generating notes: {done}/{total}",
             "retrying": False,
             "note_failures": dict(note_failures),
         })
@@ -423,14 +423,14 @@ class ExportProcessor:
         try:
             nodes = db.query(models.GraphNode).filter(models.GraphNode.project_id == self.project_id).all()
             if not nodes:
-                raise ValueError("no nodes found for project export")
+                raise ValueError("No nodes found for project export")
 
             failed = sorted(
                 n.concept_id for n in nodes if n.concept_id in note_failures and not self._has_note(n)
             )
             if len(failed) == len(nodes):
-                reason = note_failures[failed[0]].get("error", "unknown error")
-                raise ValueError(f"no notes could be generated ({reason})")
+                reason = note_failures[failed[0]].get("error", "Unknown error")
+                raise ValueError(f"No notes could be generated: {reason}")
 
             zip_buffer = io.BytesIO()
             with zipfile.ZipFile(zip_buffer, "a", zipfile.ZIP_DEFLATED, False) as zip_file:
@@ -446,9 +446,9 @@ class ExportProcessor:
             storage.upload_file(zip_buffer.getvalue(), zip_filename)
 
             total = len(nodes)
-            message = "vault assembly complete."
+            message = "Vault assembly complete."
             if failed:
-                message = f"vault assembly complete. {len(failed)} of {total} notes failed to generate."
+                message = f"Vault assembly complete. {len(failed)} of {total} notes failed to generate."
             summary = {
                 "total_notes": total,
                 "failed_notes": len(failed),

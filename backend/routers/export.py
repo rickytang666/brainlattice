@@ -22,7 +22,7 @@ async def trigger_obsidian_export(
     """trigger the asynchronous obsidian vault export process"""
     hold_token = None
     try:
-        project = get_owned_project(db, project_id, context.user_id, "project not found")
+        project = get_owned_project(db, project_id, context.user_id, "Project not found")
 
         llm = require_llm_key(context.llm)
         hold_token = export_hold.acquire(db, project_id)
@@ -40,7 +40,7 @@ async def trigger_obsidian_export(
         metadata["export"] = {
             "status": "pending",
             "progress": 0,
-            "message": "export requested..."
+            "message": "Export requested..."
         }
         project.project_metadata = metadata
         flag_modified(project, "project_metadata")
@@ -95,7 +95,7 @@ async def get_export_status(
     """get current status of obsidian export"""
     stuck_jobs.check_in_background()
     try:
-        project = get_owned_project(db, project_id, context.user_id, "project not found")
+        project = get_owned_project(db, project_id, context.user_id, "Project not found")
 
         metadata = project.project_metadata or {}
         return metadata.get("export", {"status": "none"})
@@ -110,17 +110,17 @@ async def download_obsidian_export(
 ):
     """get signed download URL for the obsidian vault zip"""
     try:
-        project = get_owned_project(db, project_id, context.user_id, "project not found")
+        project = get_owned_project(db, project_id, context.user_id, "Project not found")
 
         metadata = project.project_metadata or {}
         export_meta = metadata.get("export", {})
         
         if export_meta.get("status") != "complete":
-            raise HTTPException(status_code=400, detail="export not ready")
+            raise HTTPException(status_code=400, detail="Export not ready")
 
         file_key = export_meta.get("download_url")
         if not file_key:
-            raise HTTPException(status_code=404, detail="export file not found")
+            raise HTTPException(status_code=404, detail="Export file not found")
 
         from services.storage_service import get_storage_service
         storage = get_storage_service()

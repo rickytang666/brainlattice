@@ -53,7 +53,7 @@ class TestCheck:
     @pytest.mark.parametrize("provider", PROVIDERS)
     def test_rejected_key_names_the_provider_not_the_key(self, provider_api, provider):
         provider_api(BAD_KEY_STATUS[provider])
-        with pytest.raises(UserFacingError, match=f"{provider} rejected this api key") as exc:
+        with pytest.raises(UserFacingError, match=f"{PROVIDERS[provider]} rejected this API key") as exc:
             asyncio.run(check_llm_key(LLMKey(provider, KEY)))
         assert KEY not in str(exc.value)
 
@@ -80,7 +80,7 @@ class TestCheck:
         assert requests == []
 
     def test_missing_key(self):
-        with pytest.raises(UserFacingError, match="api key is required"):
+        with pytest.raises(UserFacingError, match="API key is required"):
             asyncio.run(check_llm_key(None))
 
 
@@ -95,7 +95,7 @@ def finalize_upload(context):
 
 @pytest.mark.parametrize("route", [request_upload, finalize_upload])
 @pytest.mark.parametrize(
-    "llm,message", [(LLMKey("anthropic", KEY), "anthropic rejected this api key"), (None, "api key is required")]
+    "llm,message", [(LLMKey("anthropic", KEY), "Anthropic rejected this API key"), (None, "API key is required")]
 )
 def test_every_ingest_route_stops_before_creating_anything(provider_api, monkeypatch, route, llm, message):
     provider_api(401)

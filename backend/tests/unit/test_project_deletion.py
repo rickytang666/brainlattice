@@ -34,6 +34,9 @@ class FakeStorage:
     def get_upload_url(self, key):
         return f"https://storage.invalid/{key}"
 
+    def file_size(self, key):
+        return 1
+
     def delete_file(self, key):
         if self.error:
             raise self.error

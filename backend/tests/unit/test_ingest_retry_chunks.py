@@ -287,7 +287,7 @@ def test_a_damaged_pdf_fails_with_a_reason_the_user_can_act_on(pipeline, monkeyp
     with pytest.raises(UserFacingError):
         run()
 
-    assert jobs.details == {"error": "this pdf couldn't be read. it may be damaged."}
+    assert jobs.details == {"error": "This PDF couldn't be read. It may be damaged."}
 
 
 class TestRetriedIngest:

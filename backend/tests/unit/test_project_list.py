@@ -202,7 +202,7 @@ def test_an_upload_that_never_got_a_job_is_failed_with_the_plain_fallback(db, li
 
 @pytest.mark.parametrize(
     "reason",
-    [errors.DAILY_QUOTA_MESSAGE, errors.EMPTY_PDF_MESSAGE, errors.INGEST_STOPPED_MESSAGE, "provider returned http 500"],
+    [errors.DAILY_QUOTA_MESSAGE, errors.EMPTY_PDF_MESSAGE, errors.INGEST_STOPPED_MESSAGE, "Provider returned HTTP 500"],
 )
 def test_a_failed_project_returns_the_reason_saved_with_its_job(db, listed, reason):
     add_project(db, status="failed", concepts=2, job=failed_job(reason))
