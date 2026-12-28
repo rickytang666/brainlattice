@@ -242,8 +242,9 @@ class IngestionProcessor:
                     if project:
                         project.status = "failed"
                         db.commit()
-            except Exception:
-                logger.exception(f"could not mark project {project_id} failed")
+            except Exception as db_err:
+                # named here because cloud logs drop chained errors' text when the job failed on an AI provider error
+                logger.exception(f"could not mark project {project_id} failed: {db_err}")
                 
             raise e
         finally:
