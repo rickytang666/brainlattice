@@ -40,6 +40,28 @@ function restrictExistingConfig(): void {
 // every install gets a user_id, so only the token shows that someone logged in
 export const isSignedIn = (config: CliConfig): boolean => Boolean(config.session_token);
 
+function readConfigFile(): CliConfig {
+  let content: string;
+  try {
+    content = fs.readFileSync(CONFIG_FILE, 'utf-8');
+  } catch (error: any) {
+    // the settings inside may be fine, so this must not suggest deleting them
+    throw new Error(`could not open your settings in ~/.brainlattice/config.json. Check the file's permissions.\n${error.message}`);
+  }
+  try {
+    const parsed: unknown = JSON.parse(content);
+    if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) return parsed;
+  } catch {
+    // the error below covers this too
+  }
+  // never replaced with a fresh one: it may still hold the only copy of the key, the login and the anonymous id
+  throw new Error(
+    'your settings in ~/.brainlattice/config.json are damaged, so the file was left as it is. ' +
+      'Fix it, or delete it and run `brainlattice config` and `brainlattice login` again.\n' +
+      'Deleting it loses access to projects you made while signed out.',
+  );
+}
+
 export function getConfig(): CliConfig {
   // the backend only accepts a uuid from a signed-out caller
   const generateAnonId = () => randomUUID();
@@ -50,20 +72,13 @@ export function getConfig(): CliConfig {
     return config;
   }
   restrictExistingConfig();
-  try {
-    const data = fs.readFileSync(CONFIG_FILE, 'utf-8');
-    const parsed = JSON.parse(data) as CliConfig;
-    // ids from older cli versions looked like anon_x7k2; the backend now rejects them
-    if (!parsed.user_id || parsed.user_id.startsWith('anon_')) {
-      parsed.user_id = generateAnonId();
-      writeConfig(parsed);
-    }
-    return parsed;
-  } catch (error) {
-    const config = { user_id: generateAnonId() };
+  const config = readConfigFile();
+  // ids from older cli versions looked like anon_x7k2; the backend now rejects them
+  if (typeof config.user_id !== 'string' || !config.user_id || config.user_id.startsWith('anon_')) {
+    config.user_id = generateAnonId();
     writeConfig(config);
-    return config;
   }
+  return config;
 }
 
 export function saveConfig(newConfig: Partial<CliConfig>): CliConfig {

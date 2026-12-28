@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { captureOutput, configPath, pressCtrlC, readConfig, run, USER_ID, useTerminal, writeConfig } from './helpers.js';
+import { captureOutput, configPath, damageConfig, pressCtrlC, readConfig, run, USER_ID, useTerminal, writeConfig } from './helpers.js';
 
 const prompts = vi.hoisted(() => ({ choose: vi.fn(), enterKey: vi.fn(), enterText: vi.fn() }));
 vi.mock('../src/utils/prompts.js', () => prompts);
@@ -87,6 +87,41 @@ describe('config', () => {
     expect(output()).toContain('nothing was saved');
     expect(process.exitCode).toBe(130);
     expect(readConfig()).toMatchObject({ llm_provider: 'openai', llm_api_key: 'sk-saved' });
+  });
+});
+
+describe('a damaged settings file', () => {
+  it.each([
+    ['cut off', damageConfig],
+    ['empty', () => ''],
+    ['not an object', () => 'null'],
+  ])('is reported and left as it is when %s', async (_name, makeContent) => {
+    const content = makeContent();
+    writeConfig({});
+    fs.writeFileSync(configPath(), content);
+    const { getConfig, saveConfig } = await import('../src/utils/config.js');
+    expect(() => getConfig()).toThrow('are damaged');
+    expect(() => saveConfig({ default_vault: '/v' })).toThrow('are damaged');
+    expect(fs.readFileSync(configPath(), 'utf-8')).toBe(content);
+  });
+
+  it('is not blamed when the file cannot be opened', async () => {
+    // a folder in its place fails to open even for an account that ignores permissions
+    fs.mkdirSync(configPath(), { recursive: true });
+    const { getConfig } = await import('../src/utils/config.js');
+    expect(() => getConfig()).toThrow(/^could not open your settings(?![^]*delete)/);
+  });
+
+  it('stops `config` before it asks anything', async () => {
+    const content = damageConfig();
+    prompts.choose.mockClear();
+    const output = captureOutput();
+    const { configCommand } = await import('../src/commands/config.js');
+    await run(configCommand);
+    expect(output()).toContain('are damaged');
+    expect(process.exitCode).toBe(1);
+    expect(prompts.choose).not.toHaveBeenCalled();
+    expect(fs.readFileSync(configPath(), 'utf-8')).toBe(content);
   });
 });
 

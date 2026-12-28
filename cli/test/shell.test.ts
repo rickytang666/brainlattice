@@ -1,6 +1,6 @@
 import { Command } from 'commander';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { captureOutput, KEY, pressCtrlC, readConfig, run, startApi, useTerminal, writeConfig } from './helpers.js';
+import { captureOutput, damageConfig, KEY, pressCtrlC, readConfig, run, startApi, useTerminal, writeConfig } from './helpers.js';
 
 const prompts = vi.hoisted(() => ({ choose: vi.fn(), enterKey: vi.fn(), enterText: vi.fn(), readShellLine: vi.fn() }));
 vi.mock('../src/utils/prompts.js', () => prompts);
@@ -49,6 +49,13 @@ describe('shell', () => {
     await expect(runShell(program, notice)).rejects.toThrow('exit 0');
     return { output: output(), stdout: stdout.join(''), drawnBeforePrompt, gen };
   }
+
+  it('still starts when the settings cannot be read, and says so', async () => {
+    damageConfig();
+    const { output, drawnBeforePrompt } = await type(['info']);
+    expect(drawnBeforePrompt[0]).toContain('are damaged');
+    expect(output).toContain(REPO);
+  });
 
   it('stays open after a command fails or is unknown, and exits on ctrl+c', async () => {
     writeConfig({});

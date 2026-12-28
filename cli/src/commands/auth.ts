@@ -15,6 +15,8 @@ const AUTH_URL = `${FRONTEND_URL}/cli-auth`;
 export const authCommand = new Command('login')
   .description('authenticate with your brainlattice account')
   .action(async () => {
+    // unreadable settings must stop the login here: after the browser step it could no longer be saved
+    getConfig();
     if (await waitForBrowserLogin()) await moveSignedOutProjects();
   });
 
@@ -97,19 +99,28 @@ function waitForBrowserLogin(): Promise<boolean> {
       const userId = url.searchParams.get('user_id');
       const token = url.searchParams.get('token');
 
-      if (!userId || !token) {
-        res.writeHead(400, { 'Access-Control-Allow-Origin': '*' });
-        res.end('Missing user_id or token');
-        reportError(new Error('the browser sent back an incomplete login. Run `brainlattice login` to try again.'));
+      const fail = (status: number, reply: string, error: unknown) => {
+        res.writeHead(status, { 'Access-Control-Allow-Origin': '*' });
+        res.end(reply);
+        reportError(error);
         res.once('close', () => finish());
-        return;
+      };
+
+      if (!userId || !token) {
+        const error = new Error('the browser sent back an incomplete login. Run `brainlattice login` to try again.');
+        return fail(400, 'Missing user_id or token', error);
       }
 
-      saveConfig({
-        user_id: userId,
-        session_token: token,
-        signed_out_id: signedOutId(getConfig())
-      });
+      try {
+        saveConfig({
+          user_id: userId,
+          session_token: token,
+          signed_out_id: signedOutId(getConfig())
+        });
+      } catch (error) {
+        // no caller can catch an error thrown in this listener, so it would crash the cli
+        return fail(500, 'Could not save the login', error);
+      }
 
       res.writeHead(200, { 'Access-Control-Allow-Origin': '*' });
       res.end('OK');

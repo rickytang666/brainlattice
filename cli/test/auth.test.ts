@@ -1,10 +1,11 @@
 import { once } from 'node:events';
+import fs from 'node:fs';
 import http from 'node:http';
 import net from 'node:net';
 import open from 'open';
 import ora from 'ora';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
-import { captureOutput, KEY, readConfig, run, startApi, USER_ID, writeConfig } from './helpers.js';
+import { captureOutput, configPath, damageConfig, KEY, readConfig, run, startApi, USER_ID, writeConfig } from './helpers.js';
 
 vi.mock('open', () => ({ default: vi.fn() }));
 vi.mock('ora', { spy: true });
@@ -33,6 +34,14 @@ function reply(callback: URL, params: Record<string, string>): Promise<{ status?
 }
 
 describe('login', () => {
+  it('stops before opening the browser when the settings cannot be read', async () => {
+    damageConfig();
+    vi.mocked(open).mockClear();
+    const { authCommand } = await import('../src/commands/auth.js');
+    await expect(run(authCommand)).rejects.toThrow('are damaged');
+    expect(open).not.toHaveBeenCalled();
+  });
+
   it('opens an address the web page accepts and saves the token it sends back', async () => {
     const { link, callback, finished } = await startLogin();
     expect(link.origin + link.pathname).toBe('https://web.test/cli-auth');
@@ -81,6 +90,18 @@ describe('login', () => {
     await finished;
     expect(process.exitCode).toBe(1);
     expect(readConfig()).toEqual({ user_id: USER_ID });
+  });
+
+  it('fails cleanly when the settings are damaged while the browser is open', async () => {
+    writeConfig({});
+    const { callback, finished, output } = await startLogin();
+    const content = damageConfig();
+    expect((await reply(callback, { user_id: 'user_1', token: 't' })).status).toBe(500);
+    await finished;
+    expect(output()).toContain('are damaged');
+    expect(output()).not.toContain('Signed in');
+    expect(process.exitCode).toBe(1);
+    expect(fs.readFileSync(configPath(), 'utf-8')).toBe(content);
   });
 
   describe('projects made while signed out', () => {

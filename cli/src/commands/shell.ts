@@ -1,6 +1,6 @@
 import { Command, CommanderError } from 'commander';
 import chalk from 'chalk';
-import { getConfig } from '../utils/config.js';
+import { getConfig, type CliConfig } from '../utils/config.js';
 import { readLLMKey } from '../utils/llmKey.js';
 import { readShellLine } from '../utils/prompts.js';
 import { isPromptCancelled, reportError } from '../utils/terminal.js';
@@ -39,7 +39,12 @@ function toCommand(line: string): string[] {
 }
 
 function setupHint(): string | null {
-  const config = getConfig();
+  let config: CliConfig;
+  try {
+    config = getConfig();
+  } catch (error: any) {
+    return error.message;
+  }
   const missing = [!readLLMKey(config) && 'an API key', !config.default_vault && 'a default vault'].filter(Boolean);
   return missing.length > 0 ? `You still need ${missing.join(' and ')}. Type "config" to set up.` : null;
 }
