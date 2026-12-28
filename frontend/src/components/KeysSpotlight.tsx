@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { createPortal } from "react-dom";
 import { SPOTLIGHT_DISMISSED_KEY } from "../config";
 import { writeStored } from "../safeStorage";
@@ -43,6 +43,18 @@ export function KeysSpotlight({ targetSelector, onDismiss }: KeysSpotlightProps)
     onDismiss();
   };
 
+  const onEscape = useEffectEvent((e: KeyboardEvent) => {
+    if (e.key === "Escape") dismiss();
+  });
+
+  // the hint is invisible until measured, so an earlier Escape is meant for something else
+  const showing = rect !== null;
+  useEffect(() => {
+    if (!showing) return;
+    document.addEventListener("keydown", onEscape);
+    return () => document.removeEventListener("keydown", onEscape);
+  }, [showing]);
+
   const handleClickThrough = (e: React.MouseEvent) => {
     e.stopPropagation();
     const el = document.querySelector(targetSelector) as HTMLElement;
@@ -59,9 +71,12 @@ export function KeysSpotlight({ targetSelector, onDismiss }: KeysSpotlightProps)
 
   return createPortal(
     <>
-      <div 
-        className="fixed inset-0 z-[200] cursor-default" 
-        onClick={dismiss} 
+      <button
+        type="button"
+        tabIndex={-1}
+        aria-hidden
+        className="fixed inset-0 h-full w-full z-[200] cursor-default"
+        onClick={dismiss}
       />
 
       {/* highlight cut out */}
@@ -75,9 +90,12 @@ export function KeysSpotlight({ targetSelector, onDismiss }: KeysSpotlightProps)
           boxShadow: "0 0 0 9999px color-mix(in srgb, var(--background) 60%, transparent)",
         }}
       >
-        <div 
-          className="absolute inset-0 pointer-events-auto cursor-pointer" 
-          onClick={handleClickThrough} 
+        <button
+          type="button"
+          tabIndex={-1}
+          aria-hidden
+          className="absolute inset-0 h-full w-full pointer-events-auto cursor-pointer"
+          onClick={handleClickThrough}
         />
       </div>
 
