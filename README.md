@@ -109,7 +109,7 @@ You need `uv`, `pnpm`, Node.js, Postgres and Make. Run these from the repo root:
 
 For one part, add its name, such as `make check-backend` or `make test-cli`.
 
-`make dev` also needs Docker, but no accounts, API key or `.env` files. It uses ports 5300 and 5301, and deletes its data when you stop it.
+`make dev` also needs Docker, but no accounts, API key or `.env` files. Open `http://127.0.0.1:5300`, since `localhost` won't work. It uses ports 5300 and 5301, and deletes its data when you stop it.
 
 ## Contributions
 
