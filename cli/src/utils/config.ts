@@ -42,6 +42,7 @@ function writeConfig(config: CliConfig): void {
   // beside the real file, because a rename can't cross disks
   const tempFile = `${file}.${randomUUID()}.tmp`;
   try {
+    // no encoding here: with one, Node writes strings on a fast path that skips the flush
     fs.writeFileSync(tempFile, JSON.stringify(config, null, 2), { mode: OWNER_ONLY, flag: 'wx', flush: true });
     fs.renameSync(tempFile, file);
   } catch (error) {
