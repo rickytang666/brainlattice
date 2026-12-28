@@ -6,6 +6,7 @@ import { NO_SEARCH } from "../../types/graph";
 import { IconBook } from "@tabler/icons-react";
 import { useProject } from "../../hooks/useProject";
 import { useVaultExport } from "../../hooks/useVaultExport";
+import { CommandMenuButton } from "./CommandMenuButton";
 import { ProjectCommandPalette } from "./ProjectCommandPalette";
 import { ProjectCrumb } from "./ProjectCrumb";
 import { ProjectToolbar, BAR_BUTTON } from "./ProjectToolbar";
@@ -17,7 +18,12 @@ const focusNext = (target: () => HTMLElement | null | undefined) => {
   requestAnimationFrame(() => target()?.focus());
 };
 
-export default function ProjectDashboard({ crumbSlot }: { crumbSlot: HTMLElement | null }) {
+interface ProjectDashboardProps {
+  crumbSlot: HTMLElement | null;
+  menuSlot: HTMLElement | null;
+}
+
+export default function ProjectDashboard({ crumbSlot, menuSlot }: ProjectDashboardProps) {
   const { projectId: projectIdFromUrl } = useParams<{ projectId?: string }>();
   const navigate = useNavigate();
 
@@ -160,6 +166,8 @@ export default function ProjectDashboard({ crumbSlot }: { crumbSlot: HTMLElement
         />,
         crumbSlot,
       )}
+
+      <CommandMenuButton slot={menuSlot} onOpen={() => setCmdOpen(true)} />
 
       {/* Command Palette Overlay */}
       <ProjectCommandPalette

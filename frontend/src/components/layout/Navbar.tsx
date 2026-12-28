@@ -1,4 +1,4 @@
-import { useLocation } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { Show, SignInButton, UserButton } from "@clerk/react";
 import { IconBrandGithub, IconSettings, IconKey } from "@tabler/icons-react";
 import { ThemeToggle } from "../ThemeToggle";
@@ -7,11 +7,12 @@ import { Logo } from "../Logo";
 interface NavbarProps {
   onOpenConfig: () => void;
   hasKey: boolean;
-  // a page fills this element with its own crumb
+  // a page fills these elements with its own crumb and menu button
   crumbSlotRef: (slot: HTMLDivElement | null) => void;
+  menuSlotRef: (slot: HTMLDivElement | null) => void;
 }
 
-export function Navbar({ onOpenConfig, hasKey, crumbSlotRef }: NavbarProps) {
+export function Navbar({ onOpenConfig, hasKey, crumbSlotRef, menuSlotRef }: NavbarProps) {
   const location = useLocation();
   const isLanding = location.pathname === "/";
 
@@ -22,10 +23,16 @@ export function Navbar({ onOpenConfig, hasKey, crumbSlotRef }: NavbarProps) {
       }`}
     >
       <div className="group flex items-center gap-4 min-w-0 flex-1">
-        <a href="/" aria-label="BrainLattice" className="flex items-center gap-2 shrink-0 text-base font-semibold">
+        <Link
+          to="/"
+          // a link to the page you're on doesn't scroll by itself
+          onClick={() => window.scrollTo(0, 0)}
+          aria-label="BrainLattice"
+          className="flex items-center gap-2 shrink-0 text-base font-semibold"
+        >
           <Logo className="w-[22px] h-[22px] text-logo" />
           <span className="max-sm:group-has-[[data-crumb]]:hidden">BrainLattice</span>
-        </a>
+        </Link>
         <div ref={crumbSlotRef} className="flex min-w-0 flex-1" />
       </div>
 
@@ -40,6 +47,8 @@ export function Navbar({ onOpenConfig, hasKey, crumbSlotRef }: NavbarProps) {
           Star on GitHub
         </a>
 
+        {/* contents, so the row has no extra gap while this is empty */}
+        <div ref={menuSlotRef} className="contents" />
         <ThemeToggle />
 
         <button

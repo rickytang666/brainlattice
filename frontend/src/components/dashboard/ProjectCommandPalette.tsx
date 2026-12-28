@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { Command } from "cmdk";
 import { 
   IconArrowLeft, 
@@ -48,21 +48,34 @@ export function ProjectCommandPalette({
   exportLoading
 }: ProjectCommandPaletteProps) {
   const inputRef = useRef<HTMLInputElement>(null);
-  const [searchValue, setSearchValue] = useState("");
 
   useEffect(() => {
     if (!open) return;
+    const focusedBefore = document.activeElement;
     const timeoutId = setTimeout(() => inputRef.current?.focus(), 50);
-    return () => clearTimeout(timeoutId);
+    return () => {
+      clearTimeout(timeoutId);
+      // closing leaves focus on the body; a command that moves focus does it after this
+      if (document.activeElement === document.body && focusedBefore instanceof HTMLElement) focusedBefore.focus();
+    };
   }, [open]);
+
+  // focus moves when the menu opens or closes, so a held Enter would press whatever gets it next
+  useEffect(() => {
+    const ignoreHeldEnter = (e: KeyboardEvent) => {
+      if (e.key !== "Enter" || !e.repeat) return;
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    document.addEventListener("keydown", ignoreHeldEnter, true);
+    return () => document.removeEventListener("keydown", ignoreHeldEnter, true);
+  }, []);
 
   // toggle state of the menu
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       if (e.key === "k" && (e.metaKey || e.ctrlKey)) {
         e.preventDefault();
-        // in the same render as the opening, so the last search never shows
-        if (!open) setSearchValue("");
         setOpen(!open);
       }
       if (e.key === "Escape" && open) {
@@ -93,8 +106,6 @@ export function ProjectCommandPalette({
         <Command label="Command menu" filter={matchesEveryWord} className="w-full flex flex-col">
           <Command.Input 
             ref={inputRef}
-            value={searchValue}
-            onValueChange={setSearchValue}
             placeholder="Type a command or search..." 
             className="w-full h-11 px-3.5 bg-transparent border-b border-border text-foreground placeholder:text-muted-foreground outline-none"
           />
