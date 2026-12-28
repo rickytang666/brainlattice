@@ -15,9 +15,6 @@ concurrency:
 jobs:
   backend:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: backend
     services:
       # throwaway db for the migration runner and export hold tests; nothing else touches a database
       postgres:
@@ -34,8 +31,6 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
-      # settings require a url at import time; unit tests never connect with it
-      DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
       MIGRATE_TEST_DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
     steps:
       - uses: actions/checkout@v7
@@ -43,16 +38,12 @@ jobs:
         with:
           enable-cache: true
           cache-dependency-glob: backend/uv.lock
-      - run: uv sync --frozen
-      - run: uv run ruff check .
-      - run: uv run ruff format --check .
-      - run: uv run python -m pytest tests -q
+      - run: make setup-backend
+      - run: make check-backend
+      - run: make test-backend
 
   frontend:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: frontend
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -63,19 +54,12 @@ jobs:
           node-version: 24
           cache: pnpm
           cache-dependency-path: frontend/pnpm-lock.yaml
-      - run: pnpm install --frozen-lockfile
-      - name: type check
-        run: pnpm exec tsc -b
-      - name: lint
-        run: pnpm lint
-      - name: format
-        run: pnpm format:check
+      - run: make setup-frontend
+      - run: make check-frontend
+      - run: make build-frontend
 
   cli:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: cli
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -83,9 +67,7 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: cli/package-lock.json
-      - run: npm ci
-      - run: npm run lint
-      - run: npm run format:check
-      - run: npm run typecheck
-      - run: npm test
-      - run: npm run build
+      - run: make setup-cli
+      - run: make check-cli
+      - run: make test-cli
+      - run: make build-cli
