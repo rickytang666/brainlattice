@@ -430,7 +430,7 @@ class ExportProcessor:
             )
             if len(failed) == len(nodes):
                 reason = note_failures[failed[0]].get("error", "Unknown error")
-                raise ValueError(f"No notes could be generated ({reason})")
+                raise ValueError(f"No notes could be generated: {reason}")
 
             zip_buffer = io.BytesIO()
             with zipfile.ZipFile(zip_buffer, "a", zipfile.ZIP_DEFLATED, False) as zip_file:

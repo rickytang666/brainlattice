@@ -115,7 +115,7 @@ class TestTotalFailure:
         result = run_until_done(processor)
         assert result["export_status"] == "failed"
         assert export_meta(project)["status"] == "failed"
-        assert "No notes could be generated" in export_meta(project)["error"]
+        assert export_meta(project)["error"] == "No notes could be generated: model returned an empty note"
         assert storage.uploads == {}
 
 
