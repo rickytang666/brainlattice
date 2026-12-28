@@ -159,6 +159,26 @@ describe('gen', () => {
     expect(api.requests).toEqual([]);
   });
 
+  it.each([
+    [
+      'Reading the PDF',
+      { job: [
+        { body: { status: 'processing', progress: 20, metadata: { message: 'Retrying after a temporary error' }, result: null } },
+        { body: { status: 'failed', metadata: {}, result: { error: 'Timed out' } } },
+      ] },
+    ],
+    [
+      'Writing notes',
+      { export: [
+        { body: { status: 'generating', message: 'Retrying after a temporary error', retrying: true } },
+        { body: { status: 'failed', error: 'Timed out' } },
+      ] },
+    ],
+  ])("adds the server's retry notice to \"%s\" in lowercase", async (label, replies) => {
+    await startBackend(replies);
+    expect(await gen()).toContain(`${label}, retrying after a temporary error [`);
+  });
+
   it('says when some notes failed', async () => {
     const message = 'vault assembly complete. 1 of 3 notes failed to generate.';
     await startBackend({ export: [{ body: { ...exported, progress: 66, message, failed_notes: 1, total_notes: 3 } }] });

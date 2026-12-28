@@ -18,6 +18,9 @@ export const railOnly = (...lines: string[]): string[] => (isRailOpen ? lines : 
 
 const sentence = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
+/** a server message placed after a comma */
+export const midSentence = (text: string): string => text.charAt(0).toLowerCase() + text.slice(1);
+
 /** breaks text into lines that fit beside a symbol, never inside `backticks`, so a command can still be copied */
 export function fit(text: string): string[] {
   // piped output has no width

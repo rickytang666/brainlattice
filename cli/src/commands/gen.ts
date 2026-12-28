@@ -9,7 +9,7 @@ import { sleep } from '../utils/sleep.js';
 import { explainStop, reportError, stoppable } from '../utils/terminal.js';
 import { uploadPdf } from '../utils/transfer.js';
 import { formatElapsed, step } from '../utils/spinner.js';
-import { closeRail, done, openRail } from '../utils/ui.js';
+import { closeRail, done, midSentence, openRail } from '../utils/ui.js';
 import { baseName, chooseVault, confirmReplace, displayPath, exportVault, resumeCommand, type VaultTarget } from '../utils/vault.js';
 
 const STOPPED_EARLY = 'Stopped before processing started. Nothing is running.';
@@ -106,7 +106,7 @@ async function waitForExtraction(api: ApiClient, jobId: string, signal: AbortSig
         if (job.status === 'failed') throw new Error(`the PDF could not be processed: ${job.result?.error || 'unknown error'}`);
         if (job.status === 'completed') job.progress = COMPLETE;
         const message = job.metadata?.message;
-        relabel(message ? `${active}, ${message}` : active);
+        relabel(message ? `${active}, ${midSentence(message)}` : active);
       }
     });
   }
