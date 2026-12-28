@@ -85,10 +85,15 @@ class TestJobStatus:
         job = asyncio.run(ingest.get_status("job_1", context=ctx(OWNER)))
         assert job["result"] == {"error": DAILY_QUOTA_MESSAGE}
 
-    @pytest.mark.parametrize("status,result", [("completed", {"graph_nodes": 3, "error": "x"}), ("processing", None)])
-    def test_other_results_are_returned_as_saved(self, jobs, status, result):
-        jobs.jobs["job_1"].update(status=status, result=result)
+    def test_a_completed_result_is_returned_as_saved(self, jobs):
+        result = {"graph_nodes": 3, "error": "x"}
+        jobs.jobs["job_1"].update(status="completed", result=result)
         assert asyncio.run(ingest.get_status("job_1", context=ctx(OWNER)))["result"] == result
+
+    @pytest.mark.parametrize("status", ["pending", "processing"])
+    def test_a_job_that_runs_again_does_not_show_its_old_failure(self, jobs, status):
+        jobs.jobs["job_1"].update(status=status, result={"error": "raw"})
+        assert asyncio.run(ingest.get_status("job_1", context=ctx(OWNER)))["result"] is None
 
     def test_missing_job_gets_404(self, jobs):
         with pytest.raises(HTTPException) as exc:

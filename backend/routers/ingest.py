@@ -95,4 +95,7 @@ async def get_status(
     shown = {**job, "metadata": safe_metadata}
     if job["status"] == "failed":
         shown["result"] = {"error": shown_failure_reason((job.get("result") or {}).get("error"))}
+    elif job["status"] != "completed":
+        # a failed job that runs again still holds its old raw error
+        shown["result"] = None
     return shown
