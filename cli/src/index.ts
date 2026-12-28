@@ -27,7 +27,9 @@ const updateNotice = findUpdateNotice(VERSION);
 program
   .name('brainlattice')
   .description('CLI to extract PDFs into Obsidian vaults')
-  .version(VERSION);
+  .version(VERSION, '-V, --version', 'Output the version number')
+  .helpOption('-h, --help', 'Display help for command')
+  .helpCommand('help [command]', 'Display help for command');
 
 program.addCommand(configCommand);
 program.addCommand(authCommand);
@@ -39,6 +41,8 @@ program.addCommand(statusCommand);
 program.addCommand(exportCommand);
 program.addCommand(deleteCommand);
 program.addCommand(infoCommand);
+// addCommand doesn't pass the help option down
+program.commands.forEach((command) => command.copyInheritedSettings(program));
 
 // enter interactive shell if no args
 if (process.argv.length <= 2) {

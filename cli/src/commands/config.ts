@@ -6,7 +6,7 @@ import { canPrompt, isPromptCancelled, reportCancelled, reportError } from "../u
 import { closeRail, openRail, warn } from "../utils/ui.js";
 
 export const configCommand = new Command("config")
-  .description("configure your ai provider, api key and default vault")
+  .description("Configure your AI provider, API key and default vault")
   .action(async () => {
     if (!canPrompt()) return reportError(new Error("`config` asks questions, so it needs a terminal."));
     try {

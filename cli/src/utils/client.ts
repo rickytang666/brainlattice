@@ -39,7 +39,7 @@ export function createApiClient(signal?: AbortSignal): ApiClient {
 
     const data = parseJson(text);
     if (!res.ok) throw new Error(describeFailure(res.status, data?.detail));
-    if (data === undefined) throw new Error('the backend sent a reply the cli could not read');
+    if (data === undefined) throw new Error('the backend sent a reply the CLI could not read');
     return data;
   }
 
@@ -71,5 +71,5 @@ function describeFailure(status: number, detail: unknown): string {
   const reason = typeof detail === 'string' ? detail : detail ? JSON.stringify(detail) : 'request failed';
   const isAuthFailure = status === 401 || status === 403;
   const hint = isAuthFailure ? '\nYour session may have expired. Try running `brainlattice login` again.' : '';
-  return `${reason} (http ${status})${hint}`;
+  return `${reason} (HTTP ${status})${hint}`;
 }

@@ -28,10 +28,10 @@ const EXTRACTION_STAGES = [
 ];
 
 export const genCommand = new Command('gen')
-  .description('generate an Obsidian vault from a local PDF')
-  .argument('<pdf_path>', 'path to the local pdf file')
-  .option('-v, --vault <vault_path>', 'destination obsidian vault')
-  .option('--graph-only', 'only save the graph as a JSON file')
+  .description('Generate an Obsidian vault from a local PDF')
+  .argument('<pdf_path>', 'Path to the local PDF file')
+  .option('-v, --vault <vault_path>', 'Destination Obsidian vault')
+  .option('--graph-only', 'Only save the graph as a JSON file')
   .action(async (pdfPathRaw, options) => {
     try {
       const config = getConfig();

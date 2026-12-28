@@ -12,7 +12,7 @@ export const resolvePath = (input: string): string => path.resolve(input.replace
 export function assertPdf(filePath: string): void {
   const stats = fs.statSync(filePath, { throwIfNoEntry: false });
   if (!stats) throw new Error(`file not found: ${filePath}`);
-  if (!stats.isFile() || !readHeader(filePath).includes(PDF_MARKER)) throw new Error(`not a pdf: ${filePath}`);
+  if (!stats.isFile() || !readHeader(filePath).includes(PDF_MARKER)) throw new Error(`not a PDF: ${filePath}`);
 }
 
 function readHeader(filePath: string): string {

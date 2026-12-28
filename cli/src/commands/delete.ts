@@ -7,9 +7,9 @@ import { loading } from '../utils/spinner.js';
 import { done } from '../utils/ui.js';
 
 export const deleteCommand = new Command('delete')
-  .description('delete a project')
-  .argument('<identifier>', 'project ID or title')
-  .option('-y, --yes', 'delete without asking first')
+  .description('Delete a project')
+  .argument('<identifier>', 'Project ID or title')
+  .option('-y, --yes', 'Delete without asking first')
   .action(async (identifier, options) => {
     try {
       if (!options.yes && !canPrompt()) throw new Error('there is no terminal to confirm in. Pass --yes to delete without asking.');
