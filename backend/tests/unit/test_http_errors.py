@@ -65,7 +65,7 @@ class TestMapping:
     def test_provider_client_error_is_400_without_provider_text(self, cls, code):
         err = to_http_error(provider_error(cls, code), "note generation")
         assert err.status_code == 400
-        assert f"http {code}" in err.detail
+        assert f"HTTP {code}" in err.detail
         assert "sk-abc" not in err.detail
 
     def test_provider_rate_limit_is_429(self):
@@ -98,7 +98,7 @@ class TestMapping:
     def test_unexpected_error_is_500_without_text(self):
         err = to_http_error(RuntimeError("connection to db-internal.neon.tech:5432 refused"), "list")
         assert err.status_code == 500
-        assert err.detail == "list failed"
+        assert err.detail == "List failed"
 
     def test_storage_4xx_is_our_fault_not_the_callers(self):
         boto = BotoClientError({"Error": {"Code": "AccessDenied"}, "ResponseMetadata": {"HTTPStatusCode": 403}}, "PutObject")

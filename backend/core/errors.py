@@ -14,25 +14,25 @@ _STATUS_ERRORS = ("openai.APIStatusError", "anthropic.APIStatusError")
 TRANSIENT_STATUSES = {408, 429}
 
 # shown instead of "failed" while the queue still has an attempt left
-RETRYING_MESSAGE = "retrying after a temporary error"
+RETRYING_MESSAGE = "Retrying after a temporary error"
 
-DAILY_QUOTA_MESSAGE = "your api key's daily quota is used up. try again tomorrow."
-NO_QUOTA_MESSAGE = "your api key has no quota left. check your plan and billing."
-EMPTY_PDF_MESSAGE = "the PDF is empty. Please ensure it contains searchable text."
-UNREADABLE_PDF_MESSAGE = "this pdf couldn't be read. it may be damaged."
-UNREADABLE_REPLY_MESSAGE = "the ai model's reply couldn't be read. try again."
-MISSING_KEY_MESSAGE = "an ai provider api key is required. add one in your settings."
-INGEST_STOPPED_MESSAGE = "processing stopped before it finished. please try again."
-QUEUE_FAILED_MESSAGE = "the job couldn't be queued. try again shortly."
-TIMED_OUT_MESSAGE = "timed out"
-CONNECTION_ERROR_MESSAGE = "connection error"
-INGEST_FAILED_MESSAGE = "processing failed. please try again."
+DAILY_QUOTA_MESSAGE = "Your API key's daily quota is used up. Try again tomorrow."
+NO_QUOTA_MESSAGE = "Your API key has no quota left. Check your plan and billing."
+EMPTY_PDF_MESSAGE = "The PDF is empty. Please ensure it contains searchable text."
+UNREADABLE_PDF_MESSAGE = "This PDF couldn't be read. It may be damaged."
+UNREADABLE_REPLY_MESSAGE = "The AI model's reply couldn't be read. Try again."
+MISSING_KEY_MESSAGE = "An AI provider API key is required. Add one in your settings."
+INGEST_STOPPED_MESSAGE = "Processing stopped before it finished. Please try again."
+QUEUE_FAILED_MESSAGE = "The job couldn't be queued. Try again shortly."
+TIMED_OUT_MESSAGE = "Timed out"
+CONNECTION_ERROR_MESSAGE = "Connection error"
+INGEST_FAILED_MESSAGE = "Processing failed. Please try again."
 
-_REJECTED = "the ai provider rejected the request (http {status}). check your api key and credit."
-_PROVIDER_STATUS = "provider returned http {status}"
-_STORAGE_STATUS = "file storage returned http {status}"
+_REJECTED = "The AI provider rejected the request (HTTP {status}). Check your API key and credit."
+_PROVIDER_STATUS = "Provider returned HTTP {status}"
+_STORAGE_STATUS = "File storage returned HTTP {status}"
 
-_SHOWN_REASONS = frozenset({
+_SHOWN_REASONS = {message.lower(): message for message in (
     DAILY_QUOTA_MESSAGE,
     NO_QUOTA_MESSAGE,
     EMPTY_PDF_MESSAGE,
@@ -43,13 +43,11 @@ _SHOWN_REASONS = frozenset({
     QUEUE_FAILED_MESSAGE,
     TIMED_OUT_MESSAGE,
     CONNECTION_ERROR_MESSAGE,
-})
-_SHOWN_STATUS_REASONS = re.compile(
-    "|".join(
-        re.escape(template).replace(re.escape("{status}"), r"\d{3}")
-        for template in (_REJECTED, _PROVIDER_STATUS, _STORAGE_STATUS)
-    )
-)
+)}
+_SHOWN_STATUS_REASONS = {
+    template: re.compile(re.escape(template).replace(re.escape("{status}"), r"(\d{3})"), re.IGNORECASE)
+    for template in (_REJECTED, _PROVIDER_STATUS, _STORAGE_STATUS)
+}
 
 # openai "requests per day (RPD)", openrouter "free-models-per-day"
 _PER_DAY = re.compile(r"per[ -]day|\b[RT]PD\b", re.IGNORECASE)
@@ -285,9 +283,14 @@ def describe_error(error: BaseException) -> str:
 
 
 def shown_failure_reason(saved: Any) -> str:
-    """a failed job's saved reason if it is one of our fixed messages; old rows hold raw exception text"""
-    if isinstance(saved, str) and (saved in _SHOWN_REASONS or _SHOWN_STATUS_REASONS.fullmatch(saved)):
-        return saved
+    """a failed job's saved reason if it is one of our fixed messages; old rows hold raw exception text, or our messages in lowercase"""
+    if not isinstance(saved, str):
+        return INGEST_FAILED_MESSAGE
+    if saved.lower() in _SHOWN_REASONS:
+        return _SHOWN_REASONS[saved.lower()]
+    for template, pattern in _SHOWN_STATUS_REASONS.items():
+        if match := pattern.fullmatch(saved):
+            return template.format(status=match[1])
     return INGEST_FAILED_MESSAGE
 
 
@@ -299,6 +302,7 @@ def to_http_error(error: BaseException, action: str) -> "HTTPException":
     from sqlalchemy import exc as sa_errors
 
     logger = logging.getLogger(__name__)
+    failed = f"{action[0].upper()}{action[1:]} failed"
 
     def log_cause(status: int):
         logger.warning(f"{action} returned {status}: {describe_error(error)}", exc_info=error)
@@ -310,28 +314,28 @@ def to_http_error(error: BaseException, action: str) -> "HTTPException":
     rejection = ai_rejection(error)
     if rejection is not None:
         log_cause(400)
-        return HTTPException(status_code=400, detail=f"{action} failed: {rejection}")
+        return HTTPException(status_code=400, detail=f"{failed}: {rejection}")
     if provider_status(error, ai_only=True) == 429:
         log_cause(429)
         limit = rate_limit(error)
         if limit is not None and limit.message:
-            return HTTPException(status_code=429, detail=f"{action} failed: {limit.message}")
-        return HTTPException(status_code=429, detail=f"{action} failed: the ai provider is rate limiting. try again shortly.")
+            return HTTPException(status_code=429, detail=f"{failed}: {limit.message}")
+        return HTTPException(status_code=429, detail=f"{failed}: The AI provider is rate limiting. Try again shortly.")
     if is_transient(error):
         log_cause(503)
-        return HTTPException(status_code=503, detail=f"{action} failed: a dependency is unavailable. try again shortly.")
+        return HTTPException(status_code=503, detail=f"{failed}: A dependency is unavailable. Try again shortly.")
 
     causes = list(iter_causes(error))
     if any(isinstance(e, sa_errors.DataError) for e in causes):
         log_cause(400)
-        return HTTPException(status_code=400, detail=f"{action} failed: invalid request data")
+        return HTTPException(status_code=400, detail=f"{failed}: Invalid request data")
     # our own ValueErrors carry user-facing messages (missing byok key, malformed id)
     message = user_message(causes[-1])
     if message:
         # a UserFacingError is the caller's mistake; a plain ValueError can also be a bug of ours
         if not isinstance(causes[-1], UserFacingError):
             log_cause(400)
-        return HTTPException(status_code=400, detail=f"{action} failed: {message}")
+        return HTTPException(status_code=400, detail=f"{failed}: {message}")
 
     logger.error(f"{action} failed: {describe_error(error)}", exc_info=error)
-    return HTTPException(status_code=500, detail=f"{action} failed")
+    return HTTPException(status_code=500, detail=failed)

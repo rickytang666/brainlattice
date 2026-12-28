@@ -162,7 +162,7 @@ async def update_title(
 ):
     """update project title"""
     try:
-        project = get_owned_project(db, project_id, context.user_id, "not found")
+        project = get_owned_project(db, project_id, context.user_id, "Not found")
         project.title = request.title
         db.commit()
         return {"success": True, "message": "updated"}
@@ -178,7 +178,7 @@ def delete_project(
 ):
     """delete project"""
     try:
-        project = get_owned_project(db, project_id, context.user_id, "not found")
+        project = get_owned_project(db, project_id, context.user_id, "Not found")
         project_deletion.delete_project(db, project)
         return {"success": True, "message": "deleted"}
     except Exception as e:
@@ -193,7 +193,7 @@ async def get_project_graph(
 ):
     """get project graph data"""
     try:
-        get_owned_project(db, project_id, context.user_id, "project not found or unauthorized")
+        get_owned_project(db, project_id, context.user_id, "Project not found or unauthorized")
 
         nodes = db.query(models.GraphNode).filter(models.GraphNode.project_id == project_id).all()
         
@@ -229,7 +229,7 @@ async def get_node_note(
 ):
     """get or generate note for a specific node"""
     try:
-        get_owned_project(db, project_id, context.user_id, "project not found or unauthorized")
+        get_owned_project(db, project_id, context.user_id, "Project not found or unauthorized")
 
         node = db.query(models.GraphNode).filter(
             models.GraphNode.project_id == project_id,
@@ -237,7 +237,7 @@ async def get_node_note(
         ).first()
         
         if not node:
-            raise HTTPException(status_code=404, detail="node not found")
+            raise HTTPException(status_code=404, detail="Node not found")
             
         if node.content and not regenerate:
             return {
@@ -290,13 +290,13 @@ async def transfer_projects(
     try:
         # the caller must hold a verified session, and may only claim for itself
         if context.is_anonymous or context.user_id != request.target_id:
-            raise HTTPException(status_code=403, detail="unauthorized transfer")
+            raise HTTPException(status_code=403, detail="Unauthorized transfer")
 
         # the source must be an anonymous session id, never another real account
         if not is_anonymous_id(request.source_id):
             raise HTTPException(
                 status_code=403,
-                detail="only anonymous sessions can be claimed",
+                detail="Only anonymous sessions can be claimed",
             )
 
         projects = db.query(models.Project).filter(models.Project.user_id == request.source_id).all()

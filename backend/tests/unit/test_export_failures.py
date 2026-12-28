@@ -83,7 +83,7 @@ class TestProviderRejection:
         assert result["export_status"] == "failed"
         assert meta["status"] == "failed"
         assert meta["error"] == (
-            f"note generation stopped: the ai provider rejected the request (http {code}). check your api key and credit."
+            f"Note generation stopped: The AI provider rejected the request (HTTP {code}). Check your API key and credit."
         )
         assert len(processor.note_service.calls) <= export_processor.NOTE_CONCURRENCY
         assert concepts[-1] not in processor.note_service.calls
@@ -115,7 +115,7 @@ class TestTotalFailure:
         result = run_until_done(processor)
         assert result["export_status"] == "failed"
         assert export_meta(project)["status"] == "failed"
-        assert "no notes could be generated" in export_meta(project)["error"]
+        assert "No notes could be generated" in export_meta(project)["error"]
         assert storage.uploads == {}
 
 
@@ -151,7 +151,7 @@ class TestStepFailures:
 
         processor._enqueue_next_step = enqueue
         result = asyncio.run(processor.process())
-        assert result == {"export_status": "failed", "error": "timed out"}
+        assert result == {"export_status": "failed", "error": "Timed out"}
         assert export_meta(project)["status"] == "failed"
 
     def test_next_attempt_clears_the_retry_notice(self, harness):
@@ -168,7 +168,7 @@ class TestStepFailures:
 
         processor._enqueue_next_step = enqueue
         result = asyncio.run(processor.process())
-        assert result == {"export_status": "failed", "error": "the ai provider rejected the request (http 401). check your api key and credit."}
+        assert result == {"export_status": "failed", "error": "The AI provider rejected the request (HTTP 401). Check your API key and credit."}
         assert export_meta(project)["status"] == "failed"
 
 

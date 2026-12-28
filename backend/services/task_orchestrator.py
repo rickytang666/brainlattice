@@ -192,7 +192,7 @@ class TaskOrchestrator:
             meta = project.project_metadata or {}
             # another user's key would let this project read, and later delete, their file
             if meta.get("s3_key", s3_key) != s3_key:
-                raise UserFacingError("this file wasn't uploaded for this project")
+                raise UserFacingError("This file wasn't uploaded for this project")
             meta["job_id"] = job_id
             project.project_metadata = meta
             from sqlalchemy.orm.attributes import flag_modified
@@ -235,7 +235,7 @@ class TaskOrchestrator:
             meta = project.project_metadata or {}
             # a project without a recorded key could name another user's file, which would then be measured and deleted
             if meta.get("s3_key") != s3_key:
-                raise UserFacingError("this file wasn't uploaded for this project")
+                raise UserFacingError("This file wasn't uploaded for this project")
             has_job = bool(meta.get("job_id"))
         finally:
             db.close()

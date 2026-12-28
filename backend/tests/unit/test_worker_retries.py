@@ -87,11 +87,11 @@ class TestClassifier:
 
     def test_description_omits_provider_message(self):
         reason = describe_error(status_error(openai.AuthenticationError, 401))
-        assert reason == "the ai provider rejected the request (http 401). check your api key and credit."
+        assert reason == "The AI provider rejected the request (HTTP 401). Check your API key and credit."
 
     def test_a_missing_file_is_not_blamed_on_the_ai_provider(self):
         missing = ClientError({"Error": {"Code": "404"}, "ResponseMetadata": {"HTTPStatusCode": 404}}, "GetObject")
-        assert describe_error(wrapped_in_plain_exception(missing)) == "file storage returned http 404"
+        assert describe_error(wrapped_in_plain_exception(missing)) == "File storage returned HTTP 404"
 
 
 class FakeJobs:
@@ -205,7 +205,7 @@ class TestExport:
         monkeypatch.setattr(export_processor, "mark_export_failed", lambda *a: recorded.append(a))
         res = client.post("/worker", json=EXPORT, headers=headers)
         assert res.status_code == 200
-        assert recorded == [("p1", "provider returned http 429")]
+        assert recorded == [("p1", "Provider returned HTTP 429")]
 
     def test_permanent_failure_recorded_and_returns_200(self, client, monkeypatch):
         monkeypatch.setattr(
@@ -215,7 +215,7 @@ class TestExport:
         monkeypatch.setattr(export_processor, "mark_export_failed", lambda *a: recorded.append(a))
         res = client.post("/worker", json=EXPORT)
         assert res.status_code == 200
-        reason = "the ai provider rejected the request (http 402). check your api key and credit."
+        reason = "The AI provider rejected the request (HTTP 402). Check your API key and credit."
         assert res.json() == {"status": "failed", "error": reason}
         assert recorded == [("p1", reason)]
 

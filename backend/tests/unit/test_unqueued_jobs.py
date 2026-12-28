@@ -112,7 +112,7 @@ def test_an_export_is_marked_failed_only_if_no_worker_started_it(sessions, refus
     with sessions() as session:
         with pytest.raises(HTTPException) as exc:
             asyncio.run(export.trigger_obsidian_export(project_id, BackgroundTasks(), db=session, context=context))
-        assert (exc.value.status_code, exc.value.detail) == (500, "export trigger failed")
+        assert (exc.value.status_code, exc.value.detail) == (500, "Export trigger failed")
         # the hold is free again, so the user can retry at once
         assert export_hold.acquire(session, project_id)
 

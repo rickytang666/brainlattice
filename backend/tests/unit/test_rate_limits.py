@@ -156,7 +156,7 @@ class TestClassification:
         assert limit is not None and limit.exhausted
         assert not is_transient(error)
         assert describe_error(error) == message
-        assert to_http_error(error, "export").detail == f"export failed: {message}"
+        assert to_http_error(error, "export").detail == f"Export failed: {message}"
 
     def test_found_through_a_wrapping_exception(self):
         assert rate_limit(wrapped(gemini_daily_429())).exhausted
@@ -201,7 +201,7 @@ class TestThroughPydanticAI:
         error = agent_error(make_agent(mock_http(429, body)))
         assert rate_limit(error) == RateLimit(exhausted=True, message=DAILY_QUOTA_MESSAGE)
         assert not is_transient(error)
-        assert to_http_error(error, "export").detail == f"export failed: {DAILY_QUOTA_MESSAGE}"
+        assert to_http_error(error, "export").detail == f"Export failed: {DAILY_QUOTA_MESSAGE}"
 
     def test_provider_rejection_keeps_its_status(self):
         error = agent_error(google_agent(mock_http(400, {"error": {"code": 400, "message": "API key not valid"}})))
@@ -220,7 +220,7 @@ class TestThroughPydanticAI:
         # openrouter can put the error inside a 200 reply, which pydantic ai raises with no cause
         error = ModelHTTPError(429, "test/model", body)
         assert rate_limit(error) == expected
-        assert describe_error(error) == (expected.message or "provider returned http 429")
+        assert describe_error(error) == (expected.message or "Provider returned HTTP 429")
 
     def test_anthropic_429_reads_its_retry_after_header(self):
         request = httpx.Request("POST", "https://api.anthropic.com/v1/messages")

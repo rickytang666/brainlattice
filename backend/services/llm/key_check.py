@@ -5,7 +5,7 @@ from typing import Dict, FrozenSet, Optional, Tuple
 import httpx
 
 from core.errors import UserFacingError
-from core.llm_key import LLMKey, require_llm_key
+from core.llm_key import PROVIDERS, LLMKey, require_llm_key
 
 logger = logging.getLogger(__name__)
 
@@ -52,5 +52,5 @@ async def check_llm_key(llm: Optional[LLMKey]) -> LLMKey:
         if not rejected and not response.is_success:
             logger.warning(f"inconclusive {llm.provider} key check: http {response.status_code}")
     if rejected:
-        raise UserFacingError(f"{llm.provider} rejected this api key. check the key and the provider you picked.")
+        raise UserFacingError(f"{PROVIDERS[llm.provider]} rejected this API key. Check the key and the provider you picked.")
     return llm

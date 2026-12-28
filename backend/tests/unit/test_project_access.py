@@ -22,13 +22,13 @@ pytestmark = pytest.mark.skipif(not TEST_DB, reason="MIGRATE_TEST_DATABASE_URL n
 OWNER, STRANGER = "owner", "stranger"
 
 ROUTES = [
-    (project_routes.update_title, {"request": UpdateTitleRequest(title="mine now")}, "not found"),
-    (project_routes.delete_project, {}, "not found"),
-    (project_routes.get_project_graph, {}, "project not found or unauthorized"),
-    (project_routes.get_node_note, {"concept_id": "stroma", "regenerate": False}, "project not found or unauthorized"),
-    (export_routes.trigger_obsidian_export, {"background_tasks": BackgroundTasks()}, "project not found"),
-    (export_routes.get_export_status, {}, "project not found"),
-    (export_routes.download_obsidian_export, {}, "project not found"),
+    (project_routes.update_title, {"request": UpdateTitleRequest(title="mine now")}, "Not found"),
+    (project_routes.delete_project, {}, "Not found"),
+    (project_routes.get_project_graph, {}, "Project not found or unauthorized"),
+    (project_routes.get_node_note, {"concept_id": "stroma", "regenerate": False}, "Project not found or unauthorized"),
+    (export_routes.trigger_obsidian_export, {"background_tasks": BackgroundTasks()}, "Project not found"),
+    (export_routes.get_export_status, {}, "Project not found"),
+    (export_routes.download_obsidian_export, {}, "Project not found"),
 ]
 
 

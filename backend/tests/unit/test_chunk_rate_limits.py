@@ -108,5 +108,5 @@ def test_dropped_connection_is_retried_then_reported_as_transient(monkeypatch, c
     outcome, calls = extract(monkeypatch, [dropped])
     assert isinstance(outcome, ModelAPIError)
     assert is_transient(outcome)
-    assert describe_error(outcome) == "connection error"
+    assert describe_error(outcome) == "Connection error"
     assert (calls, clock.sleeps) == (3, [1.0, 2.0])
