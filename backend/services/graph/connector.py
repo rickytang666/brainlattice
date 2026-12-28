@@ -1,8 +1,8 @@
-from typing import List, Set, Dict, Any
+from typing import List, Set
 import networkx as nx
 import numpy as np
 from sklearn.metrics.pairwise import cosine_similarity
-from schemas.graph import GraphData, GraphNode
+from schemas.graph import GraphData
 from services.embedding_service import EmbeddingService
 import logging
 

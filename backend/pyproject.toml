@@ -33,7 +33,15 @@ dependencies = [
 [dependency-groups]
 dev = [
     "pytest>=9.0.3",
+    "ruff>=0.17.8",
 ]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "RUF100"]
+
+[tool.ruff.lint.per-file-ignores]
+# a test that takes an imported fixture as an argument looks like a redefinition
+"tests/**" = ["F811"]
 
 [tool.pytest.ini_options]
 filterwarnings = [

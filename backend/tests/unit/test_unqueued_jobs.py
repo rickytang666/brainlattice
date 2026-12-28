@@ -19,7 +19,7 @@ FAILED = {"error": QUEUE_FAILED_MESSAGE}
 
 
 @pytest.fixture
-def sessions(engine, monkeypatch):  # noqa: F811
+def sessions(engine, monkeypatch):
     sessions = sessionmaker(bind=engine)
     for module in (db.session, job_service, export_processor):
         monkeypatch.setattr(module, "SessionLocal", sessions)

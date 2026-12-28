@@ -1,11 +1,10 @@
-import pytest
 import sys
 import os
 import uuid
 
 sys.path.append(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
-from db.models import Base, Project, File, Chunk, GraphNode
+from db.models import Project, File, Chunk, GraphNode
 
 # basic model validation (no DB; pgvector/JSONB not exercised)
 def test_project_model():

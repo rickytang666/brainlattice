@@ -45,7 +45,7 @@ class SizedStorage(FakeStorage):
 
 
 @pytest.fixture
-def files(sessions, monkeypatch):  # noqa: F811
+def files(sessions, monkeypatch):
     fake = SizedStorage()
 
     async def accept(llm):
@@ -59,7 +59,7 @@ def files(sessions, monkeypatch):  # noqa: F811
     return fake
 
 
-def start_upload(db, files, size, status="processing", **metadata):  # noqa: F811
+def start_upload(db, files, size, status="processing", **metadata):
     key = upload_key()
     if size is not None:
         files.sizes[key] = size
@@ -78,18 +78,18 @@ def refusal(project_id, key, user=USER):
     return refused.value
 
 
-def saved(db, project_id):  # noqa: F811
+def saved(db, project_id):
     db.expire_all()
     project = db.get(models.Project, project_id)
     return project.status, project.project_metadata
 
 
-def job_count(db):  # noqa: F811
+def job_count(db):
     return db.query(models.Job).count()
 
 
 @pytest.mark.parametrize("status", ["processing", "failed"])
-def test_a_file_over_the_limit_is_refused_and_removed(db, files, status):  # noqa: F811
+def test_a_file_over_the_limit_is_refused_and_removed(db, files, status):
     project_id, key = start_upload(db, files, TOO_LARGE, status=status)
 
     error = refusal(project_id, key)
@@ -100,7 +100,7 @@ def test_a_file_over_the_limit_is_refused_and_removed(db, files, status):  # noq
     assert job_count(db) == 0
 
 
-def test_a_file_of_exactly_the_limit_is_processed(db, files):  # noqa: F811
+def test_a_file_of_exactly_the_limit_is_processed(db, files):
     project_id, key = start_upload(db, files, MAX_PDF_BYTES)
 
     result = asyncio.run(finalize(project_id, key))
@@ -110,7 +110,7 @@ def test_a_file_of_exactly_the_limit_is_processed(db, files):  # noqa: F811
     assert job_count(db) == 1
 
 
-def test_a_file_over_the_limit_is_refused_even_when_it_cannot_be_removed(db, files):  # noqa: F811
+def test_a_file_over_the_limit_is_refused_even_when_it_cannot_be_removed(db, files):
     project_id, key = start_upload(db, files, TOO_LARGE)
     files.error = RuntimeError("storage is down")
 
@@ -120,7 +120,7 @@ def test_a_file_over_the_limit_is_refused_even_when_it_cannot_be_removed(db, fil
 
 
 @pytest.mark.parametrize("status", ["processing", "complete"])
-def test_a_project_that_already_has_a_job_keeps_its_file(db, files, status):  # noqa: F811
+def test_a_project_that_already_has_a_job_keeps_its_file(db, files, status):
     project_id, key = start_upload(db, files, TOO_LARGE, status=status, job_id="job_1")
 
     assert "over 25 MB" in refusal(project_id, key).detail
@@ -130,7 +130,7 @@ def test_a_project_that_already_has_a_job_keeps_its_file(db, files, status):  # 
     assert job_count(db) == 0
 
 
-def test_a_job_that_starts_during_the_size_check_keeps_its_file(db, files, monkeypatch):  # noqa: F811
+def test_a_job_that_starts_during_the_size_check_keeps_its_file(db, files, monkeypatch):
     project_id, key = start_upload(db, files, MAX_PDF_BYTES)
     measure = files.file_size
 
@@ -148,7 +148,7 @@ def test_a_job_that_starts_during_the_size_check_keeps_its_file(db, files, monke
     assert job_count(db) == 1
 
 
-def test_a_project_deleted_during_the_size_check_is_reported_missing(db, files, monkeypatch):  # noqa: F811
+def test_a_project_deleted_during_the_size_check_is_reported_missing(db, files, monkeypatch):
     project_id, key = start_upload(db, files, TOO_LARGE)
 
     def deleted_meanwhile(key):
@@ -164,7 +164,7 @@ def test_a_project_deleted_during_the_size_check_is_reported_missing(db, files, 
     assert job_count(db) == 0
 
 
-def test_a_file_that_never_arrived_starts_no_job(db, files):  # noqa: F811
+def test_a_file_that_never_arrived_starts_no_job(db, files):
     project_id, key = start_upload(db, files, size=None)
 
     error = refusal(project_id, key)
@@ -174,7 +174,7 @@ def test_a_file_that_never_arrived_starts_no_job(db, files):  # noqa: F811
     assert job_count(db) == 0
 
 
-def test_a_storage_failure_starts_no_job(db, files):  # noqa: F811
+def test_a_storage_failure_starts_no_job(db, files):
     project_id, key = start_upload(db, files, TOO_LARGE)
     files.size_error = ClientError({"Error": {"Code": "403"}, "ResponseMetadata": {"HTTPStatusCode": 403}}, "HeadObject")
 
@@ -189,7 +189,7 @@ class TestSomeoneElsesUpload:
     """the caller must learn nothing about it: not its size, not that it exists"""
 
     @pytest.fixture
-    def theirs(self, db, files):  # noqa: F811
+    def theirs(self, db, files):
         project_id, key = start_upload(db, files, TOO_LARGE)
         yield project_id, key
         assert files.measured == []
@@ -206,13 +206,13 @@ class TestSomeoneElsesUpload:
         assert refused.status_code == 404
         assert (refused.status_code, refused.detail) == (missing.status_code, missing.detail)
 
-    def test_their_file_cannot_be_named_for_my_project(self, db, files, theirs):  # noqa: F811
+    def test_their_file_cannot_be_named_for_my_project(self, db, files, theirs):
         mine, _ = start_upload(db, files, MAX_PDF_BYTES)
 
         assert refusal(mine, theirs[1]).status_code == 400
         assert saved(db, mine)[0] == "processing"
 
-    def test_nor_for_a_project_from_before_keys_were_recorded(self, db, files, theirs):  # noqa: F811
+    def test_nor_for_a_project_from_before_keys_were_recorded(self, db, files, theirs):
         old = add_project(db, files, status="failed")
 
         assert refusal(old, theirs[1]).status_code == 400
@@ -227,7 +227,7 @@ def recording_threads(method, threads):
     return recorded
 
 
-def test_the_size_check_leaves_the_event_loop_free(db, files, monkeypatch):  # noqa: F811
+def test_the_size_check_leaves_the_event_loop_free(db, files, monkeypatch):
     project_id, key = start_upload(db, files, MAX_PDF_BYTES)
     threads = []
     monkeypatch.setattr(files, "file_size", recording_threads(files.file_size, threads))
@@ -237,7 +237,7 @@ def test_the_size_check_leaves_the_event_loop_free(db, files, monkeypatch):  # n
     assert len(threads) == 1 and threading.main_thread() not in threads
 
 
-def test_a_refusal_leaves_the_event_loop_free(db, files, monkeypatch):  # noqa: F811
+def test_a_refusal_leaves_the_event_loop_free(db, files, monkeypatch):
     project_id, key = start_upload(db, files, TOO_LARGE)
     threads = []
     # it waits when another request holds the project's row

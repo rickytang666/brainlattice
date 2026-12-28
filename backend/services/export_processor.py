@@ -205,7 +205,7 @@ class ExportProcessor:
         query = db.query(models.GraphNode).filter(
             models.GraphNode.project_id == self.project_id,
             or_(
-                models.GraphNode.content == None,
+                models.GraphNode.content.is_(None),
                 models.GraphNode.content == "",
                 # older builds saved this placeholder as the note when generation failed
                 models.GraphNode.content.like(f"{LEGACY_FAILED_NOTE_PREFIX}%"),

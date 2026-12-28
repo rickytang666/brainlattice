@@ -28,7 +28,7 @@ LONG_AGO, SLOW = 46, 44  # minutes since the last saved change
 
 
 @pytest.fixture
-def sessions(engine, monkeypatch):  # noqa: F811
+def sessions(engine, monkeypatch):
     sessions = sessionmaker(bind=engine)
     for module in (stuck_jobs, job_service):
         monkeypatch.setattr(module, "SessionLocal", sessions)
@@ -85,14 +85,14 @@ def project_state(sessions, project_id):
         return project.status, project.project_metadata
 
 
-def failures(entries):  # noqa: F811
+def failures(entries):
     return [e for e in entries() if e.get("event") == "job_failed"]
 
 
 @needs_postgres
 class TestIngest:
     @pytest.mark.parametrize("status", ["pending", "processing"])
-    def test_a_stuck_one_fails_the_job_and_the_project(self, sessions, entries, status):  # noqa: F811
+    def test_a_stuck_one_fails_the_job_and_the_project(self, sessions, entries, status):
         project_id = add_project(sessions, idle=LONG_AGO)
         job_id = add_job(sessions, project_id, idle=LONG_AGO, status=status)
 
@@ -104,7 +104,7 @@ class TestIngest:
         assert (failure["severity"], failure["job_id"], failure["project_id"]) == ("ERROR", job_id, project_id)
         assert failure["stack_trace"].startswith("Traceback")
 
-    def test_a_slow_one_is_left_alone(self, sessions, entries):  # noqa: F811
+    def test_a_slow_one_is_left_alone(self, sessions, entries):
         # the project row isn't touched while a job runs, so only the job shows that it's alive
         project_id = add_project(sessions, idle=LONG_AGO)
         job_id = add_job(sessions, project_id, idle=SLOW)
@@ -153,7 +153,7 @@ class TestIngest:
         assert fail_stuck_jobs() == {"ingests": 1, "exports": 0, "projects": 1}
         assert project_state(sessions, project_id)[0] == "failed"
 
-    def test_an_abandoned_upload_fails_the_project_without_a_job_failure(self, sessions, entries):  # noqa: F811
+    def test_an_abandoned_upload_fails_the_project_without_a_job_failure(self, sessions, entries):
         project_id = add_project(sessions, idle=LONG_AGO)
         uploading = add_project(sessions, idle=1)
 
@@ -189,7 +189,7 @@ class TestIngest:
 @needs_postgres
 class TestExport:
     @pytest.mark.parametrize("status", ["pending", "generating"])
-    def test_a_stuck_one_is_marked_failed(self, sessions, entries, status):  # noqa: F811
+    def test_a_stuck_one_is_marked_failed(self, sessions, entries, status):
         export = {"status": status, "progress": 40, "retrying": True, "note_failures": {"atp": {"attempts": 1}}}
         project_id = add_project(sessions, idle=LONG_AGO, status="complete", export=export)
 
@@ -314,7 +314,7 @@ class TestBackgroundCheck:
         monkeypatch.setattr(threading.Thread, "start", refuse)
         stuck_jobs.check_in_background()
 
-    def test_a_failed_check_only_logs_a_warning(self, entries, monkeypatch):  # noqa: F811
+    def test_a_failed_check_only_logs_a_warning(self, entries, monkeypatch):
         def broken():
             raise RuntimeError("database is down")
 
