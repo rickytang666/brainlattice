@@ -6,7 +6,7 @@ WORKDIR /app
 
 # dependency layer first so source edits don't rebuild the whole install
 COPY pyproject.toml uv.lock /app/
-RUN uv sync --frozen --no-install-project
+RUN uv sync --frozen --no-dev --no-install-project
 
 ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONPATH="/app" \
