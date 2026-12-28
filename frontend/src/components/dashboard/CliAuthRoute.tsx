@@ -1,4 +1,5 @@
-import { useUser, useAuth, SignIn } from "@clerk/react";
+import { useSession, SignIn } from "@clerk/react";
+import type { SessionResource, UserResource } from "@clerk/react/types";
 import { useState } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
 import { IconCircleCheck } from "@tabler/icons-react";
@@ -16,7 +17,7 @@ interface Failure {
 }
 
 export default function CliAuthRoute() {
-  const { user, isLoaded } = useUser();
+  const { session, isLoaded } = useSession();
   const { pathname, search } = useLocation();
   const [searchParams] = useSearchParams();
   const callbackUrl = parseCliCallback(searchParams.get("redirect_uri") ?? "");
@@ -42,7 +43,7 @@ export default function CliAuthRoute() {
   }
 
   // if user is not logged in, show the clerk sign in box 
-  if (!user) {
+  if (!session?.user) {
     // clerk goes to the home page by default, and then the cli never hears back
     const thisPage = pathname + search;
     return (
@@ -56,17 +57,18 @@ export default function CliAuthRoute() {
 
   // the key drops the result of a login sent for another account
   return (
-    <LinkTerminal
-      key={user.id}
-      userId={user.id}
-      email={user.primaryEmailAddress?.emailAddress}
-      callbackUrl={callbackUrl}
-    />
+    <LinkTerminal key={session.user.id} session={session} user={session.user} callbackUrl={callbackUrl} />
   );
 }
 
-function LinkTerminal({ userId, email, callbackUrl }: { userId: string; email?: string; callbackUrl: URL }) {
-  const { getToken } = useAuth();
+interface LinkTerminalProps {
+  session: SessionResource;
+  user: UserResource;
+  callbackUrl: URL;
+}
+
+function LinkTerminal({ session, user, callbackUrl }: LinkTerminalProps) {
+  const email = user.primaryEmailAddress?.emailAddress;
   const [status, setStatus] = useState<"idle" | "sending" | "success">("idle");
   const [failure, setFailure] = useState<Failure | null>(null);
 
@@ -80,11 +82,12 @@ function LinkTerminal({ userId, email, callbackUrl }: { userId: string; email?: 
     };
 
     // clerk's default token lives 60s, too short to store; the cli template in the Clerk dashboard extends it
-    const token = await getToken({ template: CLI_JWT_TEMPLATE, skipCache: true }).catch(() => null);
+    // not useAuth's getToken: during an account switch it can return the token of an account the page doesn't show yet
+    const token = await session.getToken({ template: CLI_JWT_TEMPLATE, skipCache: true }).catch(() => null);
     if (!token) return fail("Couldn't create a login for the CLI. Try again in a moment.", true);
 
     const target = new URL(callbackUrl);
-    target.searchParams.set("user_id", userId);
+    target.searchParams.set("user_id", user.id);
     target.searchParams.set("token", token);
 
     // ping the cli in the background
