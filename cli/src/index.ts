@@ -12,6 +12,7 @@ import { deleteCommand } from './commands/delete.js';
 import { infoCommand } from './commands/info.js';
 import { findUpdateNotice } from './utils/notifier.js';
 import { runShell } from './commands/shell.js';
+import { reportError } from './utils/terminal.js';
 
 import { createRequire } from 'module';
 
@@ -44,7 +45,11 @@ if (process.argv.length <= 2) {
   // not awaited: node prints a warning when piped input ends while a top-level await is pending
   void runShell(program, updateNotice);
 } else {
-  await program.parseAsync();
+  try {
+    await program.parseAsync();
+  } catch (error) {
+    reportError(error);
+  }
   const notice = await updateNotice;
   // stderr, so it never ends up inside --json output
   if (notice) console.error(notice);

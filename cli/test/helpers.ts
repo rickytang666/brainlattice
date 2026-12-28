@@ -18,6 +18,14 @@ export function writeConfig(config: object, mode = 0o600): void {
   fs.chmodSync(configPath(), mode);
 }
 
+/** a settings file cut off partway through, with the key and login still in it */
+export function damageConfig(): string {
+  writeConfig({ ...KEY, session_token: 't' });
+  const cutOff = fs.readFileSync(configPath(), 'utf-8').slice(0, -2);
+  fs.writeFileSync(configPath(), cutOff);
+  return cutOff;
+}
+
 interface SentRequest {
   method: string;
   path: string;
