@@ -195,6 +195,8 @@ describe('saving settings', () => {
     fs.mkdirSync(path.join(hosts, 'laptop'), { recursive: true });
     fs.symlinkSync('hosts/laptop', path.join(os.homedir(), 'current'));
     if (exists) fs.writeFileSync(path.join(hosts, 'settings.json'), JSON.stringify(saved));
+    // where the link would lead if `current/..` were dropped as text
+    fs.writeFileSync(path.join(os.homedir(), 'settings.json'), '{}');
     linkConfigTo('../current/../settings.json');
     await saveVault();
     expect(readConfig().default_vault).toBe('/v');
