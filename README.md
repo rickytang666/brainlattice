@@ -92,6 +92,21 @@ To sync projects across devices, run `login` first. See the [CLI documentation](
 
 To run BrainLattice on your own machine, follow the [self-hosting guide](docs/self-hosting.md). For deployment and how the pipeline works, see the [backend README](backend/README.md).
 
+## Development
+
+You need `uv`, `pnpm`, Node.js and Make. Run these from the repo root:
+
+| Command       | Purpose                                                       |
+| ------------- | ------------------------------------------------------------- |
+| `make setup`  | Install dependencies and turn on the commit hook              |
+| `make check`  | Check lint, formatting and types, also run before each commit |
+| `make fix`    | Fix formatting and simple lint errors                         |
+| `make test`   | Run the server and CLI tests                                  |
+| `make ci`     | Run the checks, tests and builds, before a push               |
+| `make doctor` | Run React Doctor on the website                               |
+
+For one part, add its name, such as `make check-backend` or `make test-cli`.
+
 ## Contributions
 
 Please open an issue or submit a pull request!
