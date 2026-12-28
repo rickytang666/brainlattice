@@ -17,7 +17,7 @@ async function startStorageThatHangsUpMidReply(): Promise<string> {
 }
 
 it('fails an upload whose reply is cut off, rather than waiting forever', async () => {
-  await expect(uploadPdf(await startStorageThatHangsUpMidReply(), Buffer.from('%PDF'))).rejects.toThrow('could not upload the pdf');
+  await expect(uploadPdf(await startStorageThatHangsUpMidReply(), Buffer.from('%PDF'))).rejects.toThrow('could not upload the PDF');
 });
 
 it('says the download failed when the vault is cut off', async () => {

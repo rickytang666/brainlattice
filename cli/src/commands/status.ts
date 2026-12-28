@@ -11,9 +11,9 @@ const LABEL_WIDTH = 10;
 
 export const statusCommand = new Command("status")
   .description(
-    "check the status of your configuration and connection to the backend",
+    "Check the status of your configuration and connection to the backend",
   )
-  .option("--json", "print the status as json, without the api key")
+  .option("--json", "Print the status as JSON, without the API key")
   .action(async (options) => {
     const config = getConfig();
     const llm = readLLMKey(config);

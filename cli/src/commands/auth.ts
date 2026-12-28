@@ -13,7 +13,7 @@ const FRONTEND_URL = process.env.BRAINLATTICE_FRONTEND_URL;
 const AUTH_URL = `${FRONTEND_URL}/cli-auth`;
 
 export const authCommand = new Command('login')
-  .description('authenticate with your brainlattice account')
+  .description('Authenticate with your BrainLattice account')
   .action(async () => {
     // unreadable settings must stop the login here: after the browser step it could no longer be saved
     getConfig();
@@ -140,7 +140,7 @@ function waitForBrowserLogin(): Promise<boolean> {
 }
 
 export const whoamiCommand = new Command('whoami')
-  .description('display the current authenticated user and usage')
+  .description('Display the current authenticated user and usage')
   .action(async () => {
     if (!isSignedIn(getConfig())) return warn("You're signed out. Run `brainlattice login` to sign in.");
 
@@ -154,7 +154,7 @@ export const whoamiCommand = new Command('whoami')
   });
 
 export const logoutCommand = new Command('logout')
-  .description('log out of your brainlattice account')
+  .description('Log out of your BrainLattice account')
   .action(async () => {
     const config = getConfig();
     // the anonymous id must survive: it is the only thing that owns projects made while signed out

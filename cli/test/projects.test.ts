@@ -53,7 +53,7 @@ describe('list', () => {
 
   it('exits 1 with the reason on failure', async () => {
     await startApi({ [LIST]: { status: 503, body: { detail: 'list failed: a dependency is unavailable.' } } });
-    expect(await list()).toContain('a dependency is unavailable. (http 503)');
+    expect(await list()).toContain('a dependency is unavailable. (HTTP 503)');
     expect(process.exitCode).toBe(1);
   });
 });

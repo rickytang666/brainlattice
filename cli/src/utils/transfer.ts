@@ -5,7 +5,7 @@ import https from 'node:https';
 export function uploadPdf(url: string, pdf: Buffer, signal?: AbortSignal): Promise<void> {
   const { request } = url.startsWith('https:') ? https : http;
   return new Promise((resolve, reject) => {
-    const fail = (error: Error) => reject(new Error(`could not upload the pdf: ${error.message}`));
+    const fail = (error: Error) => reject(new Error(`could not upload the PDF: ${error.message}`));
     const req = request(
       url,
       { method: 'PUT', headers: { 'Content-Type': 'application/pdf', 'Content-Length': pdf.length }, signal },
@@ -16,7 +16,7 @@ export function uploadPdf(url: string, pdf: Buffer, signal?: AbortSignal): Promi
         res.on('end', () => {
           const status = res.statusCode ?? 0;
           if (status >= 200 && status < 300) resolve();
-          else reject(new Error(`could not upload the pdf (http ${status})`));
+          else reject(new Error(`could not upload the PDF (HTTP ${status})`));
         });
       },
     );
@@ -30,6 +30,6 @@ export async function downloadFile(url: string, signal?: AbortSignal): Promise<U
     throw new Error('could not download the vault: connection failed');
   };
   const res = await fetch(url, { signal }).catch(connectionFailed);
-  if (!res.ok) throw new Error(`could not download the vault (http ${res.status})`);
+  if (!res.ok) throw new Error(`could not download the vault (HTTP ${res.status})`);
   return new Uint8Array(await res.arrayBuffer().catch(connectionFailed));
 }

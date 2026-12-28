@@ -16,8 +16,8 @@ const STATUS_COLORS: Record<string, (text: string) => string> = {
 };
 
 export const listCommand = new Command('list')
-  .description('list all your projects')
-  .option('--json', 'print the projects as json')
+  .description('List all your projects')
+  .option('--json', 'Print the projects as JSON')
   .action(async (options) => {
     try {
       const projects: Project[] = await loading('Loading your projects', () =>

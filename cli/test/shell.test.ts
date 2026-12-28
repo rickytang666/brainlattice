@@ -61,7 +61,7 @@ describe('shell', () => {
     writeConfig({});
     await startApi({ 'GET /api/projects/list': { status: 503, body: { detail: 'down' } } });
     const { output } = await type(['list', 'nonsense', 'info']);
-    expect(output).toContain('Down (http 503)');
+    expect(output).toContain('Down (HTTP 503)');
     expect(output).toContain(REPO);
   });
 

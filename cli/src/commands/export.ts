@@ -10,9 +10,9 @@ import { answered, openRail, warn } from '../utils/ui.js';
 import { chooseVault, confirmReplace, exportVault } from '../utils/vault.js';
 
 export const exportCommand = new Command('export')
-  .description('export an existing project to an obsidian vault')
-  .argument('[project]', 'project ID or title, or leave it out to pick from a list')
-  .option('-v, --vault <vault_path>', 'destination obsidian vault')
+  .description('Export an existing project to an Obsidian vault')
+  .argument('[project]', 'Project ID or title, or leave it out to pick from a list')
+  .option('-v, --vault <vault_path>', 'Destination Obsidian vault')
   .action(async (identifier: string | undefined, options) => {
     try {
       const config = getConfig();
@@ -45,7 +45,7 @@ async function chooseProject(projects: Project[], identifier?: string): Promise<
   }
 
   const problem = describeProblem(matches, identifier);
-  if (!canPrompt()) throw new Error(problem ?? 'say which project to export, by title or id. `brainlattice list` shows both.');
+  if (!canPrompt()) throw new Error(problem ?? 'say which project to export, by title or ID. `brainlattice list` shows both.');
   if (problem) warn(problem);
 
   return choose(

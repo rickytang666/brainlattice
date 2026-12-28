@@ -106,11 +106,11 @@ describe('gen', () => {
   });
 
   it.each([
-    ['a rejected key', { slot: { status: 400, body: { detail: 'anthropic rejected this api key.' } } }, 'Anthropic rejected this api key. (http 400)'],
-    ['a failed upload', { upload: { status: 403, body: '' } }, 'Could not upload the pdf (http 403)'],
+    ['a rejected key', { slot: { status: 400, body: { detail: 'anthropic rejected this api key.' } } }, 'Anthropic rejected this api key. (HTTP 400)'],
+    ['a failed upload', { upload: { status: 403, body: '' } }, 'Could not upload the PDF (HTTP 403)'],
     ['a failed extraction', { job: [{ body: { status: 'failed', metadata: {}, result: { error: 'no text in this pdf' } } }] }, 'The PDF could not be processed: no text in this pdf'],
     ['a failed export', { export: [{ body: { status: 'failed', error: 'daily quota reached' } }] }, 'Vault export failed: daily quota reached'],
-    ['an html error page', { slot: { status: 502, body: '<html>' } }, 'Request failed (http 502)'],
+    ['an html error page', { slot: { status: 502, body: '<html>' } }, 'Request failed (HTTP 502)'],
   ])('shows the reason and exits 1 after %s', async (_name, replies, reason) => {
     await startBackend(replies);
     expect(await gen()).toContain(reason);
@@ -208,7 +208,7 @@ describe('gen', () => {
     ["the server can't be told", { status: 500, body: {} }],
   ])('shows why the upload failed when %s', async (_name, abandon) => {
     const api = await startBackend({ upload: { status: 403, body: '' }, abandon });
-    expect(await gen()).toContain('Could not upload the pdf (http 403)');
+    expect(await gen()).toContain('Could not upload the PDF (HTTP 403)');
     expect(process.exitCode).toBe(1);
     const report = await vi.waitUntil(() => api.requests.find(({ path }) => path === '/api/ingest/abandon-upload'));
     expect(JSON.parse(report.body.toString())).toEqual({ project_id: 'p1' });
@@ -221,8 +221,8 @@ describe('gen', () => {
   });
 
   it.each([
-    ['a text file', 'notes.txt', 'Not a pdf'],
-    ['a folder', '.', 'Not a pdf'],
+    ['a text file', 'notes.txt', 'Not a PDF'],
+    ['a folder', '.', 'Not a PDF'],
     ['a missing file', 'missing.pdf', 'File not found'],
   ])('rejects %s before any request', async (_name, file, reason) => {
     fs.writeFileSync(path.join(os.homedir(), 'notes.txt'), 'hello');
