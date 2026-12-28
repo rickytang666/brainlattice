@@ -25,7 +25,6 @@ def _build_processor(payload: Dict[str, Any], retry_pending: bool, attempt: int)
             job_id=payload.get("job_id"),
             file_key=payload.get("file_key"),
             llm=llm,
-            user_id=payload.get("user_id"),
             retry_pending=retry_pending,
         )
 

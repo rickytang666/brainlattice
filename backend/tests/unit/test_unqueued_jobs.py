@@ -64,31 +64,23 @@ def saved(sessions, project_id):
         return job.status, job.result, session.get(models.Project, project_id).status
 
 
-def start(how, project_id):
-    orchestrator = TaskOrchestrator()
-    if how == "init":
-        run = orchestrator.init_ingestion("notes.pdf", b"%PDF", project_id=project_id, user_id="u", llm=LLM)
-    elif how == "finalize":
-        run = orchestrator.finalize_ingestion(project_id, "uploads/a.pdf", "notes.pdf", LLM, user_id="u")
-    else:
-        PostgresJobService().create_job("j1", "ingest_pdf", {"s3_key": "uploads/a.pdf", "project_id": project_id})
-        run = orchestrator.retry_ingestion("j1", user_id="u", llm=LLM)
+def start(project_id):
+    run = TaskOrchestrator().finalize_ingestion(project_id, "uploads/a.pdf", "notes.pdf", LLM, user_id="u")
     with pytest.raises(RuntimeError, match="deadline exceeded"):
         asyncio.run(run)
 
 
-@pytest.mark.parametrize("how", ["init", "finalize", "retry"])
-def test_an_ingest_that_cannot_be_queued_is_marked_failed(sessions, refuse, how):
+def test_an_ingest_that_cannot_be_queued_is_marked_failed(sessions, refuse):
     refuse()
     project_id = add_project(sessions)
-    start(how, project_id)
+    start(project_id)
     assert saved(sessions, project_id) == ("failed", FAILED, "failed")
 
 
-def test_a_refused_retry_leaves_a_complete_project_open(sessions, refuse):
+def test_a_refused_second_finalize_leaves_a_complete_project_open(sessions, refuse):
     refuse()
     project_id = add_project(sessions, status="complete")
-    start("retry", project_id)
+    start(project_id)
     assert saved(sessions, project_id) == ("failed", FAILED, "complete")
 
 
@@ -101,7 +93,7 @@ def test_an_ingest_a_worker_got_anyway_is_left_alone(sessions, refuse, job_statu
         set_project(sessions, project_id, status=project_status)
 
     refuse(worker_did)
-    start("init", project_id)
+    start(project_id)
     assert saved(sessions, project_id) == (job_status, None, project_status)
 
 

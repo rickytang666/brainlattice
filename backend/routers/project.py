@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 from db.session import get_db
 from db import models
-from schemas.project import ProjectSaveRequest, ProjectSaveResponse, ProjectGetResponse, UpdateTitleRequest, ProjectTransferRequest, ProjectTransferResponse
+from schemas.project import UpdateTitleRequest, ProjectTransferRequest, ProjectTransferResponse
 from services import project_deletion, stuck_jobs
 
 logger = logging.getLogger(__name__)
@@ -37,28 +37,6 @@ async def whoami(
     except Exception as e:
         raise to_http_error(e, "whoami")
 
-
-@router.post("/project/save", response_model=ProjectSaveResponse)
-async def save_project(
-    request: ProjectSaveRequest,
-    db: Session = Depends(get_db),
-    context: UserContext = Depends(get_user_context)
-):
-    """save project metadata to postgres"""
-    try:
-        project = models.Project(
-            title=request.title,
-            status="complete",
-            user_id=context.user_id if context.user_id else None
-        )
-        db.add(project)
-        db.commit()
-        db.refresh(project)
-        
-        return ProjectSaveResponse(project_id=str(project.id), success=True)
-    except Exception as e:
-        db.rollback()
-        raise to_http_error(e, "save")
 
 STEP_NAMES = ("reading_pdf", "finding_concepts", "linking_concepts")
 VAULT_STATES = {"pending": "exporting", "generating": "exporting", "complete": "ready", "failed": "failed"}
@@ -173,33 +151,6 @@ async def list_all_projects(
         return formatted
     except Exception as e:
         raise to_http_error(e, "list")
-
-@router.get("/project/{project_id}", response_model=ProjectGetResponse)
-async def get_project(
-    project_id: str,
-    db: Session = Depends(get_db),
-    context: UserContext = Depends(get_user_context)
-):
-    """get project data"""
-    try:
-        project = db.query(models.Project).filter(
-            models.Project.id == project_id,
-            models.Project.user_id == context.user_id
-        ).first()
-        if project:
-            # format response
-            return ProjectGetResponse(
-                project_data={
-                    "id": str(project.id),
-                    "title": project.title,
-                    "status": project.status,
-                    "created_at": project.created_at
-                },
-                success=True
-            )
-        raise HTTPException(status_code=404, detail="not found")
-    except Exception as e:
-        raise to_http_error(e, "get")
 
 @router.patch("/project/{project_id}/title")
 async def update_title(

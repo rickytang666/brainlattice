@@ -61,7 +61,6 @@ class IngestionProcessor:
         job_id: str,
         file_key: str,
         llm: Optional[LLMKey] = None,
-        user_id: str = None,
         retry_pending: bool = False,
     ):
         self.job_id = job_id
@@ -69,7 +68,6 @@ class IngestionProcessor:
         self.retry_pending = retry_pending
         self.file_key = file_key
         self.llm = llm
-        self.user_id = user_id
         
         self.storage = get_storage_service()
         self.pdf_service = PDFService()
@@ -111,7 +109,6 @@ class IngestionProcessor:
             
             # the key comes only from the queue payload; it is never persisted.
             llm = require_llm_key(self.llm)
-            user_id = self.user_id or metadata.get("user_id")
 
             self.embedder = EmbeddingService()
 

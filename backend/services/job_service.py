@@ -39,16 +39,8 @@ class PostgresJobService:
     ) -> Dict[str, Any]:
         db = SessionLocal()
         try:
-            job = db.get(models.Job, job_id)
-            if job is None:
-                job = models.Job(id=job_id, job_type=job_type)
-                db.add(job)
-
-            job.job_type = job_type
-            job.status = "pending"
-            job.progress = 0
-            job.job_metadata = metadata or {}
-            job.result = None
+            job = models.Job(id=job_id, job_type=job_type, status="pending", progress=0, job_metadata=metadata or {})
+            db.add(job)
 
             cutoff = datetime.now(timezone.utc) - JOB_RETENTION
             db.execute(delete(models.Job).where(models.Job.updated_at < cutoff))
@@ -143,71 +135,5 @@ class PostgresJobService:
             db.close()
 
 
-class LocalJobService:
-    """in-memory job state for local dev without a database"""
-
-    _jobs: Dict[str, Dict[str, Any]] = {}
-    _caches: Dict[str, Any] = {}
-
-    def create_job(
-        self, job_id: str, job_type: str, metadata: Dict[str, Any] = None
-    ) -> Dict[str, Any]:
-        job = {
-            "id": job_id,
-            "type": job_type,
-            "status": "pending",
-            "progress": 0,
-            "metadata": metadata or {},
-            "result": None,
-        }
-        self._jobs[job_id] = job
-        return job
-
-    def update_metadata(self, job_id: str, updates: Dict[str, Any]):
-        job = self._jobs.get(job_id)
-        if job:
-            job["metadata"].update(updates)
-
-    def update_progress(
-        self,
-        job_id: str,
-        status: str,
-        progress: int = None,
-        details: Dict[str, Any] = None,
-    ):
-        job = self._jobs.get(job_id)
-        if not job:
-            return
-        job["status"] = status
-        if progress is not None:
-            job["progress"] = progress
-        if details and status in TERMINAL_STATUSES:
-            job["result"] = details
-        if status == "completed":
-            self._caches.pop(job_id, None)
-
-    def fail_if_pending(self, job_id: str, reason: str) -> bool:
-        job = self._jobs.get(job_id)
-        if not job or job["status"] != "pending":
-            return False
-        job.update(status="failed", result={"error": reason})
-        return True
-
-    def set_extraction_cache(self, job_id: str, data: Any):
-        self._caches[job_id] = data
-
-    def get_extraction_cache(self, job_id: str) -> Optional[Any]:
-        return self._caches.get(job_id)
-
-    def get_job(self, job_id: str) -> Optional[Dict[str, Any]]:
-        job = self._jobs.get(job_id)
-        return dict(job) if job else None
-
-
 def get_job_service():
-    from core.config import get_settings
-
-    if get_settings().DATABASE_URL:
-        return PostgresJobService()
-    logger.info("no database url, falling back to in-memory job service")
-    return LocalJobService()
+    return PostgresJobService()
