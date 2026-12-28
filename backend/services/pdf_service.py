@@ -1,8 +1,12 @@
-import pymupdf4llm
-import fitz
 import io
-import re
 import logging
+import re
+
+import fitz
+
+# must run before the next import, which otherwise prints an ad for another package
+fitz.no_recommend_layout()
+import pymupdf4llm
 
 from core.errors import UNREADABLE_PDF_MESSAGE, UserFacingError
 
