@@ -80,8 +80,11 @@ export function ProjectCommandPalette({
   return (
     <div className="fixed inset-0 z-[200] flex items-center justify-center p-4">
       {/* backdrop */}
-      <div 
-        className="absolute inset-0 bg-[color-mix(in_srgb,var(--background)_88%,transparent)]"
+      <button
+        type="button"
+        tabIndex={-1}
+        aria-hidden
+        className="absolute inset-0 h-full w-full bg-[color-mix(in_srgb,var(--background)_88%,transparent)]"
         onClick={() => setOpen(false)}
       />
       
