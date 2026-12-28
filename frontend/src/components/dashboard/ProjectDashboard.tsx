@@ -1,31 +1,21 @@
-import { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import { useState, useRef, useCallback, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { useParams, useNavigate } from "react-router-dom";
 import KnowledgeGraph, { type KnowledgeGraphHandle } from "../graph/KnowledgeGraph";
 import NoteSidebar from "./NoteSidebar";
 import SearchBar from "./SearchBar";
-import { NO_SEARCH, type GraphData } from "../../types/graph";
+import { NO_SEARCH } from "../../types/graph";
 import {
   IconDownload,
   IconMaximize,
   IconBook,
 } from "@tabler/icons-react";
 import { ObsidianLogo } from "../Logo";
-import { useSafeAuth } from "../../hooks/useSafeAuth";
+import { useProject } from "../../hooks/useProject";
+import { useVaultExport } from "../../hooks/useVaultExport";
 import { ProjectCommandPalette } from "./ProjectCommandPalette";
 import { ProjectCrumb } from "./ProjectCrumb";
 import { ErrorMessage, LoadingMessage } from "../Message";
-
-import { API_BASE, apiFetch, apiFetchWithLLMKey } from "../../config";
-import { renameSaved } from "../../homeView";
-
-
-interface Project {
-  id: string;
-  title: string;
-  status: string;
-  created_at: string;
-}
 
 // waits for the render that shows the target, since a hidden element can't take focus
 const focusNext = (target: () => HTMLElement | null | undefined) => {
@@ -33,14 +23,10 @@ const focusNext = (target: () => HTMLElement | null | undefined) => {
 };
 
 export default function ProjectDashboard({ crumbSlot }: { crumbSlot: HTMLElement | null }) {
-  const { userId, isLoaded } = useSafeAuth();
   const { projectId: projectIdFromUrl } = useParams<{ projectId?: string }>();
   const navigate = useNavigate();
 
   const selectedProjectId = projectIdFromUrl ?? null;
-  const [projectGraph, setProjectGraph] = useState<GraphData | null>(null);
-  // starts true, so a failure can't show before the first reply
-  const [graphLoading, setGraphLoading] = useState(true);
   const [editingTitle, setEditingTitle] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
@@ -55,6 +41,17 @@ export default function ProjectDashboard({ crumbSlot }: { crumbSlot: HTMLElement
   const backButtonRef = useRef<HTMLButtonElement>(null);
   const noteRef = useRef<HTMLElement>(null);
 
+  const resetView = useCallback(() => {
+    setSelectedNodeId(null);
+    setFocusNodeId(null);
+    setSearch(NO_SEARCH);
+    setNoteHidden(false);
+    setError(null);
+  }, []);
+  // one error line for both, so starting anything clears the last failure
+  const { exportStatus, exportLoading, startExport, downloadVault } = useVaultExport(projectIdFromUrl, setError);
+  const { currentProject, projectGraph, graphLoading, renameProject } = useProject(projectIdFromUrl, setError, resetView);
+
   // any selection empties the search field, so the graph never stays faded behind a note
   const openConcept = useCallback((id: string | null) => {
     setSelectedNodeId(id);
@@ -63,206 +60,7 @@ export default function ProjectDashboard({ crumbSlot }: { crumbSlot: HTMLElement
     setNoteHidden(false);
   }, []);
 
-  // project data for the header title
-  const [currentProject, setCurrentProject] = useState<Project | null>(null);
-
-  // obsidian export state
-  const [exportLoading, setExportLoading] = useState(false);
-  const [exportStatus, setExportStatus] = useState<{
-    status: string;
-    progress: number;
-    message: string;
-    download_url?: string;
-    failed_notes?: number;
-    retrying?: boolean;
-  } | null>(null);
-  const exportPollRef = useRef<ReturnType<typeof setInterval> | null>(null);
-
-  const startExportPolling = useCallback(() => {
-    if (exportPollRef.current) clearInterval(exportPollRef.current);
-    exportPollRef.current = setInterval(async () => {
-      try {
-        const res = await apiFetch(
-          `${API_BASE}/project/${projectIdFromUrl}/export/status`,
-          undefined,
-          userId
-        );
-        if (res.ok) {
-          const status = await res.json();
-          setExportStatus(status);
-          if (status.status === "complete" || status.status === "failed") {
-            if (exportPollRef.current) clearInterval(exportPollRef.current);
-            setExportLoading(false);
-          }
-        }
-      } catch (err) {
-        console.error("poll error:", err);
-      }
-    }, 2000);
-  }, [projectIdFromUrl, userId]);
-
-  // a reply that arrives after the person moved to another project must not write the old one back
-  const openProjectId = useRef(projectIdFromUrl);
-  useEffect(() => {
-    openProjectId.current = projectIdFromUrl;
-  }, [projectIdFromUrl]);
-
-  const handleExport = async () => {
-    if (!projectIdFromUrl) return;
-    const before = exportStatus;
-    setError(null);
-    setExportLoading(true);
-    setExportStatus(prev => ({ 
-      status: "pending", 
-      progress: 0, 
-      message: "Exporting...",
-      download_url: prev?.download_url 
-    }));
-
-    try {
-      const res = await apiFetchWithLLMKey(
-        `${API_BASE}/project/${projectIdFromUrl}/export/obsidian`,
-        { method: "POST" },
-        userId
-      );
-      if (openProjectId.current !== projectIdFromUrl) return;
-      if (res.ok) {
-        startExportPolling();
-      } else {
-        throw new Error("Failed to trigger export");
-      }
-    } catch (err) {
-      console.error("export failed to start:", err);
-      if (openProjectId.current !== projectIdFromUrl) return;
-      setError("Couldn't start the export. Try again, and check your API key if it keeps failing.");
-      // the server may have dropped the old vault, or finished an export, while the call was failing
-      const now = await apiFetch(`${API_BASE}/project/${projectIdFromUrl}/export/status`, undefined, userId)
-        .then((res) => (res.ok ? res.json() : before))
-        .catch(() => before);
-      if (openProjectId.current !== projectIdFromUrl) return;
-      setExportStatus(now?.status === "none" ? null : now);
-      setExportLoading(now?.status === "pending" || now?.status === "generating");
-    }
-  };
-
-  const handleDownloadVault = async () => {
-    if (!projectIdFromUrl) return;
-    setError(null);
-    try {
-      const res = await apiFetch(
-        `${API_BASE}/project/${projectIdFromUrl}/export/download`,
-        undefined,
-        userId
-      );
-      if (!res.ok) throw new Error(`download failed: ${res.status}`);
-      const { download_url } = await res.json();
-      window.open(download_url, "_blank", "noopener");
-    } catch (err) {
-      console.error("vault download failed:", err);
-      setError("Couldn't download the vault. Try again in a moment.");
-    }
-  };
-
-  // check export status on load
-  useEffect(() => {
-    if (!projectIdFromUrl) {
-      setExportStatus(null);
-      return;
-    }
-
-    apiFetch(`${API_BASE}/project/${projectIdFromUrl}/export/status`, undefined, userId)
-      .then(res => res.json())
-      .then(status => {
-        if (status && status.status !== "none") {
-          setExportStatus(status);
-          if (status.status === "pending" || status.status === "generating") {
-            setExportLoading(true);
-            startExportPolling();
-          }
-        }
-      })
-      .catch(err => console.error("initial export status check failed:", err));
-  }, [projectIdFromUrl, userId, startExportPolling]);
-
-  useEffect(() => {
-    return () => {
-      if (exportPollRef.current) clearInterval(exportPollRef.current);
-    };
-  }, []);
-
   const clearFocusNodeId = useCallback(() => setFocusNodeId(null), []);
-
-  // fetch single project info for title
-  useEffect(() => {
-    if (!isLoaded || !projectIdFromUrl) return;
-    apiFetch(`${API_BASE}/projects/list`, undefined, userId)
-      .then((res) => res.json())
-      .then((data) => {
-        const p = data.find((x: Project) => x.id === projectIdFromUrl);
-        if (p) {
-          setCurrentProject(p);
-        } else {
-          navigate("/");
-        }
-      })
-      .catch((err) => console.error("failed to fetch project:", err));
-  }, [userId, isLoaded, navigate, projectIdFromUrl]);
-
-  // when projectid from url changes, fetch graph and reset selection
-  useEffect(() => {
-    if (!isLoaded) return;
-    setSelectedNodeId(null);
-    setFocusNodeId(null);
-    setSearch(NO_SEARCH);
-    setNoteHidden(false);
-    setError(null);
-    if (!projectIdFromUrl) {
-      setProjectGraph(null);
-      setGraphLoading(false);
-      return;
-    }
-    setGraphLoading(true);
-    apiFetch(`${API_BASE}/project/${projectIdFromUrl}/graph`, undefined, userId)
-      .then((res) => {
-        if (!res.ok) throw new Error(`http error! status: ${res.status}`);
-        return res.json();
-      })
-      .then((data) => {
-        setProjectGraph(data);
-        setGraphLoading(false);
-      })
-      .catch((err) => {
-        console.error("failed to fetch graph:", err);
-        setProjectGraph(null);
-        setGraphLoading(false);
-      });
-  }, [projectIdFromUrl, userId, isLoaded]);
-
-  const handleRename = async (newTitle: string) => {
-    if (!currentProject || !newTitle.trim() || newTitle === currentProject.title) return;
-    setError(null);
-    // shown at once, so the old name doesn't come back while the save is on its way
-    setCurrentProject({ ...currentProject, title: newTitle });
-
-    try {
-      const res = await apiFetch(
-        `${API_BASE}/project/${currentProject.id}/title`,
-        {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ title: newTitle }),
-        },
-        userId
-      );
-      if (!res.ok) throw new Error(`rename failed: ${res.status}`);
-      renameSaved(currentProject.id, newTitle);
-    } catch (err) {
-      console.error("project rename failed:", err);
-      if (openProjectId.current !== currentProject.id) return;
-      setCurrentProject(currentProject);
-      setError("Couldn't rename the project. Try again in a moment.");
-    }
-  };
 
   // the note's props keep their identity, so typing in the search doesn't parse the note again
   const nodeIdsByLowercase = useMemo(
@@ -347,7 +145,7 @@ export default function ProjectDashboard({ crumbSlot }: { crumbSlot: HTMLElement
                 </button>
 
                 <button
-                  onClick={handleExport}
+                  onClick={startExport}
                   disabled={exportLoading && (!exportStatus || exportStatus.status === "pending")}
                   aria-label={vaultLabel}
                   className={`${barButton} ${iconOnly} ${exportLoading || exportStatus?.status === "generating" ? "animate-pulse" : ""}`}
@@ -359,7 +157,7 @@ export default function ProjectDashboard({ crumbSlot }: { crumbSlot: HTMLElement
 
                 {exportStatus?.download_url && (
                   <button
-                    onClick={handleDownloadVault}
+                    onClick={downloadVault}
                     disabled={exportLoading || exportStatus?.status === "generating"}
                     aria-label="Download"
                     title="Download the vault"
@@ -439,7 +237,7 @@ export default function ProjectDashboard({ crumbSlot }: { crumbSlot: HTMLElement
           title={currentProject.title}
           editing={editingTitle}
           onEditingChange={setEditingTitle}
-          onRename={handleRename}
+          onRename={renameProject}
         />,
         crumbSlot,
       )}
@@ -454,8 +252,8 @@ export default function ProjectDashboard({ crumbSlot }: { crumbSlot: HTMLElement
           setNoteHidden(true);
           focusNext(() => searchInputRef.current);
         }}
-        onExport={handleExport}
-        onDownload={handleDownloadVault}
+        onExport={startExport}
+        onDownload={downloadVault}
         exportStatus={exportStatus}
         exportLoading={exportLoading}
       />
