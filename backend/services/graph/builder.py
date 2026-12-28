@@ -28,8 +28,8 @@ class GraphBuilder:
     computes bidirectional dependencies (inbound/outbound links)
     """
 
-    def __init__(self, resolver: EntityResolver = None):
-        self.resolver = resolver or EntityResolver()
+    def __init__(self, resolver: EntityResolver):
+        self.resolver = resolver
 
     def build(self, extracted_graphs: List[GraphData]) -> GraphData:
         """merges multiple extracted graphs into one deduplicated result"""
