@@ -76,7 +76,7 @@ export function readLLMKey(): LLMKey | null {
   return null;
 }
 
-/** saving an empty key clears it; returns false and keeps the old key when the browser blocks the write */
+/** saving an empty key clears it; returns false when the browser blocks the write */
 export function saveLLMKey(provider: Provider | null, value: string): boolean {
   const apiKey = cleanKey(value);
   if (provider && apiKey) {
@@ -84,8 +84,7 @@ export function saveLLMKey(provider: Provider | null, value: string): boolean {
     if (!writeStored(PROVIDER_STORAGE, provider)) return false;
     if (!writeStored(KEY_STORAGE, apiKey)) {
       // otherwise the old key would be sent to the new provider
-      if (oldProvider) writeStored(PROVIDER_STORAGE, oldProvider);
-      else removeStored(PROVIDER_STORAGE);
+      if (!oldProvider || !writeStored(PROVIDER_STORAGE, oldProvider)) removeStored(PROVIDER_STORAGE);
       return false;
     }
   } else {
