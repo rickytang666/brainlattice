@@ -8,7 +8,10 @@ import { ErrorMessage, LoadingMessage } from "../Message";
 
 const CLI_JWT_TEMPLATE = "cli";
 const PAGE = "flex h-full w-full flex-col items-center justify-center gap-3 px-4 pt-[60px] text-center";
-const HEADING = "font-serif text-[34px] font-medium leading-[40px] tracking-[-0.022em] text-balance";
+const HEADING = "font-serif text-[34px] font-medium leading-[40px] tracking-[-0.022em] text-balance outline-none";
+
+// each click removes its button, so focus moves to the new heading, which also reads it to a screen reader
+const focusOnMount = (heading: HTMLElement | null) => heading?.focus();
 
 // trying again can only help when the same link might work a second time
 interface Failure {
@@ -107,7 +110,7 @@ function LinkTerminal({ session, user, callbackUrl }: LinkTerminalProps) {
   if (status === "sending") {
     return (
       <div className={PAGE}>
-        <h1 className={HEADING}>Linking your terminal</h1>
+        <h1 ref={focusOnMount} tabIndex={-1} className={HEADING}>Linking your terminal</h1>
         <LoadingMessage>Sending your login to the terminal</LoadingMessage>
       </div>
     );
@@ -117,13 +120,21 @@ function LinkTerminal({ session, user, callbackUrl }: LinkTerminalProps) {
     return (
       <div className={PAGE}>
         <IconCircleCheck className="h-7 w-7 text-primary" stroke={1.75} />
-        <h1 className={HEADING}>Your terminal is linked</h1>
+        <h1 ref={focusOnMount} tabIndex={-1} className={HEADING}>Your terminal is linked</h1>
         <p className="text-muted-foreground">You can close this tab and go back to your terminal.</p>
       </div>
     );
   }
 
-  if (failure) return <LinkFailure message={failure.message} onRetry={failure.canRetry ? sendLogin : undefined} />;
+  if (failure) {
+    return (
+      <LinkFailure
+        message={failure.message}
+        onRetry={failure.canRetry ? sendLogin : undefined}
+        headingRef={focusOnMount}
+      />
+    );
+  }
 
   return (
     <div className={PAGE}>
@@ -141,10 +152,16 @@ function LinkTerminal({ session, user, callbackUrl }: LinkTerminalProps) {
   );
 }
 
-function LinkFailure({ message, onRetry }: { message: string; onRetry?: () => void }) {
+interface LinkFailureProps {
+  message: string;
+  onRetry?: () => void;
+  headingRef?: (heading: HTMLElement | null) => void;
+}
+
+function LinkFailure({ message, onRetry, headingRef }: LinkFailureProps) {
   return (
     <div className={PAGE}>
-      <h1 className={HEADING}>Couldn't link your terminal</h1>
+      <h1 ref={headingRef} tabIndex={-1} className={HEADING}>Couldn't link your terminal</h1>
       <ErrorMessage className="max-w-[520px]" action={onRetry && "Try again"} onAction={onRetry}>
         {message}
       </ErrorMessage>
