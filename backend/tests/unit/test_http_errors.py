@@ -15,6 +15,7 @@ from core.dependencies import UserContext
 from core.errors import UserFacingError, to_http_error
 from core.llm_key import LLMKey
 from db import models
+from fake_db import FakeQuery
 from routers import export, project
 from services.llm import note_service
 
@@ -109,26 +110,13 @@ class TestMapping:
         assert to_http_error(original, "x") is original
 
 
-class FakeQuery:
-    def __init__(self, row):
-        self.row = row
-
-    def filter(self, *args):
-        return self
-
-    def first(self):
-        return self.row
-
-    def all(self):
-        return [self.row] if self.row else []
-
-
 class FakeDB:
     def __init__(self, rows):
         self.rows = rows
 
     def query(self, model):
-        return FakeQuery(self.rows.get(model))
+        row = self.rows.get(model)
+        return FakeQuery([row] if row is not None else [])
 
     def commit(self):
         pass

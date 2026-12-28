@@ -6,27 +6,12 @@ from types import SimpleNamespace
 from core.dependencies import UserContext
 from core.llm_key import LLMKey
 from db import models
+from fake_db import FakeQuery
 from routers import project
 from services.llm import note_service
 from test_event_loop import SLOW_SECONDS, longest_stall
 
 PROJECT_ID = "11111111-1111-1111-1111-111111111111"
-
-
-class FakeQuery:
-    def __init__(self, model, db):
-        self.model, self.db = model, db
-
-    def filter(self, *_):
-        return self
-
-    def first(self):
-        if self.model is models.Project:
-            return SimpleNamespace(id=PROJECT_ID)
-        return self.db.node
-
-    def all(self):
-        return [("stroma",), ("thylakoid",)]
 
 
 class FakeDb:
@@ -35,7 +20,11 @@ class FakeDb:
         self.commits = 0
 
     def query(self, model):
-        return FakeQuery(model, self)
+        if model is models.Project:
+            return FakeQuery([SimpleNamespace(id=PROJECT_ID)])
+        if model is models.GraphNode.concept_id:
+            return FakeQuery([("stroma",), ("thylakoid",)])
+        return FakeQuery([self.node])
 
     def commit(self):
         self.commits += 1

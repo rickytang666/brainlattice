@@ -23,6 +23,7 @@ MARKDOWN = "# Light reactions\nThylakoids split water.\n# Calvin cycle\nRubisco 
 REQUEST = httpx.Request("POST", "https://openrouter.ai/api/v1/chat/completions")
 
 
+# Not the shared fake: it answers by table and really deletes chunks
 class FakeQuery:
     def __init__(self, db, entities):
         self.db = db

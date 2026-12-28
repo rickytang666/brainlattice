@@ -8,6 +8,7 @@ from fastapi import HTTPException
 from core.auth import BYOK_FIELDS
 from core.dependencies import UserContext
 from core.llm_key import LLMKey
+from fake_db import FakeQuery
 from routers import ingest, project
 from schemas.project import ProjectTransferRequest
 from services import task_orchestrator
@@ -78,17 +79,6 @@ class TestJobStatus:
         assert exc.value.status_code == 404
 
 
-class FakeQuery:
-    def __init__(self, rows):
-        self.rows = rows
-
-    def filter(self, *_):
-        return self
-
-    def all(self):
-        return self.rows
-
-
 class FakeDb:
     def __init__(self, rows):
         self.rows = rows
@@ -145,26 +135,12 @@ class Project:
         self.project_metadata = {}
 
 
-class FakeProjectQuery:
-    def __init__(self, project):
-        self.project = project
-
-    def filter(self, *_):
-        return self
-
-    def with_for_update(self):
-        return self
-
-    def first(self):
-        return self.project
-
-
 class FakeProjectDb:
     def __init__(self, project):
         self.project = project
 
     def query(self, _model):
-        return FakeProjectQuery(self.project)
+        return FakeQuery([self.project] if self.project is not None else [])
 
     def commit(self):
         pass
