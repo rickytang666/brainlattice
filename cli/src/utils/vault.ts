@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { ApiClient } from './client.js';
+import { resolvePath } from './files.js';
 import { shortId } from './projects.js';
 import { confirm } from './prompts.js';
 import { sleep } from './sleep.js';
@@ -17,6 +18,15 @@ export interface VaultTarget {
   vaultPath: string;
   // false when it came from --vault, which the command to pick up again must then repeat
   isDefaultVault: boolean;
+}
+
+/** the --vault folder, or else the saved default */
+export function chooseVault(vaultOption?: string, defaultVault?: string): VaultTarget {
+  const vaultPathRaw = vaultOption || defaultVault;
+  if (!vaultPathRaw) {
+    throw new Error('no vault path specified. Pass --vault or set a default with `brainlattice config`.');
+  }
+  return { vaultPath: resolvePath(vaultPathRaw), isDefaultVault: !vaultOption };
 }
 
 /** the command that gets a project's vault after ctrl+c stopped this one */

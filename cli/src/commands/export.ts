@@ -1,14 +1,13 @@
 import { Command } from 'commander';
 import { createApiClient, type ApiClient } from '../utils/client.js';
 import { getConfig } from '../utils/config.js';
-import { resolvePath } from '../utils/files.js';
 import { requireLLMKey } from '../utils/llmKey.js';
 import { choose } from '../utils/prompts.js';
 import { findProjects, formatDate, projectLabel, shortId, type Project } from '../utils/projects.js';
 import { canPrompt, reportError, stoppable } from '../utils/terminal.js';
 import { loading } from '../utils/spinner.js';
 import { answered, openRail, warn } from '../utils/ui.js';
-import { confirmReplace, exportVault } from '../utils/vault.js';
+import { chooseVault, confirmReplace, exportVault } from '../utils/vault.js';
 
 export const exportCommand = new Command('export')
   .description('export an existing project to an obsidian vault')
@@ -19,12 +18,7 @@ export const exportCommand = new Command('export')
       const config = getConfig();
       requireLLMKey(config);
 
-      const vaultPathRaw = options.vault || config.default_vault;
-      if (!vaultPathRaw) {
-        throw new Error('no vault path specified. Pass --vault or set a default with `brainlattice config`.');
-      }
-
-      const vault = { vaultPath: resolvePath(vaultPathRaw), isDefaultVault: !options.vault };
+      const vault = chooseVault(options.vault, config.default_vault);
       openRail('Export');
       await stoppable(async (signal) => {
         const api = createApiClient(signal);
