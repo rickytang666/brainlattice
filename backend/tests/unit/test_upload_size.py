@@ -1,5 +1,6 @@
 """finishing an upload checks the stored file's size before any job exists, and only ever touches the caller's own file."""
 import asyncio
+import threading
 import uuid
 
 import pytest
@@ -13,7 +14,6 @@ from services import task_orchestrator
 from services.job_service import PostgresJobService
 from services.task_orchestrator import MAX_PDF_BYTES, TaskOrchestrator
 from test_abandoned_uploads import Queue
-from test_event_loop import SLOW_SECONDS, longest_stall, slowed
 from test_project_deletion import (  # noqa: F401 (engine, db and storage are fixtures)
     FakeStorage,
     USER,
@@ -219,20 +219,31 @@ class TestSomeoneElsesUpload:
         assert saved(db, old) == ("failed", {})
 
 
-def test_a_slow_size_check_does_not_block_requests(db, files, monkeypatch):  # noqa: F811
+def recording_threads(method, threads):
+    def recorded(*args):
+        threads.append(threading.current_thread())
+        return method(*args)
+
+    return recorded
+
+
+def test_the_size_check_leaves_the_event_loop_free(db, files, monkeypatch):  # noqa: F811
     project_id, key = start_upload(db, files, MAX_PDF_BYTES)
-    monkeypatch.setattr(files, "file_size", slowed(files.file_size))
+    threads = []
+    monkeypatch.setattr(files, "file_size", recording_threads(files.file_size, threads))
 
-    assert asyncio.run(longest_stall(finalize(project_id, key))) < SLOW_SECONDS / 2
+    asyncio.run(finalize(project_id, key))
+
+    assert len(threads) == 1 and threading.main_thread() not in threads
 
 
-def test_a_slow_refusal_does_not_block_requests(db, files, monkeypatch):  # noqa: F811
+def test_a_refusal_leaves_the_event_loop_free(db, files, monkeypatch):  # noqa: F811
     project_id, key = start_upload(db, files, TOO_LARGE)
+    threads = []
     # it waits when another request holds the project's row
-    monkeypatch.setattr(TaskOrchestrator, "abandon_upload", slowed(TaskOrchestrator.abandon_upload))
+    monkeypatch.setattr(TaskOrchestrator, "abandon_upload", recording_threads(TaskOrchestrator.abandon_upload, threads))
+    monkeypatch.setattr(files, "delete_file", recording_threads(files.delete_file, threads))
 
-    async def refused():
-        with pytest.raises(HTTPException):
-            await finalize(project_id, key)
+    refusal(project_id, key)
 
-    assert asyncio.run(longest_stall(refused())) < SLOW_SECONDS / 2
+    assert len(threads) == 2 and threading.main_thread() not in threads
