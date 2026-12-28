@@ -1,5 +1,5 @@
 import { useUser, useAuth, SignIn } from "@clerk/react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
 import { IconCircleCheck } from "@tabler/icons-react";
 import { parseCliCallback } from "../../cliCallback";
@@ -9,7 +9,7 @@ const CLI_JWT_TEMPLATE = "cli";
 const PAGE = "flex h-full w-full flex-col items-center justify-center gap-3 px-4 pt-[60px] text-center";
 const HEADING = "font-serif text-[34px] font-medium leading-[40px] tracking-[-0.022em] text-balance";
 
-// a reload can only help when the same link might work a second time
+// trying again can only help when the same link might work a second time
 interface Failure {
   message: string;
   canRetry: boolean;
@@ -17,53 +17,21 @@ interface Failure {
 
 export default function CliAuthRoute() {
   const { user, isLoaded } = useUser();
-  const { getToken } = useAuth();
   const { pathname, search } = useLocation();
   const [searchParams] = useSearchParams();
-  const redirectUri = searchParams.get("redirect_uri");
-  
-  const [status, setStatus] = useState<"processing" | "success" | "error">("processing");
-  const [failure, setFailure] = useState<Failure | null>(null);
+  const callbackUrl = parseCliCallback(searchParams.get("redirect_uri") ?? "");
 
-  useEffect(() => {
-    async function handoffToCli() {
-      if (!isLoaded || !user) return;
-      const fail = (message: string, canRetry = false) => {
-        setStatus("error");
-        setFailure({ message, canRetry });
-      };
-      if (!redirectUri) {
-        return fail("This page needs a link from the CLI. Run 'brainlattice login' in your terminal and use the page it opens.");
-      }
-
-      const callbackUrl = parseCliCallback(redirectUri);
-      if (!callbackUrl) {
-        return fail("This link didn't come from the BrainLattice CLI. Run 'brainlattice login' and use the page it opens.");
-      }
-
-      // clerk's default token lives 60s, too short to store; the cli template in the Clerk dashboard extends it
-      const token = await getToken({ template: CLI_JWT_TEMPLATE }).catch(() => null);
-      if (!token) return fail("Couldn't create a login for the CLI. Try again in a moment.", true);
-
-      callbackUrl.searchParams.set("user_id", user.id);
-      callbackUrl.searchParams.set("token", token);
-
-      // ping the cli in the background
-      const res = await fetch(callbackUrl.toString()).catch(() => null);
-      if (!res) {
-        return fail(
-          "Couldn't reach your terminal. If 'brainlattice login' is still running, try again. If not, run it again and use the page it opens.",
-          true,
-        );
-      }
-      if (!res.ok) {
-        return fail("Your terminal didn't accept this login. Close this tab and use the newest one that 'brainlattice login' opened.");
-      }
-      setStatus("success");
-    }
-
-    handoffToCli();
-  }, [isLoaded, user, redirectUri, getToken]);
+  if (!callbackUrl) {
+    return (
+      <LinkFailure
+        message={
+          searchParams.has("redirect_uri")
+            ? "This link didn't come from the BrainLattice CLI. Run 'brainlattice login' and use the page it opens."
+            : "This page needs a link from the CLI. Run 'brainlattice login' in your terminal and use the page it opens."
+        }
+      />
+    );
+  }
 
   if (!isLoaded) {
     return (
@@ -86,35 +54,97 @@ export default function CliAuthRoute() {
     );
   }
 
+  // the key drops the result of a login sent for another account
+  return (
+    <LinkTerminal
+      key={user.id}
+      userId={user.id}
+      email={user.primaryEmailAddress?.emailAddress}
+      callbackUrl={callbackUrl}
+    />
+  );
+}
+
+function LinkTerminal({ userId, email, callbackUrl }: { userId: string; email?: string; callbackUrl: URL }) {
+  const { getToken } = useAuth();
+  const [status, setStatus] = useState<"idle" | "sending" | "success">("idle");
+  const [failure, setFailure] = useState<Failure | null>(null);
+
+  // the login must only leave this page on a click, since any site can open this page
+  async function sendLogin() {
+    if (status !== "idle") return;
+    setStatus("sending");
+    const fail = (message: string, canRetry = false) => {
+      setFailure({ message, canRetry });
+      setStatus("idle");
+    };
+
+    // clerk's default token lives 60s, too short to store; the cli template in the Clerk dashboard extends it
+    const token = await getToken({ template: CLI_JWT_TEMPLATE, skipCache: true }).catch(() => null);
+    if (!token) return fail("Couldn't create a login for the CLI. Try again in a moment.", true);
+
+    const target = new URL(callbackUrl);
+    target.searchParams.set("user_id", userId);
+    target.searchParams.set("token", token);
+
+    // ping the cli in the background
+    const res = await fetch(target).catch(() => null);
+    if (!res) {
+      return fail(
+        "Couldn't reach your terminal. If 'brainlattice login' is still running, try again. If not, run it again and use the page it opens.",
+        true,
+      );
+    }
+    if (!res.ok) {
+      return fail("Your terminal didn't accept this login. Close this tab and use the newest one that 'brainlattice login' opened.");
+    }
+    setStatus("success");
+  }
+
+  if (status === "sending") {
+    return (
+      <div className={PAGE}>
+        <h1 className={HEADING}>Linking your terminal</h1>
+        <LoadingMessage>Sending your login to the terminal</LoadingMessage>
+      </div>
+    );
+  }
+
+  if (status === "success") {
+    return (
+      <div className={PAGE}>
+        <IconCircleCheck className="h-7 w-7 text-primary" stroke={1.75} />
+        <h1 className={HEADING}>Your terminal is linked</h1>
+        <p className="text-muted-foreground">You can close this tab and go back to your terminal.</p>
+      </div>
+    );
+  }
+
+  if (failure) return <LinkFailure message={failure.message} onRetry={failure.canRetry ? sendLogin : undefined} />;
+
   return (
     <div className={PAGE}>
-      {status === "processing" && (
-        <>
-          <h1 className={HEADING}>Linking your terminal</h1>
-          <LoadingMessage>Sending your login to the terminal</LoadingMessage>
-        </>
-      )}
+      <h1 className={HEADING}>Link your terminal</h1>
+      <p className="mb-2 max-w-[520px] text-muted-foreground [overflow-wrap:anywhere]">
+        This lets the BrainLattice CLI on this computer use your account{email && `, ${email}`}.
+      </p>
+      <button
+        onClick={sendLogin}
+        className="h-[30px] px-3 rounded-md bg-primary font-medium text-primary-foreground transition-colors hover:bg-[color-mix(in_srgb,var(--primary)_88%,var(--foreground))]"
+      >
+        Link your terminal
+      </button>
+    </div>
+  );
+}
 
-      {status === "success" && (
-        <>
-          <IconCircleCheck className="h-7 w-7 text-primary" stroke={1.75} />
-          <h1 className={HEADING}>Your terminal is linked</h1>
-          <p className="text-muted-foreground">You can close this tab and go back to your terminal.</p>
-        </>
-      )}
-
-      {status === "error" && failure && (
-        <>
-          <h1 className={HEADING}>Couldn't link your terminal</h1>
-          <ErrorMessage
-            className="max-w-[520px]"
-            action={failure.canRetry ? "Try again" : undefined}
-            onAction={() => window.location.reload()}
-          >
-            {failure.message}
-          </ErrorMessage>
-        </>
-      )}
+function LinkFailure({ message, onRetry }: { message: string; onRetry?: () => void }) {
+  return (
+    <div className={PAGE}>
+      <h1 className={HEADING}>Couldn't link your terminal</h1>
+      <ErrorMessage className="max-w-[520px]" action={onRetry && "Try again"} onAction={onRetry}>
+        {message}
+      </ErrorMessage>
     </div>
   );
 }
