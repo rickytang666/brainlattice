@@ -115,9 +115,9 @@ function ConfigForm({ onClose, onConfigSaved }: ConfigFormProps) {
           </p>
           {saveBlocked && (
             <ErrorMessage className="mb-5">
-              Your browser blocked saving this key. Allow site data for this
-              page in your browser settings, reload the page, then save the
-              key again.
+              Your browser blocked saving this key. Allow cookies and site data
+              for this site in your browser settings, reload the page, then
+              save the key again.
             </ErrorMessage>
           )}
           <div className="flex justify-end gap-2">
