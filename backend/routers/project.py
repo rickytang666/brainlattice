@@ -14,6 +14,7 @@ from db.session import get_db
 from db import models
 from schemas.project import UpdateTitleRequest, ProjectTransferRequest, ProjectTransferResponse
 from services import project_deletion, stuck_jobs
+from services.project_access import get_owned_project
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -161,15 +162,10 @@ async def update_title(
 ):
     """update project title"""
     try:
-        project = db.query(models.Project).filter(
-            models.Project.id == project_id,
-            models.Project.user_id == context.user_id
-        ).first()
-        if project:
-            project.title = request.title
-            db.commit()
-            return {"success": True, "message": "updated"}
-        raise HTTPException(status_code=404, detail="not found")
+        project = get_owned_project(db, project_id, context.user_id, "not found")
+        project.title = request.title
+        db.commit()
+        return {"success": True, "message": "updated"}
     except Exception as e:
         db.rollback()
         raise to_http_error(e, "update")
@@ -182,14 +178,9 @@ def delete_project(
 ):
     """delete project"""
     try:
-        project = db.query(models.Project).filter(
-            models.Project.id == project_id,
-            models.Project.user_id == context.user_id
-        ).first()
-        if project:
-            project_deletion.delete_project(db, project)
-            return {"success": True, "message": "deleted"}
-        raise HTTPException(status_code=404, detail="not found")
+        project = get_owned_project(db, project_id, context.user_id, "not found")
+        project_deletion.delete_project(db, project)
+        return {"success": True, "message": "deleted"}
     except Exception as e:
         db.rollback()
         raise to_http_error(e, "delete")
@@ -202,12 +193,7 @@ async def get_project_graph(
 ):
     """get project graph data"""
     try:
-        project = db.query(models.Project).filter(
-            models.Project.id == project_id,
-            models.Project.user_id == context.user_id
-        ).first()
-        if not project:
-            raise HTTPException(status_code=404, detail="project not found or unauthorized")
+        get_owned_project(db, project_id, context.user_id, "project not found or unauthorized")
 
         nodes = db.query(models.GraphNode).filter(models.GraphNode.project_id == project_id).all()
         
@@ -243,12 +229,7 @@ async def get_node_note(
 ):
     """get or generate note for a specific node"""
     try:
-        project = db.query(models.Project).filter(
-            models.Project.id == project_id,
-            models.Project.user_id == context.user_id
-        ).first()
-        if not project:
-            raise HTTPException(status_code=404, detail="project not found or unauthorized")
+        get_owned_project(db, project_id, context.user_id, "project not found or unauthorized")
 
         node = db.query(models.GraphNode).filter(
             models.GraphNode.project_id == project_id,

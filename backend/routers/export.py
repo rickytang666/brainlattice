@@ -4,10 +4,10 @@ from core.errors import to_http_error
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 from db.session import get_db
-from db import models
 from core.dependencies import get_user_context, UserContext
 from core.llm_key import require_llm_key
 from services import export_hold, stuck_jobs
+from services.project_access import get_owned_project
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -22,12 +22,7 @@ async def trigger_obsidian_export(
     """trigger the asynchronous obsidian vault export process"""
     hold_token = None
     try:
-        project = db.query(models.Project).filter(
-            models.Project.id == project_id,
-            models.Project.user_id == context.user_id
-        ).first()
-        if not project:
-            raise HTTPException(status_code=404, detail="project not found")
+        project = get_owned_project(db, project_id, context.user_id, "project not found")
 
         llm = require_llm_key(context.llm)
         hold_token = export_hold.acquire(db, project_id)
@@ -100,12 +95,7 @@ async def get_export_status(
     """get current status of obsidian export"""
     stuck_jobs.check_in_background()
     try:
-        project = db.query(models.Project).filter(
-            models.Project.id == project_id,
-            models.Project.user_id == context.user_id
-        ).first()
-        if not project:
-            raise HTTPException(status_code=404, detail="project not found")
+        project = get_owned_project(db, project_id, context.user_id, "project not found")
 
         metadata = project.project_metadata or {}
         return metadata.get("export", {"status": "none"})
@@ -120,12 +110,7 @@ async def download_obsidian_export(
 ):
     """get signed download URL for the obsidian vault zip"""
     try:
-        project = db.query(models.Project).filter(
-            models.Project.id == project_id,
-            models.Project.user_id == context.user_id
-        ).first()
-        if not project:
-            raise HTTPException(status_code=404, detail="project not found")
+        project = get_owned_project(db, project_id, context.user_id, "project not found")
 
         metadata = project.project_metadata or {}
         export_meta = metadata.get("export", {})
