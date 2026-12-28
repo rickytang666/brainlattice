@@ -10,6 +10,8 @@ from core.llm_key import LLMKey
 from schemas.graph import GraphData
 from services import ingestion_processor
 from services.llm.chunk_extractor import ChunkExtractor, ExtractionParseError
+from services.llm.concept_validator import ConceptValidator
+from services.llm.orphan_link_service import OrphanLinkService
 from services.llm.seed_extractor import SeedExtractor
 from services.llm.utils import strip_code_fence
 
@@ -31,6 +33,7 @@ class TestStripCodeFence:
             f"```\n{GRAPH_JSON}",
             f"```JSON {GRAPH_JSON}\n```  ",
             GRAPH_JSON,
+            f"{GRAPH_JSON}\n```",
         ],
     )
     def test_returns_bare_json(self, raw):
@@ -56,6 +59,20 @@ class TestSeedExtractorParsing:
     def test_unclosed_fence_parses(self):
         seeds = SeedExtractor(LLM)._parse_json_array('```json\n["stroma", "grana"]')
         assert seeds == ["stroma", "grana"]
+
+
+class TestConceptValidatorParsing:
+    @pytest.mark.parametrize("raw", ['```json\n["1859"]\n```', '```json\n["1859"]', '["1859"]\n```', '["1859"]'])
+    def test_fenced_list_parses(self, raw):
+        assert ConceptValidator(LLM)._parse_json_array(raw) == ["1859"]
+
+
+class TestOrphanLinkParsing:
+    @pytest.mark.parametrize("before", ["```json\n", "```\n", ""])
+    @pytest.mark.parametrize("after", ["\n```", ""])
+    def test_fenced_links_parse(self, before, after):
+        links = OrphanLinkService(LLM)._parse_structured(f'{before}{{"outbound": ["Stroma"], "inbound": []}}{after}')
+        assert links == {"outbound": ["stroma"], "inbound": []}
 
 
 class TestParseFailuresRaise:
