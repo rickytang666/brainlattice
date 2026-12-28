@@ -1,4 +1,6 @@
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { captureOutput, configPath, damageConfig, pressCtrlC, readConfig, run, USER_ID, useTerminal, writeConfig } from './helpers.js';
 
@@ -122,6 +124,96 @@ describe('a damaged settings file', () => {
     expect(process.exitCode).toBe(1);
     expect(prompts.choose).not.toHaveBeenCalled();
     expect(fs.readFileSync(configPath(), 'utf-8')).toBe(content);
+  });
+});
+
+describe('saving settings', () => {
+  const saved = { user_id: USER_ID, llm_api_key: 'sk-saved', session_token: 't' };
+  const filesBeside = (file: string) => fs.readdirSync(path.dirname(file));
+
+  async function saveVault() {
+    const { saveConfig } = await import('../src/utils/config.js');
+    saveConfig({ default_vault: '/v' });
+  }
+
+  function linkConfigTo(target: string) {
+    fs.mkdirSync(path.dirname(configPath()), { recursive: true });
+    fs.symlinkSync(target, configPath());
+  }
+
+  it('keeps the old settings when the disk fills up partway', async () => {
+    writeConfig(saved);
+    vi.spyOn(fs, 'writeFileSync').mockImplementation((file) => {
+      fs.closeSync(fs.openSync(file as string, 'w'));
+      throw new Error('ENOSPC');
+    });
+    await expect(saveVault()).rejects.toThrow('ENOSPC');
+    expect(readConfig()).toEqual(saved);
+    expect(filesBeside(configPath())).toEqual(['config.json']);
+  });
+
+  it('keeps the old settings when the new file cannot replace them', async () => {
+    writeConfig(saved);
+    let tempMode: number | undefined;
+    vi.spyOn(fs, 'renameSync').mockImplementation((from) => {
+      tempMode = fs.statSync(from).mode & 0o777;
+      throw new Error('EPERM');
+    });
+    await expect(saveVault()).rejects.toThrow('EPERM');
+    expect(tempMode).toBe(0o600);
+    expect(readConfig()).toEqual(saved);
+    expect(filesBeside(configPath())).toEqual(['config.json']);
+  });
+
+  it('leaves the file readable only by its owner', async () => {
+    writeConfig(saved, 0o644);
+    await saveVault();
+    expect(readConfig()).toEqual({ ...saved, default_vault: '/v' });
+    expect(mode()).toBe(0o600);
+  });
+
+  it('keeps a linked settings file linked', async () => {
+    const target = path.join(os.homedir(), 'dotfiles', 'settings.json');
+    fs.mkdirSync(path.dirname(target));
+    fs.writeFileSync(target, JSON.stringify(saved));
+    linkConfigTo(target);
+    const rename = vi.spyOn(fs, 'renameSync');
+    await saveVault();
+    expect(fs.lstatSync(configPath()).isSymbolicLink()).toBe(true);
+    expect(JSON.parse(fs.readFileSync(target, 'utf-8'))).toEqual({ ...saved, default_vault: '/v' });
+    // the link's own folder can be on another disk, where the rename would fail
+    expect(path.dirname(rename.mock.calls[0][0] as string)).toBe(fs.realpathSync(path.dirname(target)));
+    expect(filesBeside(target)).toEqual(['settings.json']);
+    expect(filesBeside(configPath())).toEqual(['config.json']);
+  });
+
+  it.each([
+    ['exists', true],
+    ['does not exist yet', false],
+  ])('follows a linked folder before `..` when the file %s', async (_name, exists) => {
+    const hosts = path.join(os.homedir(), 'hosts');
+    fs.mkdirSync(path.join(hosts, 'laptop'), { recursive: true });
+    fs.symlinkSync('hosts/laptop', path.join(os.homedir(), 'current'));
+    if (exists) fs.writeFileSync(path.join(hosts, 'settings.json'), JSON.stringify(saved));
+    // where the link would lead if `current/..` were dropped as text
+    fs.writeFileSync(path.join(os.homedir(), 'settings.json'), '{}');
+    linkConfigTo('../current/../settings.json');
+    await saveVault();
+    expect(readConfig().default_vault).toBe('/v');
+    expect(filesBeside(path.join(hosts, 'settings.json')).sort()).toEqual(['laptop', 'settings.json']);
+  });
+
+  it('creates the file a link points to when it does not exist yet', async () => {
+    const dotfiles = path.join(os.homedir(), 'dotfiles');
+    fs.mkdirSync(dotfiles);
+    // a chain, with a relative second link
+    fs.symlinkSync('settings.json', path.join(dotfiles, 'link.json'));
+    linkConfigTo(path.join(dotfiles, 'link.json'));
+    await saveVault();
+    expect(fs.lstatSync(configPath()).isSymbolicLink()).toBe(true);
+    expect(fs.lstatSync(path.join(dotfiles, 'link.json')).isSymbolicLink()).toBe(true);
+    expect(fs.lstatSync(path.join(dotfiles, 'settings.json')).isFile()).toBe(true);
+    expect(readConfig().default_vault).toBe('/v');
   });
 });
 

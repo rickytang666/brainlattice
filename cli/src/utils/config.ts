@@ -22,10 +22,37 @@ const CONFIG_FILE = path.join(CONFIG_DIR, 'config.json');
 // it holds the api key and the login token
 const OWNER_ONLY = 0o600;
 
+// follows links, even to a file that doesn't exist yet, so saving never replaces a link with a plain file
+function resolveLinks(file: string): string {
+  try {
+    return fs.realpathSync.native(file);
+  } catch (error: any) {
+    if (error.code !== 'ENOENT') throw error;
+    if (!fs.lstatSync(file, { throwIfNoEntry: false })?.isSymbolicLink()) return file;
+    const target = fs.readlinkSync(file);
+    // joined as text: path.join, path.resolve and the plain realpathSync drop `..` without following links first
+    return resolveLinks(path.isAbsolute(target) ? target : `${path.dirname(file)}/${target}`);
+  }
+}
+
 // getConfig must write through this, not saveConfig: saveConfig reads via getConfig, so they'd recurse
 function writeConfig(config: CliConfig): void {
   fs.mkdirSync(CONFIG_DIR, { recursive: true });
-  fs.writeFileSync(CONFIG_FILE, JSON.stringify(config, null, 2), { encoding: 'utf-8', mode: OWNER_ONLY });
+  const file = resolveLinks(CONFIG_FILE);
+  // beside the real file, because a rename can't cross disks
+  const tempFile = `${file}.${randomUUID()}.tmp`;
+  try {
+    // no encoding here: with one, Node writes strings on a fast path that skips the flush
+    fs.writeFileSync(tempFile, JSON.stringify(config, null, 2), { mode: OWNER_ONLY, flag: 'wx', flush: true });
+    fs.renameSync(tempFile, file);
+  } catch (error) {
+    try {
+      fs.rmSync(tempFile, { force: true });
+    } catch {
+      // the error that stopped the save is the one worth showing
+    }
+    throw error;
+  }
 }
 
 // older versions created the file readable by every account on the machine
