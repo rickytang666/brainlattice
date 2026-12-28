@@ -88,7 +88,7 @@ export function HomePicture() {
                 const width = widths[s * ROWS.length + row];
                 const x = wordX(row, width);
                 return (
-                  <g key={row}>
+                  <g key={y}>
                     <rect className="fill-highlight" x={x - 5} y={y - 11} width={width + 10} height={16} rx={3} />
                     <path
                       className="stroke-logo stroke-[1.5]"

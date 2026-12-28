@@ -57,7 +57,7 @@ export function ThemeProvider({
   );
 }
 
-// eslint-disable-next-line react-refresh/only-export-components
+// biome-ignore lint/style/useComponentExportOnlyModules: editing this file reloads the page in dev, which is fine
 export const useTheme = () => {
   const context = useContext(ThemeProviderContext);
 

@@ -89,12 +89,12 @@
   overflow-y: hidden;
 }
 
-.note .katex-display > .katex {
-  text-align: left;
-}
-
 .note .katex {
   font-size: 1.1em;
+}
+
+.note .katex-display > .katex {
+  text-align: left;
 }
 
 .note p {
