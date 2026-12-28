@@ -1,5 +1,6 @@
 import { useId, useState } from "react";
 import { IconAlertTriangle, IconEye, IconEyeOff, IconX } from "@tabler/icons-react";
+import { ErrorMessage } from "../Message";
 import { ProviderSelect } from "./ProviderSelect";
 import { cleanKey, keyMismatch, providerInfo, readLLMKey, saveLLMKey } from "../../llmKey";
 
@@ -23,6 +24,7 @@ function ConfigForm({ onClose, onConfigSaved }: ConfigFormProps) {
   const [provider, setProvider] = useState(saved?.provider ?? null);
   const [apiKey, setApiKey] = useState(saved?.apiKey ?? "");
   const [showKey, setShowKey] = useState(false);
+  const [saveBlocked, setSaveBlocked] = useState(false);
 
   const info = provider && providerInfo(provider);
   const warning = provider && keyMismatch(provider, apiKey);
@@ -30,7 +32,10 @@ function ConfigForm({ onClose, onConfigSaved }: ConfigFormProps) {
 
   const handleSave = () => {
     if (needsProvider) return;
-    saveLLMKey(provider, apiKey);
+    if (!saveLLMKey(provider, apiKey)) {
+      setSaveBlocked(true);
+      return;
+    }
     onConfigSaved?.();
     onClose();
   };
@@ -108,6 +113,13 @@ function ConfigForm({ onClose, onConfigSaved }: ConfigFormProps) {
               anonymous project history.
             </span>
           </p>
+          {saveBlocked && (
+            <ErrorMessage className="mb-5">
+              Your browser blocked saving this key. Allow cookies and site data
+              for this site in your browser settings, reload the page, then
+              save the key again.
+            </ErrorMessage>
+          )}
           <div className="flex justify-end gap-2">
             <button
               onClick={onClose}

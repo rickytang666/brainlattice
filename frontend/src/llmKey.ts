@@ -76,12 +76,17 @@ export function readLLMKey(): LLMKey | null {
   return null;
 }
 
-/** saving an empty key clears it */
-export function saveLLMKey(provider: Provider | null, value: string) {
+/** saving an empty key clears it; returns false when the browser blocks the write */
+export function saveLLMKey(provider: Provider | null, value: string): boolean {
   const apiKey = cleanKey(value);
   if (provider && apiKey) {
-    writeStored(PROVIDER_STORAGE, provider);
-    writeStored(KEY_STORAGE, apiKey);
+    const oldProvider = readStored(PROVIDER_STORAGE);
+    if (!writeStored(PROVIDER_STORAGE, provider)) return false;
+    if (!writeStored(KEY_STORAGE, apiKey)) {
+      // otherwise the old key would be sent to the new provider
+      if (!oldProvider || !writeStored(PROVIDER_STORAGE, oldProvider)) removeStored(PROVIDER_STORAGE);
+      return false;
+    }
   } else {
     removeStored(PROVIDER_STORAGE);
     removeStored(KEY_STORAGE);
@@ -90,6 +95,7 @@ export function saveLLMKey(provider: Provider | null, value: string) {
   for (const key of [OLD_GEMINI_STORAGE, OLD_OPENAI_STORAGE, OLD_OPENROUTER_STORAGE]) {
     removeStored(key);
   }
+  return true;
 }
 
 /** a warning when the key looks like it belongs to another provider; never blocks saving */
