@@ -1,39 +1,32 @@
 import asyncio
 import logging
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
-from fastapi import APIRouter, HTTPException, Depends, Query
-from core.errors import shown_failure_reason, to_http_error
-from core.dependencies import get_user_context, UserContext
-from core.auth import is_anonymous_id
-from core.llm_key import LLMKey, require_llm_key
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func
 from sqlalchemy.orm import Session
-from db.session import get_db
+
+from core.auth import is_anonymous_id
+from core.dependencies import UserContext, get_user_context
+from core.errors import shown_failure_reason, to_http_error
+from core.llm_key import LLMKey, require_llm_key
 from db import models
-from schemas.project import UpdateTitleRequest, ProjectTransferRequest, ProjectTransferResponse
+from db.session import get_db
+from schemas.project import ProjectTransferRequest, ProjectTransferResponse, UpdateTitleRequest
 from services import project_deletion, stuck_jobs
 from services.project_access import get_owned_project
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
 
+
 @router.get("/whoami")
-async def whoami(
-    db: Session = Depends(get_db),
-    context: UserContext = Depends(get_user_context)
-):
+async def whoami(db: Session = Depends(get_db), context: UserContext = Depends(get_user_context)):
     """get current user info and usage stats"""
     try:
-        project_count = db.query(models.Project).filter(
-            models.Project.user_id == context.user_id
-        ).count()
-        
-        return {
-            "user_id": context.user_id,
-            "project_count": project_count,
-            "success": True
-        }
+        project_count = db.query(models.Project).filter(models.Project.user_id == context.user_id).count()
+
+        return {"user_id": context.user_id, "project_count": project_count, "success": True}
     except Exception as e:
         raise to_http_error(e, "whoami")
 
@@ -61,59 +54,64 @@ def _vault(export_status, failed_notes) -> dict:
 
 
 @router.get("/projects/list")
-async def list_all_projects(
-    db: Session = Depends(get_db),
-    context: UserContext = Depends(get_user_context)
-):
+async def list_all_projects(db: Session = Depends(get_db), context: UserContext = Depends(get_user_context)):
     """list all projects for the caller, with live job progress"""
     stuck_jobs.check_in_background()
     try:
         # clients poll this every 2 seconds, so it reads single values, never a whole json column, in at most 3 queries
         metadata = models.Project.project_metadata
-        projects = db.query(
-            models.Project.id,
-            models.Project.title,
-            models.Project.status,
-            models.Project.created_at,
-            metadata["job_id"].astext.label("job_id"),
-            metadata["export"]["status"].astext.label("export_status"),
-            metadata["export"]["failed_notes"].astext.label("failed_notes"),
-        ).filter(
-            models.Project.user_id == context.user_id
-        ).order_by(models.Project.created_at.desc()).all()
+        projects = (
+            db.query(
+                models.Project.id,
+                models.Project.title,
+                models.Project.status,
+                models.Project.created_at,
+                metadata["job_id"].astext.label("job_id"),
+                metadata["export"]["status"].astext.label("export_status"),
+                metadata["export"]["failed_notes"].astext.label("failed_notes"),
+            )
+            .filter(models.Project.user_id == context.user_id)
+            .order_by(models.Project.created_at.desc())
+            .all()
+        )
 
         job_ids = [p.job_id for p in projects if p.job_id and p.status in ("processing", "failed")]
-        jobs = {
-            job.id: job
-            for job in db.query(
-                models.Job.id,
-                models.Job.status,
-                models.Job.progress,
-                models.Job.job_metadata["message"].astext.label("message"),
-                models.Job.job_metadata["extraction_done"].astext.label("parts_done"),
-                models.Job.job_metadata["extraction_chunks"].astext.label("parts_total"),
-                models.Job.result["error"].astext.label("error"),
-            ).filter(models.Job.id.in_(job_ids)).all()
-        } if job_ids else {}
+        jobs = (
+            {
+                job.id: job
+                for job in db.query(
+                    models.Job.id,
+                    models.Job.status,
+                    models.Job.progress,
+                    models.Job.job_metadata["message"].astext.label("message"),
+                    models.Job.job_metadata["extraction_done"].astext.label("parts_done"),
+                    models.Job.job_metadata["extraction_chunks"].astext.label("parts_total"),
+                    models.Job.result["error"].astext.label("error"),
+                )
+                .filter(models.Job.id.in_(job_ids))
+                .all()
+            }
+            if job_ids
+            else {}
+        )
 
         complete_ids = [p.id for p in projects if p.status == "complete"]
-        concept_counts = dict(
-            db.query(models.GraphNode.project_id, func.count())
-            .filter(models.GraphNode.project_id.in_(complete_ids))
-            .group_by(models.GraphNode.project_id)
-            .all()
-        ) if complete_ids else {}
+        concept_counts = (
+            dict(
+                db.query(models.GraphNode.project_id, func.count())
+                .filter(models.GraphNode.project_id.in_(complete_ids))
+                .group_by(models.GraphNode.project_id)
+                .all()
+            )
+            if complete_ids
+            else {}
+        )
 
         formatted = []
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
 
         for p in projects:
-            base_p = {
-                "id": str(p.id), 
-                "title": p.title, 
-                "status": p.status, 
-                "created_at": p.created_at
-            }
+            base_p = {"id": str(p.id), "title": p.title, "status": p.status, "created_at": p.created_at}
             job = jobs.get(p.job_id)
 
             if p.status == "processing":
@@ -122,7 +120,7 @@ async def list_all_projects(
                         base_p["progress"] = job.progress
                         if job.message:
                             base_p["message"] = job.message
-                        
+
                         # job failed but the project row hasn't caught up yet
                         if job.status == "failed":
                             base_p["status"] = "failed"
@@ -131,8 +129,8 @@ async def list_all_projects(
                     if p.created_at:
                         p_created = p.created_at
                         if p_created.tzinfo is None:
-                            p_created = p_created.replace(tzinfo=timezone.utc)
-                            
+                            p_created = p_created.replace(tzinfo=UTC)
+
                         if (now - p_created) > project_deletion.UPLOAD_WINDOW:
                             base_p["status"] = "failed"
 
@@ -145,17 +143,18 @@ async def list_all_projects(
             base_p["error"] = shown_failure_reason(failed_job and failed_job.error) if status == "failed" else None
 
             formatted.append(base_p)
-            
+
         return formatted
     except Exception as e:
         raise to_http_error(e, "list")
+
 
 @router.patch("/project/{project_id}/title")
 async def update_title(
     project_id: str,
     request: UpdateTitleRequest,
     db: Session = Depends(get_db),
-    context: UserContext = Depends(get_user_context)
+    context: UserContext = Depends(get_user_context),
 ):
     """update project title"""
     try:
@@ -167,12 +166,9 @@ async def update_title(
         db.rollback()
         raise to_http_error(e, "update")
 
+
 @router.delete("/project/{project_id}")
-def delete_project(
-    project_id: str,
-    db: Session = Depends(get_db),
-    context: UserContext = Depends(get_user_context)
-):
+def delete_project(project_id: str, db: Session = Depends(get_db), context: UserContext = Depends(get_user_context)):
     """delete project"""
     try:
         project = get_owned_project(db, project_id, context.user_id, "Not found")
@@ -182,32 +178,34 @@ def delete_project(
         db.rollback()
         raise to_http_error(e, "delete")
 
+
 @router.get("/project/{project_id}/graph")
 async def get_project_graph(
-    project_id: str,
-    db: Session = Depends(get_db),
-    context: UserContext = Depends(get_user_context)
+    project_id: str, db: Session = Depends(get_db), context: UserContext = Depends(get_user_context)
 ):
     """get project graph data"""
     try:
         get_owned_project(db, project_id, context.user_id, "Project not found or unauthorized")
 
         nodes = db.query(models.GraphNode).filter(models.GraphNode.project_id == project_id).all()
-        
+
         formatted_nodes = []
         for n in nodes:
-            formatted_nodes.append({
-                "id": str(n.concept_id),
-                "aliases": n.aliases or [],
-                "outbound_links": n.outbound_links or [],
-                "inbound_links": n.inbound_links or [],
-                "content": n.content,
-                "metadata": n.node_metadata or {}
-            })
-            
+            formatted_nodes.append(
+                {
+                    "id": str(n.concept_id),
+                    "aliases": n.aliases or [],
+                    "outbound_links": n.outbound_links or [],
+                    "inbound_links": n.inbound_links or [],
+                    "content": n.content,
+                    "metadata": n.node_metadata or {},
+                }
+            )
+
         return {"nodes": formatted_nodes}
     except Exception as e:
         raise to_http_error(e, "graph get")
+
 
 def _build_note_service(llm: LLMKey):
     # imported on first use, off the event loop: loading the ai libraries takes seconds on a fresh server
@@ -222,36 +220,36 @@ async def get_node_note(
     concept_id: str,
     regenerate: bool = Query(False, description="force regenerate note, ignore cache"),
     db: Session = Depends(get_db),
-    context: UserContext = Depends(get_user_context)
+    context: UserContext = Depends(get_user_context),
 ):
     """get or generate note for a specific node"""
     try:
         get_owned_project(db, project_id, context.user_id, "Project not found or unauthorized")
 
-        node = db.query(models.GraphNode).filter(
-            models.GraphNode.project_id == project_id,
-            models.GraphNode.concept_id == concept_id
-        ).first()
-        
+        node = (
+            db.query(models.GraphNode)
+            .filter(models.GraphNode.project_id == project_id, models.GraphNode.concept_id == concept_id)
+            .first()
+        )
+
         if not node:
             raise HTTPException(status_code=404, detail="Node not found")
-            
+
         if node.content and not regenerate:
             return {
-                "concept_id": concept_id, 
-                "content": node.content, 
+                "concept_id": concept_id,
+                "content": node.content,
                 "outbound_links": node.outbound_links or [],
-                "cached": True
+                "cached": True,
             }
-            
+
         note_service = await asyncio.to_thread(_build_note_service, require_llm_key(context.llm))
 
         # off the event loop: it runs the local embedding model and opens its own session
         (context_chunks,) = await asyncio.to_thread(note_service.prepare_contexts, project_id, [concept_id])
         valid_ids = {
-            cid for (cid,) in db.query(models.GraphNode.concept_id).filter(
-                models.GraphNode.project_id == project_id
-            ).all()
+            cid
+            for (cid,) in db.query(models.GraphNode.concept_id).filter(models.GraphNode.project_id == project_id).all()
         }
         note_content = await note_service.generate_note(
             concept_id,
@@ -259,27 +257,26 @@ async def get_node_note(
             valid_ids,
             outbound_links=node.outbound_links,
         )
-        
+
         node.content = note_content
         db.commit()
         logger.info(f"generated note for {concept_id} in project {project_id}")
-        
+
         return {
-            "concept_id": concept_id, 
-            "content": note_content, 
+            "concept_id": concept_id,
+            "content": note_content,
             "outbound_links": node.outbound_links or [],
-            "cached": False
+            "cached": False,
         }
-        
+
     except Exception as e:
         db.rollback()
         raise to_http_error(e, "note generation")
 
+
 @router.post("/project/transfer", response_model=ProjectTransferResponse)
 async def transfer_projects(
-    request: ProjectTransferRequest,
-    db: Session = Depends(get_db),
-    context: UserContext = Depends(get_user_context)
+    request: ProjectTransferRequest, db: Session = Depends(get_db), context: UserContext = Depends(get_user_context)
 ):
     """claim an anonymous session's projects for the signed-in caller"""
     try:
@@ -296,10 +293,10 @@ async def transfer_projects(
 
         projects = db.query(models.Project).filter(models.Project.user_id == request.source_id).all()
         count = len(projects)
-        
+
         for project in projects:
             project.user_id = request.target_id
-            
+
         db.commit()
         return ProjectTransferResponse(transferred_count=count, success=True)
     except Exception as e:

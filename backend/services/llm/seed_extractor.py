@@ -1,8 +1,7 @@
 import json
 import logging
-from typing import List
 
-from tenacity import retry, wait_exponential, stop_after_attempt
+from tenacity import retry, stop_after_attempt, wait_exponential
 
 from core.errors import describe_error
 from core.llm_key import LLMKey
@@ -20,7 +19,7 @@ class SeedExtractor:
         self._agent = text_agent(llm)
         self.prompts = get_prompt_service()
 
-    async def extract_seed_from_headers(self, header_text: str) -> List[str]:
+    async def extract_seed_from_headers(self, header_text: str) -> list[str]:
         if not header_text.strip():
             logger.warning("empty header text, returning empty seed")
             return []
@@ -37,12 +36,12 @@ class SeedExtractor:
             return []
 
     @retry(wait=wait_exponential(multiplier=1, max=10), stop=stop_after_attempt(3))
-    async def _call_model(self, prompt: str) -> List[str]:
+    async def _call_model(self, prompt: str) -> list[str]:
         result = await self._agent.run(prompt)
         raw = result.output.strip()
         return self._parse_json_array(raw)
 
-    def _parse_json_array(self, raw: str) -> List[str]:
+    def _parse_json_array(self, raw: str) -> list[str]:
         raw = strip_code_fence(raw)
         arr = json.loads(raw)
         if not isinstance(arr, list):

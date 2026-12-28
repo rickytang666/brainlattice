@@ -1,23 +1,26 @@
 from collections import Counter
-from typing import List, Dict
+
 from schemas.graph import GraphData, GraphNode
 from services.graph.resolver import EntityResolver
 
-def unify_casing(nodes: List[GraphNode]) -> List[GraphNode]:
+
+def unify_casing(nodes: list[GraphNode]) -> list[GraphNode]:
     """chunks are extracted separately, so one concept can arrive as "Binary search" and "binary search"; the most used wins"""
-    spelling: Dict[str, str] = {}
+    spelling: dict[str, str] = {}
     for node_id, _ in Counter(n.id for n in nodes).most_common():
         spelling.setdefault(node_id.lower(), node_id)
 
-    def unify(names: List[str]) -> List[str]:
+    def unify(names: list[str]) -> list[str]:
         return [spelling.get(name.lower(), name) for name in names]
 
     return [
-        n.model_copy(update={
-            "id": spelling[n.id.lower()],
-            "outbound_links": unify(n.outbound_links),
-            "inbound_links": unify(n.inbound_links),
-        })
+        n.model_copy(
+            update={
+                "id": spelling[n.id.lower()],
+                "outbound_links": unify(n.outbound_links),
+                "inbound_links": unify(n.inbound_links),
+            }
+        )
         for n in nodes
     ]
 
@@ -26,7 +29,7 @@ class GraphBuilder:
     def __init__(self, resolver: EntityResolver):
         self.resolver = resolver
 
-    def build(self, extracted_graphs: List[GraphData]) -> GraphData:
+    def build(self, extracted_graphs: list[GraphData]) -> GraphData:
         """merges multiple extracted graphs into one deduplicated result"""
         raw_nodes = []
         for g in extracted_graphs:
@@ -37,16 +40,11 @@ class GraphBuilder:
         valid_canonical_ids = set(id_map.values())
 
         # only extracted concepts become nodes; a link to anything else is dropped
-        final_nodes: Dict[str, GraphNode] = {}
+        final_nodes: dict[str, GraphNode] = {}
 
         def get_or_create(node_id: str) -> GraphNode:
             if node_id not in final_nodes:
-                final_nodes[node_id] = GraphNode(
-                    id=node_id,
-                    aliases=[],
-                    outbound_links=[],
-                    inbound_links=[]
-                )
+                final_nodes[node_id] = GraphNode(id=node_id, aliases=[], outbound_links=[], inbound_links=[])
             return final_nodes[node_id]
 
         for n in raw_nodes:
@@ -74,14 +72,13 @@ class GraphBuilder:
                 parent_node = get_or_create(remapped_parent)
                 if canonical != remapped_parent and canonical not in parent_node.outbound_links:
                     parent_node.outbound_links.append(canonical)
-        
+
         for node in final_nodes.values():
             node.inbound_links = []
 
         for node_id, node in final_nodes.items():
             for target_id in node.outbound_links:
-                if target_id in final_nodes:
-                    if node_id not in final_nodes[target_id].inbound_links:
-                        final_nodes[target_id].inbound_links.append(node_id)
-                        
+                if target_id in final_nodes and node_id not in final_nodes[target_id].inbound_links:
+                    final_nodes[target_id].inbound_links.append(node_id)
+
         return GraphData(nodes=list(final_nodes.values()))

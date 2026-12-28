@@ -1,4 +1,5 @@
 """a project whose upload failed is marked failed right away, but one that is being processed is left alone."""
+
 import asyncio
 import threading
 import uuid
@@ -6,16 +7,9 @@ import uuid
 import pytest
 from fastapi import HTTPException
 from sqlalchemy.orm import attributes
-
-from core.dependencies import UserContext
-from db import models
-from routers import ingest
-from services import task_orchestrator
-from services.job_service import PostgresJobService
-from services.task_orchestrator import TaskOrchestrator
 from test_project_deletion import (  # noqa: F401 (engine, db and storage are fixtures)
-    FakeStorage,
     USER,
+    FakeStorage,
     add_project,
     db,
     delete,
@@ -26,6 +20,13 @@ from test_project_deletion import (  # noqa: F401 (engine, db and storage are fi
 )
 from test_task_dispatch import LLM
 from test_unqueued_jobs import sessions  # noqa: F401 (a fixture)
+
+from core.dependencies import UserContext
+from db import models
+from routers import ingest
+from services import task_orchestrator
+from services.job_service import PostgresJobService
+from services.task_orchestrator import TaskOrchestrator
 
 
 class Queue:

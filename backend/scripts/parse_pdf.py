@@ -7,6 +7,7 @@ Usage:
   python scripts/parse_pdf.py data/sample.pdf   # from backend/
   python scripts/parse_pdf.py /abs/path/doc.pdf
 """
+
 import sys
 from pathlib import Path
 
@@ -32,12 +33,13 @@ def main():
 
     print(f"parsing {pdf_path}...")
     markdown_content = PDFService().extract_content(pdf_path.read_bytes())
-    
+
     output_path = pdf_path.with_suffix(".md")
     with open(output_path, "w") as f:
         f.write(markdown_content)
-    
+
     print(f"saved to {output_path}")
+
 
 if __name__ == "__main__":
     main()

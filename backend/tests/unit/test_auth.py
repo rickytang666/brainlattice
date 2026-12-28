@@ -1,4 +1,5 @@
 """the identity boundary: who the backend believes the caller is."""
+
 import uuid
 
 import pytest
@@ -8,7 +9,6 @@ from fastapi.testclient import TestClient
 from core.auth import is_anonymous_id
 from core.dependencies import get_user_context
 from core.llm_key import LLMKey
-
 
 ANON = str(uuid.uuid4())
 CLERK_ID = "user_2abcdefghijklmnop"
@@ -115,9 +115,7 @@ class TestBearerTokens:
 
     def test_valid_token_wins_over_header(self, monkeypatch):
         """X-User-Id must be ignored entirely when a token is present."""
-        monkeypatch.setattr(
-            "core.dependencies.verify_clerk_token", lambda t: {"sub": CLERK_ID}
-        )
+        monkeypatch.setattr("core.dependencies.verify_clerk_token", lambda t: {"sub": CLERK_ID})
         ctx = resolve(authorization="Bearer tok", x_user_id="attacker-supplied")
         assert ctx.user_id == CLERK_ID
         assert not ctx.is_anonymous
@@ -134,9 +132,7 @@ class TestBearerTokens:
             resolve(authorization="Bearer bad", x_user_id=ANON)
         assert exc.value.status_code == 401
 
-    @pytest.mark.parametrize(
-        "header", ["Basic abc", "Bearer", "Bearer  ", "tok", ""]
-    )
+    @pytest.mark.parametrize("header", ["Basic abc", "Bearer", "Bearer  ", "tok", ""])
     def test_malformed_authorization_falls_through_to_anonymous(self, header):
         """a non-bearer header isn't a token; the caller is just anonymous."""
         ctx = resolve(authorization=header, x_user_id=ANON)
@@ -164,6 +160,7 @@ class TestLocalDevTokens:
 
     def test_configured_clerk_never_trusts_unverified_sub(self, monkeypatch):
         import jwt
+
         from core.auth import InvalidToken
 
         def reject(_):

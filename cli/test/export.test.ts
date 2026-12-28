@@ -12,7 +12,9 @@ const vault = () => path.join(os.homedir(), 'vault');
 
 const exportRoutes = (baseUrl: string, id: string, alreadyRunning: boolean) => ({
   [`POST /api/project/${id}/export/obsidian`]: { body: { success: true, already_running: alreadyRunning } },
-  [`GET /api/project/${id}/export/status`]: { body: { status: 'complete', progress: 100, message: 'vault assembly complete.' } },
+  [`GET /api/project/${id}/export/status`]: {
+    body: { status: 'complete', progress: 100, message: 'vault assembly complete.' },
+  },
   [`GET /api/project/${id}/export/download`]: { body: { download_url: `${baseUrl}/${id}.zip` } },
   [`GET /${id}.zip`]: { body: zipSync({ 'Note.md': strToU8(id) }) },
 });

@@ -1,4 +1,5 @@
 """a failed job's saved reason reaches the user only when it is one of our fixed messages."""
+
 import httpx
 import pytest
 

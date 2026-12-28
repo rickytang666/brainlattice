@@ -1,12 +1,15 @@
-from sqlalchemy import Column, String, Text, Integer, DateTime, ForeignKey, Index, UniqueConstraint, func
-from sqlalchemy.dialects.postgresql import UUID, JSONB, ARRAY
-from pgvector.sqlalchemy import Vector
-from db.session import Base
 import uuid
+
+from pgvector.sqlalchemy import Vector
+from sqlalchemy import Column, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint, func
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
+
+from db.session import Base
+
 
 class Project(Base):
     __tablename__ = "projects"
-    
+
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     user_id = Column(String, nullable=True, index=True)
     title = Column(String, nullable=False)
@@ -18,9 +21,10 @@ class Project(Base):
     export_hold_token = Column(String, nullable=True)
     export_hold_until = Column(DateTime(timezone=True), nullable=True)
 
+
 class File(Base):
     __tablename__ = "files"
-    
+
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     project_id = Column(UUID(as_uuid=True), ForeignKey("projects.id", ondelete="CASCADE"), index=True)
     filename = Column(String, nullable=False)
@@ -28,9 +32,10 @@ class File(Base):
     content = Column(Text)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
+
 class Chunk(Base):
     __tablename__ = "chunks"
-    
+
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     file_id = Column(UUID(as_uuid=True), ForeignKey("files.id", ondelete="CASCADE"), index=True)
     content = Column(Text, nullable=False)
@@ -49,6 +54,7 @@ class Chunk(Base):
         ),
     )
 
+
 class Job(Base):
     __tablename__ = "jobs"
 
@@ -63,13 +69,12 @@ class Job(Base):
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
-    __table_args__ = (
-        Index("idx_jobs_updated_at", "updated_at"),
-    )
+    __table_args__ = (Index("idx_jobs_updated_at", "updated_at"),)
 
 
 class Counter(Base):
     """simple named counters (e.g. cli copy tracking)"""
+
     __tablename__ = "counters"
 
     name = Column(String, primary_key=True)
@@ -78,7 +83,7 @@ class Counter(Base):
 
 class GraphNode(Base):
     __tablename__ = "graph_nodes"
-    
+
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     project_id = Column(UUID(as_uuid=True), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
     concept_id = Column(String, nullable=False)
@@ -91,6 +96,4 @@ class GraphNode(Base):
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
     # one row per concept; re-ingest updates it in place so notes survive
-    __table_args__ = (
-        UniqueConstraint("project_id", "concept_id", name="uq_graph_nodes_project_concept"),
-    )
+    __table_args__ = (UniqueConstraint("project_id", "concept_id", name="uq_graph_nodes_project_concept"),)

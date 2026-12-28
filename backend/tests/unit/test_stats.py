@@ -1,4 +1,5 @@
 import asyncio
+import itertools
 import re
 from datetime import date, timedelta
 
@@ -40,7 +41,7 @@ class TestNpmDateRanges:
         ranges = npm_date_ranges(start, end)
         assert ranges[0][0] == start
         assert ranges[-1][1] == end
-        for (_, prev_end), (next_start, _) in zip(ranges, ranges[1:]):
+        for (_, prev_end), (next_start, _) in itertools.pairwise(ranges):
             assert next_start == prev_end + timedelta(days=1)
 
     def test_single_day(self):

@@ -12,7 +12,8 @@ const INDENT = '   ';
 let isRailOpen = false;
 
 /** what goes before each line under a symbol: the rail's bar, or blank space when no rail is open */
-export const gutter = (color: (text: string) => string = chalk.dim): string => (isRailOpen ? `${color(S_BAR)}  ` : INDENT);
+export const gutter = (color: (text: string) => string = chalk.dim): string =>
+  isRailOpen ? `${color(S_BAR)}  ` : INDENT;
 
 export const railOnly = (...lines: string[]): string[] => (isRailOpen ? lines : []);
 
@@ -64,6 +65,8 @@ export const warn = (text: string): void => console.error(layOut(chalk.yellow(S_
 export function endWith(outcome: 'failed' | 'stopped', text: string): void {
   const color = outcome === 'failed' ? chalk.red : chalk.yellow;
   const symbol = outcome === 'failed' ? S_ERROR : S_WARN;
-  console.error(isRailOpen ? layOut(chalk.dim(S_BAR_END), color(sentence(text)), true) : layOut(color(symbol), sentence(text)));
+  console.error(
+    isRailOpen ? layOut(chalk.dim(S_BAR_END), color(sentence(text)), true) : layOut(color(symbol), sentence(text)),
+  );
   isRailOpen = false;
 }

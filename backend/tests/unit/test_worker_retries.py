@@ -1,4 +1,5 @@
 """cloud tasks retries any non-2xx, so the worker must 500 only when a retry can help."""
+
 import asyncio
 
 import httpx
@@ -59,7 +60,7 @@ TRANSIENT = {
     "httpx read timeout": httpx.ReadTimeout("slow", request=REQUEST),
     "gemini dropped connection": httpx2.RemoteProtocolError("server disconnected"),
     "gemini read timeout": httpx2.ReadTimeout("slow"),
-    "asyncio timeout": asyncio.TimeoutError(),
+    "asyncio timeout": TimeoutError(),
     "retried timeout": wrapped_in_tenacity(openai.APITimeoutError(request=REQUEST)),
     "wrapped 502": wrapped_in_plain_exception(status_error(openai.InternalServerError, 502)),
 }
@@ -179,9 +180,7 @@ class TestIngest:
 
     def test_processor_error_not_overwritten(self, client, jobs, monkeypatch):
         jobs.jobs["j1"].update(status="failed", result={"error": "specific reason"})
-        monkeypatch.setattr(
-            ingestion_processor, "IngestionProcessor", failing_processor(ValueError("boom"))
-        )
+        monkeypatch.setattr(ingestion_processor, "IngestionProcessor", failing_processor(ValueError("boom")))
         assert client.post("/worker", json=INGEST).status_code == 200
         assert jobs.jobs["j1"]["result"] == {"error": "specific reason"}
 
@@ -308,6 +307,6 @@ class TestIngestStatusDuringRetry:
 
     def test_permanent_fails_even_with_retry_coming(self, monkeypatch):
         processor = ingest_processor(monkeypatch, PERMANENT["openrouter 401 invalid key"], retry_pending=True)
-        with pytest.raises(Exception):
+        with pytest.raises(openai.AuthenticationError):
             asyncio.run(processor.process())
         assert processor.jobs.jobs["j1"]["status"] == "failed"

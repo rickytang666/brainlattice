@@ -61,7 +61,9 @@ export async function runShell(program: Command, updateNotice: Promise<string | 
   };
   applyConfig(program);
 
-  console.log(`${chalk.bold('BrainLattice')} ${chalk.dim(`${program.version()}  type "help" for commands, "exit" to quit`)}`);
+  console.log(
+    `${chalk.bold('BrainLattice')} ${chalk.dim(`${program.version()}  type "help" for commands, "exit" to quit`)}`,
+  );
   const hint = setupHint();
   if (hint) warn(hint);
   console.log();
@@ -95,7 +97,6 @@ export async function runShell(program: Command, updateNotice: Promise<string | 
 
       // commander expects node and script as prefix
       await program.parseAsync(['node', 'brainlattice', ...toCommand(trimmed)]);
-
     } catch (err: any) {
       // commands handle ctrl+c in their own prompts, so this one came from the shell's
       if (isPromptCancelled(err)) {

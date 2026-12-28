@@ -2,7 +2,6 @@ import asyncio
 import heapq
 import itertools
 from contextlib import asynccontextmanager
-from typing import List, Tuple
 
 
 class AdaptiveSlots:
@@ -15,7 +14,7 @@ class AdaptiveSlots:
         self.cuts = 0
         self._active = 0
         self._successes = 0
-        self._waiting: List[Tuple[int, int, asyncio.Future]] = []
+        self._waiting: list[tuple[int, int, asyncio.Future]] = []
         self._arrivals = itertools.count()
 
     @asynccontextmanager

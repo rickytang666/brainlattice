@@ -1,10 +1,11 @@
-import sys
 import os
+import sys
 import uuid
 
 sys.path.append(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
-from db.models import Project, File, Chunk, GraphNode
+from db.models import Chunk, File, GraphNode, Project
+
 
 # basic model validation (no DB; pgvector/JSONB not exercised)
 def test_project_model():
@@ -12,10 +13,12 @@ def test_project_model():
     assert p.title == "Test Project"
     assert p.status == "processing"
 
+
 def test_file_model():
     f = File(filename="test.pdf", s3_path="pdfs/test.pdf")
     assert f.filename == "test.pdf"
     assert f.s3_path == "pdfs/test.pdf"
+
 
 def test_chunk_model():
     c = Chunk(content="chunk content")

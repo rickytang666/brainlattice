@@ -15,6 +15,7 @@ logger = logging.getLogger(__name__)
 # far longer than any comment banner, so a marked heading can't be confused with a line of code
 HEADING_MARK = "#" * 100
 
+
 def heading_marker(doc):
     """classify headings as the converter does by default, but mark each one"""
     headers = pymupdf4llm.IdentifyHeaders(doc)
@@ -24,6 +25,7 @@ def heading_marker(doc):
         return HEADING_MARK + header if header else ""
 
     return prefix
+
 
 def lift_headings_out_of_code(marked: str) -> str:
     """end a code block before a heading: the converter writes one that follows code inside the block"""
@@ -49,20 +51,22 @@ def lift_headings_out_of_code(marked: str) -> str:
             lines.append(line)
     return "\n".join(lines)
 
+
 def clean_markdown(text: str) -> str:
     # a word split over two lines
-    text = re.sub(r'(\w+)-\n(\w+)', r'\1\2', text)
-    
-    text = re.sub(r' +', ' ', text)
-    
-    text = re.sub(r'\n{3,}', '\n\n', text)
-    
-    text = text.replace('• ', '- ')
-    
+    text = re.sub(r"(\w+)-\n(\w+)", r"\1\2", text)
+
+    text = re.sub(r" +", " ", text)
+
+    text = re.sub(r"\n{3,}", "\n\n", text)
+
+    text = text.replace("• ", "- ")
+
     # left where the pdf's text couldn't be decoded
-    text = text.replace('\ufffd', '')
-    
+    text = text.replace("\ufffd", "")
+
     return text.strip()
+
 
 def extract_text_from_pdf(pdf_content: bytes) -> str:
     pdf_file = io.BytesIO(pdf_content)
@@ -74,6 +78,7 @@ def extract_text_from_pdf(pdf_content: bytes) -> str:
     except (RuntimeError, fitz.mupdf.FzErrorBase) as e:
         raise UserFacingError(UNREADABLE_PDF_MESSAGE) from e
     return clean_markdown(lift_headings_out_of_code(md_text))
+
 
 class PDFService:
     def extract_content(self, pdf: bytes) -> str:

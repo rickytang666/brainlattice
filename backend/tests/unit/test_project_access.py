@@ -1,4 +1,5 @@
 """every route that takes a project id answers 404 for a project that belongs to someone else."""
+
 import asyncio
 import inspect
 import os
@@ -57,7 +58,9 @@ def test_another_users_project_is_not_found(db, route, args, message):
     db.commit()
 
     with pytest.raises(HTTPException) as refused:
-        reply = route(project_id=str(project.id), db=db, context=UserContext(user_id=STRANGER, is_anonymous=False), **args)
+        reply = route(
+            project_id=str(project.id), db=db, context=UserContext(user_id=STRANGER, is_anonymous=False), **args
+        )
         if inspect.isawaitable(reply):
             asyncio.run(reply)
 

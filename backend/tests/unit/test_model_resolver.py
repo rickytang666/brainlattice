@@ -1,4 +1,5 @@
 """model ids are `provider:model` strings in one module, and every llm service gets its model from them."""
+
 import asyncio
 import json
 
@@ -6,8 +7,8 @@ import httpx2
 import pytest
 from pydantic_ai.exceptions import ModelHTTPError, UnexpectedModelBehavior
 from pydantic_ai.messages import ModelResponse, TextPart
-from pydantic_ai.models.function import FunctionModel
 from pydantic_ai.models.anthropic import AnthropicModel
+from pydantic_ai.models.function import FunctionModel
 from pydantic_ai.models.google import GoogleModel
 from pydantic_ai.models.openai import OpenAIChatModel, OpenAIResponsesModel
 from pydantic_ai.models.openrouter import OpenRouterModel
@@ -70,7 +71,9 @@ def test_unsupported_provider_is_rejected(model_id):
         ("openrouter", "openrouter", "meta/muse-ember-1.1"),
     ],
 )
-@pytest.mark.parametrize("service", [SeedExtractor, ChunkExtractor, ConceptValidator, OrphanLinkService, NodeNoteService])
+@pytest.mark.parametrize(
+    "service", [SeedExtractor, ChunkExtractor, ConceptValidator, OrphanLinkService, NodeNoteService]
+)
 def test_every_step_runs_on_the_callers_provider_and_key(service, provider, system, name):
     built = service(LLMKey(provider, "user-key"))
     agent = built.agent if service is NodeNoteService else built._agent
@@ -91,7 +94,10 @@ def sent_body(monkeypatch, llm):
         return httpx2.Response(400, json={"error": {"message": "stop here"}})
 
     classes = {
-        "anthropic": AnthropicProvider, "google": GoogleProvider, "openai": OpenAIProvider, "openrouter": OpenRouterProvider,
+        "anthropic": AnthropicProvider,
+        "google": GoogleProvider,
+        "openai": OpenAIProvider,
+        "openrouter": OpenRouterProvider,
     }
     client = httpx2.AsyncClient(transport=httpx2.MockTransport(handle), timeout=60)
     monkeypatch.setattr(model_resolver, "_provider", lambda name, key: classes[name](api_key=key, http_client=client))

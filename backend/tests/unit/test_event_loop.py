@@ -1,10 +1,9 @@
 """jobs share the event loop with web requests, so their slow steps must run off it."""
+
 import asyncio
 import time
 
 import pytest
-
-from services import ingestion_processor, task_runner
 from test_ingest_retry_chunks import (
     FakeBuilder,
     FakeConnector,
@@ -13,6 +12,8 @@ from test_ingest_retry_chunks import (
     FakeStorage,
     pipeline,  # noqa: F401  a fixture
 )
+
+from services import ingestion_processor, task_runner
 
 SLOW_SECONDS = 0.3
 

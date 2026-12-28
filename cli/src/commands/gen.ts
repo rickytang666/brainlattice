@@ -10,7 +10,15 @@ import { explainStop, reportError, stoppable } from '../utils/terminal.js';
 import { uploadPdf } from '../utils/transfer.js';
 import { formatElapsed, step } from '../utils/spinner.js';
 import { closeRail, done, midSentence, openRail } from '../utils/ui.js';
-import { baseName, chooseVault, confirmReplace, displayPath, exportVault, resumeCommand, type VaultTarget } from '../utils/vault.js';
+import {
+  baseName,
+  chooseVault,
+  confirmReplace,
+  displayPath,
+  exportVault,
+  resumeCommand,
+  type VaultTarget,
+} from '../utils/vault.js';
 
 const STOPPED_EARLY = 'Stopped before processing started. Nothing is running.';
 const ABANDON_TIMEOUT_MS = 5000;
@@ -50,17 +58,26 @@ export const genCommand = new Command('gen')
   });
 
 /** without a vault, saves only graph.json in the current folder */
-async function generate(api: ApiClient, pdfPath: string, vault: VaultTarget | null, signal: AbortSignal): Promise<void> {
+async function generate(
+  api: ApiClient,
+  pdfPath: string,
+  vault: VaultTarget | null,
+  signal: AbortSignal,
+): Promise<void> {
   const startedAt = performance.now();
   const filename = path.basename(pdfPath);
 
-  const { projectId, jobId } = await step('Uploading the PDF', 'Uploaded the PDF', () => upload(api, pdfPath, filename, signal));
+  const { projectId, jobId } = await step('Uploading the PDF', 'Uploaded the PDF', () =>
+    upload(api, pdfPath, filename, signal),
+  );
 
   const nextStep = vault
     ? `When \`brainlattice list\` shows it as complete, run ${resumeCommand(projectId, vault)} to get the vault.`
     : GRAPH_NEXT_STEP;
-  const result = await explainStop(signal, `Stopped waiting, but the server is still processing the PDF. ${nextStep}`, () =>
-    waitForExtraction(api, jobId, signal),
+  const result = await explainStop(
+    signal,
+    `Stopped waiting, but the server is still processing the PDF. ${nextStep}`,
+    () => waitForExtraction(api, jobId, signal),
   );
   done(describeGraph(result));
 
@@ -76,9 +93,16 @@ async function generate(api: ApiClient, pdfPath: string, vault: VaultTarget | nu
   closeRail(`Graph ready in ${formatElapsed(startedAt)}`, displayPath(outPath));
 }
 
-async function upload(api: ApiClient, pdfPath: string, filename: string, signal: AbortSignal): Promise<{ projectId: string; jobId: string }> {
+async function upload(
+  api: ApiClient,
+  pdfPath: string,
+  filename: string,
+  signal: AbortSignal,
+): Promise<{ projectId: string; jobId: string }> {
   const pdf = fs.readFileSync(pdfPath);
-  const slot = await explainStop(signal, STOPPED_EARLY, () => api.postWithLLMKey('ingest/request-upload', { filename }));
+  const slot = await explainStop(signal, STOPPED_EARLY, () =>
+    api.postWithLLMKey('ingest/request-upload', { filename }),
+  );
   const projectId: string = slot.project_id;
   try {
     await explainStop(signal, STOPPED_EARLY, () => uploadPdf(slot.upload_url, pdf, signal));
@@ -103,7 +127,8 @@ async function waitForExtraction(api: ApiClient, jobId: string, signal: AbortSig
       while (job.progress < doneAt) {
         await sleep(POLL_INTERVAL_MS, signal);
         job = await api.get(`ingest/status/${jobId}`);
-        if (job.status === 'failed') throw new Error(`the PDF could not be processed: ${job.result?.error || 'unknown error'}`);
+        if (job.status === 'failed')
+          throw new Error(`the PDF could not be processed: ${job.result?.error || 'unknown error'}`);
         if (job.status === 'completed') job.progress = COMPLETE;
         const message = job.metadata?.message;
         relabel(message ? `${active}, ${midSentence(message)}` : active);

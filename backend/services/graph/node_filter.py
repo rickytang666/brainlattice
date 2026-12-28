@@ -1,6 +1,5 @@
-import re
 import logging
-from typing import Set
+import re
 
 from schemas.graph import GraphData, GraphNode
 
@@ -13,7 +12,7 @@ DATE_PATTERN = re.compile(
 )
 
 
-def get_date_like_ids(graph_data: GraphData) -> Set[str]:
+def get_date_like_ids(graph_data: GraphData) -> set[str]:
     invalid = set()
     for node in graph_data.nodes:
         if DATE_PATTERN.match(node.id.strip()):
@@ -21,7 +20,7 @@ def get_date_like_ids(graph_data: GraphData) -> Set[str]:
     return invalid
 
 
-def filter_invalid_nodes(graph_data: GraphData, invalid_ids: Set[str]) -> GraphData:
+def filter_invalid_nodes(graph_data: GraphData, invalid_ids: set[str]) -> GraphData:
     """drops these nodes and every link to them, ignoring casing, and leaves `graph_data` unchanged"""
     if not invalid_ids:
         return graph_data

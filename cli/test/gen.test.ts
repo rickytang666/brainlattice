@@ -19,25 +19,41 @@ const extracted = {
 };
 const exported = { status: 'complete', progress: 100, message: 'vault assembly complete.' };
 
-function startBackend(replies: { projects?: unknown[]; slot?: Reply; upload?: Reply; abandon?: Reply; job?: Reply[]; export?: Reply[] } = {}, onRequest?: (route: string) => void) {
-  return startApi((baseUrl) => ({
-    'GET /api/projects/list': { body: replies.projects ?? [] },
-    'POST /api/ingest/request-upload': replies.slot ?? {
-      body: { upload_url: `${baseUrl}/storage/upload`, s3_key: 'key', project_id: 'p1' },
-    },
-    'PUT /storage/upload': replies.upload ?? { body: '' },
-    'POST /api/ingest/finalize-upload': { body: { job_id: 'j1' } },
-    'POST /api/ingest/abandon-upload': replies.abandon ?? { body: { success: true } },
-    'GET /api/ingest/status/j1': replies.job ?? [
-      { body: { status: 'processing', progress: 20, metadata: {}, result: null } },
-      { body: extracted },
-    ],
-    'GET /api/project/p1/graph': { body: { nodes: [{ id: 'a' }] } },
-    'POST /api/project/p1/export/obsidian': { body: { success: true, already_running: false } },
-    'GET /api/project/p1/export/status': replies.export ?? [{ body: { status: 'pending', progress: 0 } }, { body: exported }],
-    'GET /api/project/p1/export/download': { body: { download_url: `${baseUrl}/storage/vault.zip` } },
-    'GET /storage/vault.zip': { body: zipSync({ 'Note.md': strToU8('hello') }) },
-  }), onRequest);
+function startBackend(
+  replies: {
+    projects?: unknown[];
+    slot?: Reply;
+    upload?: Reply;
+    abandon?: Reply;
+    job?: Reply[];
+    export?: Reply[];
+  } = {},
+  onRequest?: (route: string) => void,
+) {
+  return startApi(
+    (baseUrl) => ({
+      'GET /api/projects/list': { body: replies.projects ?? [] },
+      'POST /api/ingest/request-upload': replies.slot ?? {
+        body: { upload_url: `${baseUrl}/storage/upload`, s3_key: 'key', project_id: 'p1' },
+      },
+      'PUT /storage/upload': replies.upload ?? { body: '' },
+      'POST /api/ingest/finalize-upload': { body: { job_id: 'j1' } },
+      'POST /api/ingest/abandon-upload': replies.abandon ?? { body: { success: true } },
+      'GET /api/ingest/status/j1': replies.job ?? [
+        { body: { status: 'processing', progress: 20, metadata: {}, result: null } },
+        { body: extracted },
+      ],
+      'GET /api/project/p1/graph': { body: { nodes: [{ id: 'a' }] } },
+      'POST /api/project/p1/export/obsidian': { body: { success: true, already_running: false } },
+      'GET /api/project/p1/export/status': replies.export ?? [
+        { body: { status: 'pending', progress: 0 } },
+        { body: exported },
+      ],
+      'GET /api/project/p1/export/download': { body: { download_url: `${baseUrl}/storage/vault.zip` } },
+      'GET /storage/vault.zip': { body: zipSync({ 'Note.md': strToU8('hello') }) },
+    }),
+    onRequest,
+  );
 }
 
 async function genFrom(pdfPath: string, ...args: string[]) {
@@ -106,10 +122,22 @@ describe('gen', () => {
   });
 
   it.each([
-    ['a rejected key', { slot: { status: 400, body: { detail: 'anthropic rejected this api key.' } } }, 'Anthropic rejected this api key. (HTTP 400)'],
+    [
+      'a rejected key',
+      { slot: { status: 400, body: { detail: 'anthropic rejected this api key.' } } },
+      'Anthropic rejected this api key. (HTTP 400)',
+    ],
     ['a failed upload', { upload: { status: 403, body: '' } }, 'Could not upload the PDF (HTTP 403)'],
-    ['a failed extraction', { job: [{ body: { status: 'failed', metadata: {}, result: { error: 'no text in this pdf' } } }] }, 'The PDF could not be processed: no text in this pdf'],
-    ['a failed export', { export: [{ body: { status: 'failed', error: 'daily quota reached' } }] }, 'Vault export failed: daily quota reached'],
+    [
+      'a failed extraction',
+      { job: [{ body: { status: 'failed', metadata: {}, result: { error: 'no text in this pdf' } } }] },
+      'The PDF could not be processed: no text in this pdf',
+    ],
+    [
+      'a failed export',
+      { export: [{ body: { status: 'failed', error: 'daily quota reached' } }] },
+      'Vault export failed: daily quota reached',
+    ],
     ['an html error page', { slot: { status: 502, body: '<html>' } }, 'Request failed (HTTP 502)'],
   ])('shows the reason and exits 1 after %s', async (_name, replies, reason) => {
     await startBackend(replies);
@@ -162,19 +190,30 @@ describe('gen', () => {
   it.each([
     [
       'Reading the PDF',
-      { job: [
-        { body: { status: 'processing', progress: 20, metadata: { message: 'Retrying after a temporary error' }, result: null } },
-        { body: { status: 'failed', metadata: {}, result: { error: 'Timed out' } } },
-      ] },
+      {
+        job: [
+          {
+            body: {
+              status: 'processing',
+              progress: 20,
+              metadata: { message: 'Retrying after a temporary error' },
+              result: null,
+            },
+          },
+          { body: { status: 'failed', metadata: {}, result: { error: 'Timed out' } } },
+        ],
+      },
     ],
     [
       'Writing notes',
-      { export: [
-        { body: { status: 'generating', message: 'Retrying after a temporary error', retrying: true } },
-        { body: { status: 'failed', error: 'Timed out' } },
-      ] },
+      {
+        export: [
+          { body: { status: 'generating', message: 'Retrying after a temporary error', retrying: true } },
+          { body: { status: 'failed', error: 'Timed out' } },
+        ],
+      },
     ],
-  ])("adds the server's retry notice to \"%s\" in lowercase", async (label, replies) => {
+  ])('adds the server\'s retry notice to "%s" in lowercase', async (label, replies) => {
     await startBackend(replies);
     expect(await gen()).toContain(`${label}, retrying after a temporary error [`);
   });

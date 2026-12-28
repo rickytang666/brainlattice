@@ -5,7 +5,8 @@ export const CANCELLED_EXIT_CODE = 130;
 
 // requests that change something on the server are never cut off, so stopping can wait for one
 const SLOW_STOP_MS = 300;
-const SLOW_STOP_MESSAGE = 'Stopping once the server answers. Press Ctrl+C again to quit now, though it may still finish the request.';
+const SLOW_STOP_MESSAGE =
+  'Stopping once the server answers. Press Ctrl+C again to quit now, though it may still finish the request.';
 
 /** thrown when ctrl+c ends a command; the message tells the user what is still running */
 export class Stopped extends Error {}

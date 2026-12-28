@@ -1,6 +1,15 @@
 import { createInterface } from 'node:readline';
 import { isCancel, PasswordPrompt, type Prompt, SelectPrompt, settings, TextPrompt } from '@clack/core';
-import { limitOptions, S_BAR, S_BAR_END, S_ERROR, S_RADIO_ACTIVE, S_RADIO_INACTIVE, S_STEP_ACTIVE, S_STEP_SUBMIT } from '@clack/prompts';
+import {
+  limitOptions,
+  S_BAR,
+  S_BAR_END,
+  S_ERROR,
+  S_RADIO_ACTIVE,
+  S_RADIO_INACTIVE,
+  S_STEP_ACTIVE,
+  S_STEP_SUBMIT,
+} from '@clack/prompts';
 import chalk from 'chalk';
 import { cleanKey } from './llmKey.js';
 import { PromptCancelled } from './terminal.js';
@@ -25,7 +34,11 @@ async function ask<T>(prompt: Prompt<T>): Promise<T> {
 }
 
 /** clack draws the cursor in inverse text, which is invisible without color */
-function withCursor({ userInput, cursor, userInputWithCursor }: Pick<TextPrompt, 'userInput' | 'cursor' | 'userInputWithCursor'>): string {
+function withCursor({
+  userInput,
+  cursor,
+  userInputWithCursor,
+}: Pick<TextPrompt, 'userInput' | 'cursor' | 'userInputWithCursor'>): string {
   return chalk.level > 0 ? userInputWithCursor : `${userInput.slice(0, cursor)}█${userInput.slice(cursor)}`;
 }
 
@@ -34,7 +47,11 @@ function draw({ state }: Pick<Prompt<unknown>, 'state'>, message: string, body: 
   const lines = {
     submit: () => [...header(chalk.green(S_STEP_SUBMIT)), ...fit(answer).map((line) => gutter() + chalk.dim(line))],
     cancel: () => header(chalk.dim(S_ERROR)),
-    open: () => [...header(accent(S_STEP_ACTIVE)), ...body.map((line) => gutter(accent) + line), ...railOnly(accent(S_BAR_END))],
+    open: () => [
+      ...header(accent(S_STEP_ACTIVE)),
+      ...body.map((line) => gutter(accent) + line),
+      ...railOnly(accent(S_BAR_END)),
+    ],
   };
   return lines[state === 'submit' || state === 'cancel' ? state : 'open']().join('\n');
 }
@@ -71,9 +88,19 @@ export function choose<T>(message: string, choices: Choice<T>[], initialValue?: 
 
 /** clack's own yes or no prompt answers on a single key press, too easy to hit by accident */
 export const confirm = (message: string): Promise<boolean> =>
-  choose(message, [{ label: 'Yes', value: true }, { label: 'No', value: false }], false);
+  choose(
+    message,
+    [
+      { label: 'Yes', value: true },
+      { label: 'No', value: false },
+    ],
+    false,
+  );
 
-export function enterText(message: string, { example, current }: { example: string; current?: string }): Promise<string> {
+export function enterText(
+  message: string,
+  { example, current }: { example: string; current?: string },
+): Promise<string> {
   return ask<string>(
     new TextPrompt({
       defaultValue: current,
@@ -86,7 +113,10 @@ export function enterText(message: string, { example, current }: { example: stri
 }
 
 /** shows how many characters were entered, never the key itself */
-export function enterKey(message: string, { hint, emptyAnswer }: { hint: string; emptyAnswer: string }): Promise<string> {
+export function enterKey(
+  message: string,
+  { hint, emptyAnswer }: { hint: string; emptyAnswer: string },
+): Promise<string> {
   return ask<string>(
     new PasswordPrompt({
       render() {

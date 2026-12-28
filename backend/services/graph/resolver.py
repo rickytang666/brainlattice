@@ -1,9 +1,11 @@
-from typing import List, Dict
-import numpy as np
 from collections import Counter
+
+import numpy as np
 from sklearn.cluster import AgglomerativeClustering
+
 from schemas.graph import GraphNode
 from services.embedding_service import EmbeddingService
+
 
 class EntityResolver:
     """merges near-synonyms by clustering their embeddings, without an llm"""
@@ -12,12 +14,12 @@ class EntityResolver:
         self.embedder = embedder
         self.threshold = clustering_threshold
 
-    def get_id_map(self, raw_nodes: List[GraphNode]) -> Dict[str, str]:
+    def get_id_map(self, raw_nodes: list[GraphNode]) -> dict[str, str]:
         """maps each id to the most used id among its near-synonyms"""
         if not raw_nodes:
             return {}
 
-        unique_ids = list(set(n.id for n in raw_nodes))
+        unique_ids = list({n.id for n in raw_nodes})
         if len(unique_ids) < 2:
             return {node_id: node_id for node_id in unique_ids}
 
@@ -29,14 +31,11 @@ class EntityResolver:
 
         dist_threshold = np.sqrt(2 * (1 - self.threshold))
         clustering = AgglomerativeClustering(
-            n_clusters=None,
-            distance_threshold=dist_threshold,
-            metric="euclidean",
-            linkage="average"
+            n_clusters=None, distance_threshold=dist_threshold, metric="euclidean", linkage="average"
         )
         labels = clustering.fit_predict(X_norm)
 
-        clusters: Dict[int, List[str]] = {}
+        clusters: dict[int, list[str]] = {}
         for node_id, label in zip(unique_ids, labels):
             clusters.setdefault(label, []).append(node_id)
 

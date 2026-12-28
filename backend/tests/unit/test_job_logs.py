@@ -1,4 +1,5 @@
 """a failed job must be findable in cloud logging: ids on every line, and one error entry with the traceback."""
+
 import asyncio
 import io
 import json
@@ -10,12 +11,7 @@ import time
 
 import openai
 import pytest
-
-from core.logger import CloudJsonFormatter, ColorFormatter
 from export_harness import client_error, harness, timeout  # noqa: F401 (harness is a fixture)
-from routers import worker
-from services import export_hold, export_processor, ingestion_processor, task_orchestrator
-from services.export_processor import ExportProcessor
 from test_worker_retries import (  # noqa: F401 (client and jobs are fixtures)
     EXPORT,
     FIRST_ATTEMPT,
@@ -26,6 +22,11 @@ from test_worker_retries import (  # noqa: F401 (client and jobs are fixtures)
     jobs,
     status_error,
 )
+
+from core.logger import CloudJsonFormatter, ColorFormatter
+from routers import worker
+from services import export_hold, export_processor, ingestion_processor, task_orchestrator
+from services.export_processor import ExportProcessor
 
 INGEST_WITH_PROJECT = {**INGEST, "project_id": "p1"}
 
@@ -172,7 +173,6 @@ class TestJobFailed:
         # error reporting would email about this one
         assert "stack_trace" not in entry
 
-
     @pytest.mark.parametrize("header,failures", [(FIRST_ATTEMPT, 0), (LAST_ATTEMPT, 1)])
     def test_an_export_that_cannot_queue_its_next_step(self, client, monkeypatch, harness, entries, header, failures):
         enqueue_next_step = ExportProcessor._enqueue_next_step
@@ -199,7 +199,9 @@ class TestTaskFields:
 
         lines = ours(entries())
         assert sum("generated note" in e["message"] for e in lines) == 12
-        assert {(e.get("project_id"), e.get("action"), e.get("retry_count")) for e in lines} == {("p1", "prepare_export", 0)}
+        assert {(e.get("project_id"), e.get("action"), e.get("retry_count")) for e in lines} == {
+            ("p1", "prepare_export", 0)
+        }
 
     def test_two_jobs_at_once_keep_their_own_ids(self, monkeypatch, entries):
         class Slow:

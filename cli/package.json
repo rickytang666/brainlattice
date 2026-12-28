@@ -14,6 +14,8 @@
     "build": "tsup",
     "dev": "tsup --watch",
     "lint": "biome lint --error-on-warnings",
+    "format": "biome format --write",
+    "format:check": "biome format",
     "typecheck": "tsc --noEmit -p . && tsc --noEmit -p test",
     "test": "vitest run",
     "prepublishOnly": "npm run typecheck && npm test && npm run build"

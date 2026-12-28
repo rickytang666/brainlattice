@@ -5,7 +5,17 @@ import net from 'node:net';
 import open from 'open';
 import ora from 'ora';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
-import { captureOutput, configPath, damageConfig, KEY, readConfig, run, startApi, USER_ID, writeConfig } from './helpers.js';
+import {
+  captureOutput,
+  configPath,
+  damageConfig,
+  KEY,
+  readConfig,
+  run,
+  startApi,
+  USER_ID,
+  writeConfig,
+} from './helpers.js';
 
 vi.mock('open', () => ({ default: vi.fn() }));
 vi.mock('ora', { spy: true });
@@ -118,7 +128,9 @@ describe('login', () => {
       writeConfig(KEY);
       const api = await startApi({ [TRANSFER]: { body: { transferred_count: 2, success: true } } });
       expect(await login()).toContain('Moved 2 projects');
-      expect((vi.mocked(ora).mock.lastCall![0] as { suffixText: () => string }).suffixText()).toBe('Moving your projects to your account');
+      expect((vi.mocked(ora).mock.lastCall![0] as { suffixText: () => string }).suffixText()).toBe(
+        'Moving your projects to your account',
+      );
       expect(JSON.parse(api.requests[0].body.toString())).toEqual({ source_id: USER_ID, target_id: 'user_1' });
       expect(api.requests[0].headers.authorization).toBe('Bearer t');
       expect(api.sentWithKey()).toEqual([]);
@@ -127,7 +139,9 @@ describe('login', () => {
 
     it('are kept for the next login when moving them fails', async () => {
       writeConfig({});
-      const api = await startApi({ [TRANSFER]: [{ status: 503, body: { detail: 'down' } }, { body: { transferred_count: 1, success: true } }] });
+      const api = await startApi({
+        [TRANSFER]: [{ status: 503, body: { detail: 'down' } }, { body: { transferred_count: 1, success: true } }],
+      });
       expect(await login()).toContain('Could not move the projects');
       expect(readConfig()).toMatchObject({ user_id: 'user_1', signed_out_id: USER_ID });
 

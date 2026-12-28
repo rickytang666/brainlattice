@@ -16,7 +16,12 @@ export function ProviderSelect({ value, onChange, labelId }: ProviderSelectProps
   const [activeIndex, setActiveIndex] = useState(0);
 
   const open = () => {
-    setActiveIndex(Math.max(0, PROVIDERS.findIndex((p) => p.id === value)));
+    setActiveIndex(
+      Math.max(
+        0,
+        PROVIDERS.findIndex((p) => p.id === value),
+      ),
+    );
     setIsOpen(true);
   };
 
@@ -74,7 +79,10 @@ export function ProviderSelect({ value, onChange, labelId }: ProviderSelectProps
         ) : (
           <span className="text-muted-foreground">Choose a provider</span>
         )}
-        <IconChevronDown className={`w-4 h-4 ml-auto text-muted-foreground ${isOpen ? "rotate-180" : ""}`} stroke={1.75} />
+        <IconChevronDown
+          className={`w-4 h-4 ml-auto text-muted-foreground ${isOpen ? "rotate-180" : ""}`}
+          stroke={1.75}
+        />
       </button>
       {isOpen && (
         <ul

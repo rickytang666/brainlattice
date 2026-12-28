@@ -1,4 +1,5 @@
 """the one-off re-embed pages through stale chunks, committing each page, and tags them with the model."""
+
 import uuid
 
 from db import models

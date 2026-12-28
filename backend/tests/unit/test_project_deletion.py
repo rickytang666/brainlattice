@@ -1,4 +1,5 @@
 """deleting a project removes its pdf, its vault zip and its job records, or leaves it whole to delete again."""
+
 import asyncio
 import os
 import time
@@ -76,12 +77,14 @@ def add_project(db, storage, file_key=None, job_key=None, metadata=None, status=
     if file_key:
         db.add(models.File(project_id=project.id, filename="bio.pdf", s3_path=file_key))
     if job_key:
-        db.add(models.Job(
-            id=str(uuid.uuid4()),
-            job_type="ingest_pdf",
-            status=job_status,
-            job_metadata={"project_id": str(project.id), "s3_key": job_key},
-        ))
+        db.add(
+            models.Job(
+                id=str(uuid.uuid4()),
+                job_type="ingest_pdf",
+                status=job_status,
+                job_metadata={"project_id": str(project.id), "s3_key": job_key},
+            )
+        )
     db.commit()
     storage.keys |= {f"exports/{project.id}.zip", *filter(None, (file_key, job_key, (metadata or {}).get("s3_key")))}
     return str(project.id)

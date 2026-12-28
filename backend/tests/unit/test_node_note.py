@@ -1,15 +1,18 @@
 """the single-node note endpoint retrieves rag context for that concept before generating."""
+
 import asyncio
 import time
 from types import SimpleNamespace
+from typing import ClassVar
+
+from fake_db import FakeQuery
+from test_event_loop import SLOW_SECONDS, longest_stall
 
 from core.dependencies import UserContext
 from core.llm_key import LLMKey
 from db import models
-from fake_db import FakeQuery
 from routers import project
 from services.llm import note_service
-from test_event_loop import SLOW_SECONDS, longest_stall
 
 PROJECT_ID = "11111111-1111-1111-1111-111111111111"
 
@@ -34,7 +37,7 @@ class FakeDb:
 
 
 class FakeNoteService:
-    calls = []
+    calls: ClassVar[list] = []
 
     def __init__(self, llm):
         FakeNoteService.calls.append(("init", llm))

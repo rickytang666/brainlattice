@@ -1,5 +1,6 @@
 """a per-minute 429 pauses the export and costs no attempts; a spent daily quota stops it at once.
 each provider's error body is what tells the two apart."""
+
 import asyncio
 import time
 
@@ -8,6 +9,7 @@ import httpx
 import httpx2
 import openai
 import pytest
+from export_harness import export_meta, harness, run_until_done, timeout  # noqa: F401 (harness is a fixture)
 from google.genai import errors as genai_errors
 from pydantic_ai import Agent
 from pydantic_ai.exceptions import ModelHTTPError
@@ -25,7 +27,6 @@ from core.errors import (
     rate_limit,
     to_http_error,
 )
-from export_harness import export_meta, harness, run_until_done, timeout  # noqa: F401 (harness is a fixture)
 from services import export_processor
 from services.export_processor import MAX_NOTE_ATTEMPTS
 from services.llm.note_service import NodeNoteService
@@ -72,7 +73,9 @@ def openai_429(message, code="rate_limit_exceeded", type_="requests", headers=No
 def openrouter_429(message, reset_ms=None):
     body = {"code": 429, "message": message}
     if reset_ms is not None:
-        body["metadata"] = {"headers": {"X-RateLimit-Limit": "20", "X-RateLimit-Remaining": "0", "X-RateLimit-Reset": str(reset_ms)}}
+        body["metadata"] = {
+            "headers": {"X-RateLimit-Limit": "20", "X-RateLimit-Remaining": "0", "X-RateLimit-Reset": str(reset_ms)}
+        }
     return openai.RateLimitError(message, response=httpx.Response(429, request=OPENROUTER_REQUEST), body=body)
 
 
@@ -95,7 +98,9 @@ def google_agent(http):
 
 def openrouter_agent(http):
     # the sdk's own 429 retries would sleep through the test
-    client = openai.AsyncOpenAI(base_url="https://openrouter.ai/api/v1", api_key="k", http_client=http(httpx), max_retries=0)
+    client = openai.AsyncOpenAI(
+        base_url="https://openrouter.ai/api/v1", api_key="k", http_client=http(httpx), max_retries=0
+    )
     return Agent(OpenRouterModel("test/model", provider=OpenRouterProvider(openai_client=client)))
 
 
@@ -125,7 +130,12 @@ class TestClassification:
         "error,retry_after",
         [
             (gemini_429(retry_delay="12s"), 12.0),
-            (openai_429("Rate limit reached on requests per min (RPM): Limit 3.", headers={"retry-after-ms": "1500"}), 1.5),
+            (
+                openai_429(
+                    "Rate limit reached on requests per min (RPM): Limit 3.", headers={"retry-after-ms": "1500"}
+                ),
+                1.5,
+            ),
             (openai_429("Rate limit reached on requests per min (RPM): Limit 3.", headers={"retry-after": "7"}), 7.0),
             (openai_429("Rate limit reached on tokens per min (TPM). Please try again in 1m20.5s."), 80.5),
             (openai_429("Rate limit reached on tokens per min (TPM). Please try again in 350ms."), 0.35),
@@ -146,9 +156,20 @@ class TestClassification:
         "error,message",
         [
             (gemini_daily_429(), DAILY_QUOTA_MESSAGE),
-            (openai_429("Rate limit reached for gpt-4o-mini on requests per day (RPD): Limit 200, Used 200."), DAILY_QUOTA_MESSAGE),
-            (openai_429("You exceeded your current quota.", code="insufficient_quota", type_="insufficient_quota"), NO_QUOTA_MESSAGE),
-            (openrouter_429("Rate limit exceeded: free-models-per-day. Add 10 credits to unlock 1000 free model requests per day"), DAILY_QUOTA_MESSAGE),
+            (
+                openai_429("Rate limit reached for gpt-4o-mini on requests per day (RPD): Limit 200, Used 200."),
+                DAILY_QUOTA_MESSAGE,
+            ),
+            (
+                openai_429("You exceeded your current quota.", code="insufficient_quota", type_="insufficient_quota"),
+                NO_QUOTA_MESSAGE,
+            ),
+            (
+                openrouter_429(
+                    "Rate limit exceeded: free-models-per-day. Add 10 credits to unlock 1000 free model requests per day"
+                ),
+                DAILY_QUOTA_MESSAGE,
+            ),
         ],
     )
     def test_spent_quota_is_permanent_with_a_user_message(self, error, message):
@@ -180,7 +201,13 @@ class TestThroughPydanticAI:
         "make_agent,status,body,headers,retry_after",
         [
             (google_agent, 429, gemini_body(gemini_429(retry_delay="12s")), {}, 12.0),
-            (openrouter_agent, 429, {"error": {"code": 429, "message": "Rate limit exceeded: free-models-per-min."}}, {"retry-after": "7"}, 7.0),
+            (
+                openrouter_agent,
+                429,
+                {"error": {"code": 429, "message": "Rate limit exceeded: free-models-per-min."}},
+                {"retry-after": "7"},
+                7.0,
+            ),
         ],
     )
     def test_per_minute_429_waits_and_stays_transient(self, make_agent, status, body, headers, retry_after):
@@ -225,7 +252,13 @@ class TestThroughPydanticAI:
     def test_anthropic_429_reads_its_retry_after_header(self):
         request = httpx.Request("POST", "https://api.anthropic.com/v1/messages")
         response = httpx.Response(429, headers={"retry-after": "5"}, request=request)
-        body = {"type": "error", "error": {"type": "rate_limit_error", "message": "Number of requests has exceeded your per-minute rate limit"}}
+        body = {
+            "type": "error",
+            "error": {
+                "type": "rate_limit_error",
+                "message": "Number of requests has exceeded your per-minute rate limit",
+            },
+        }
         error = anthropic.RateLimitError("rate limited", response=response, body=body)
         assert rate_limit(error) == RateLimit(exhausted=False, retry_after=5.0)
         assert is_transient(error)
@@ -247,7 +280,7 @@ class TestNoteServiceRetries:
 class TestExportBackoff:
     def test_per_minute_limit_pauses_the_round_without_using_attempts(self, harness):
         concepts = [f"concept {i:02d}" for i in range(6)]
-        processor, project, nodes, *_ = harness(
+        processor, project, _nodes, *_ = harness(
             concepts, {"concept 00": [lambda: gemini_429(retry_delay="0.2s")]}, delay=0.01
         )
 
@@ -303,7 +336,7 @@ class TestExportBackoff:
         monkeypatch.setattr(export_processor, "NOTE_CONCURRENCY", 1)
         monkeypatch.setattr(export_processor, "NOTE_TIME_BUDGET_SECONDS", 0.05)
         concepts = ["a", "b"]
-        processor, project, nodes, _, enqueued = harness(concepts, {"b": [lambda: gemini_429(retry_delay="0.1s")]})
+        processor, project, _nodes, _, enqueued = harness(concepts, {"b": [lambda: gemini_429(retry_delay="0.1s")]})
 
         first = asyncio.run(processor.process())
 
@@ -330,7 +363,7 @@ class TestDailyQuota:
     def test_spent_quota_stops_the_export_with_no_more_calls(self, harness, monkeypatch, make_error):
         monkeypatch.setattr(export_processor, "NOTE_CONCURRENCY", 2)
         concepts = [f"concept {i:02d}" for i in range(20)]
-        processor, project, nodes, storage, enqueued = harness(concepts, {"concept 01": make_error}, delay=0.01)
+        processor, project, _nodes, storage, enqueued = harness(concepts, {"concept 01": make_error}, delay=0.01)
 
         result = run_until_done(processor)
 
@@ -350,7 +383,7 @@ class TestDailyQuota:
 
     def test_spent_quota_wakes_notes_waiting_out_a_pause(self, harness):
         concepts = ["a", "b"]
-        processor, project, *_ = harness(
+        processor, _project, *_ = harness(
             concepts,
             {"a": [lambda: gemini_429(retry_delay="30s")], "b": gemini_daily_429},
             delay=0.01,

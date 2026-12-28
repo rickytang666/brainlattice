@@ -1,14 +1,16 @@
+import logging
 import uuid
-from typing import Any, Dict, List
+from typing import Any
 
 from sqlalchemy import func
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
+
 from db import models
 from schemas.graph import GraphData
-import logging
 
 logger = logging.getLogger(__name__)
+
 
 class GraphPersistenceService:
     def __init__(self, db: Session):
@@ -20,9 +22,7 @@ class GraphPersistenceService:
         nodes that survive, matched ignoring casing, keep their generated note content; stale ones are removed.
         """
         try:
-            existing = self.db.query(models.GraphNode).filter(
-                models.GraphNode.project_id == project_id
-            ).all()
+            existing = self.db.query(models.GraphNode).filter(models.GraphNode.project_id == project_id).all()
 
             by_concept: dict[str, models.GraphNode] = {}
             for node in existing:
@@ -49,15 +49,17 @@ class GraphPersistenceService:
 
                 db_node = by_concept.get(key)
                 if db_node is None:
-                    new_nodes.append({
-                        "id": uuid.uuid4(),
-                        "project_id": project_id,
-                        "concept_id": node.id,
-                        "aliases": node.aliases,
-                        "outbound_links": node.outbound_links,
-                        "inbound_links": node.inbound_links,
-                        "node_metadata": {},
-                    })
+                    new_nodes.append(
+                        {
+                            "id": uuid.uuid4(),
+                            "project_id": project_id,
+                            "concept_id": node.id,
+                            "aliases": node.aliases,
+                            "outbound_links": node.outbound_links,
+                            "inbound_links": node.inbound_links,
+                            "node_metadata": {},
+                        }
+                    )
                 else:
                     db_node.concept_id = node.id
                     db_node.aliases = node.aliases
@@ -81,7 +83,7 @@ class GraphPersistenceService:
             raise
 
 
-def upsert_nodes_statement(rows: List[Dict[str, Any]]):
+def upsert_nodes_statement(rows: list[dict[str, Any]]):
     """insert graph nodes, updating links in place if an overlapping ingest already inserted the concept"""
     stmt = pg_insert(models.GraphNode).values(rows)
     # content is not in set_, so a note the other ingest's row already has survives

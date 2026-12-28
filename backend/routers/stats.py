@@ -1,10 +1,12 @@
 import asyncio
-from datetime import date, datetime, timedelta, timezone
+import logging
+from datetime import UTC, date, datetime, timedelta
+
+import httpx
 from fastapi import APIRouter
 from pydantic import BaseModel
-import httpx
-import logging
 from sqlalchemy import text
+
 from db.session import SessionLocal
 
 router = APIRouter()
@@ -46,12 +48,13 @@ class DownloadStats(BaseModel):
     cli_copies: int
     total: int
 
+
 @router.get("/downloads", response_model=DownloadStats)
 async def get_download_stats():
     npm_count = 0
     try:
         async with httpx.AsyncClient() as client:
-            npm_count = await fetch_npm_all_time_downloads(client, datetime.now(timezone.utc).date())
+            npm_count = await fetch_npm_all_time_downloads(client, datetime.now(UTC).date())
     except Exception as e:
         logger.error(f"failed to fetch npm stats: {e}")
 
@@ -68,11 +71,8 @@ async def get_download_stats():
     finally:
         db.close()
 
-    return DownloadStats(
-        npm_downloads=npm_count,
-        cli_copies=copies_count,
-        total=npm_count + copies_count
-    )
+    return DownloadStats(npm_downloads=npm_count, cli_copies=copies_count, total=npm_count + copies_count)
+
 
 @router.post("/copy")
 async def track_cli_copy():

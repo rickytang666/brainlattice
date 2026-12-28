@@ -44,7 +44,9 @@ export function useProjectList(uploading: boolean) {
   const fresh = currentId !== null && loaded?.id === currentId ? loaded.projects : null;
   // the saved rows stand in only until the first reply of this page load
   const savedRows =
-    loaded === null && currentId !== null && saved?.id === currentId && saved.projects.length > 0 ? saved.projects : null;
+    loaded === null && currentId !== null && saved?.id === currentId && saved.projects.length > 0
+      ? saved.projects
+      : null;
   const projects = fresh ?? savedRows;
   const loadFailed = currentId !== null && failedFor === currentId;
 

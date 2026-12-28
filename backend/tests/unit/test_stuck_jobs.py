@@ -1,4 +1,5 @@
 """the background cleanup fails work whose worker died, and leaves slow or finished work alone."""
+
 import asyncio
 import queue
 import threading
@@ -11,6 +12,10 @@ from fastapi.testclient import TestClient
 from sqlalchemy import func, text
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import sessionmaker
+from test_job_logs import entries  # noqa: F401 (a fixture)
+from test_project_deletion import FakeStorage, engine  # noqa: F401 (engine is a fixture)
+from test_project_deletion import pytestmark as needs_postgres
+from test_task_dispatch import LLM
 
 import main
 from core.dependencies import UserContext, get_user_context
@@ -20,9 +25,6 @@ from services import export_hold, job_service, stuck_jobs, task_orchestrator
 from services.job_service import PostgresJobService
 from services.stuck_jobs import EXPORT_STOPPED_MESSAGE, INGEST_STOPPED_MESSAGE, fail_stuck_jobs
 from services.task_orchestrator import TaskOrchestrator
-from test_job_logs import entries  # noqa: F401 (a fixture)
-from test_project_deletion import FakeStorage, engine, pytestmark as needs_postgres  # noqa: F401 (engine is a fixture)
-from test_task_dispatch import LLM
 
 LONG_AGO, SLOW = 46, 44  # minutes since the last saved change
 
@@ -66,10 +68,12 @@ def add_job(sessions, project_id, idle, status="processing"):
 
 def hold(sessions, project_id, ended_minutes_ago):
     with sessions() as db:
-        db.query(models.Project).filter(models.Project.id == project_id).update({
-            "export_hold_token": "queued",
-            "export_hold_until": func.now() - timedelta(minutes=ended_minutes_ago),
-        })
+        db.query(models.Project).filter(models.Project.id == project_id).update(
+            {
+                "export_hold_token": "queued",
+                "export_hold_until": func.now() - timedelta(minutes=ended_minutes_ago),
+            }
+        )
         db.commit()
 
 
@@ -267,9 +271,7 @@ class TestBackgroundCheck:
         yield ran
         release.set()
 
-    @pytest.mark.parametrize(
-        "path", ["/api/projects/list", "/api/ingest/status/j1", "/api/project/p1/export/status"]
-    )
+    @pytest.mark.parametrize("path", ["/api/projects/list", "/api/ingest/status/j1", "/api/project/p1/export/status"])
     def test_asking_for_progress_starts_one_without_waiting_for_it(self, checks, monkeypatch, path):
         # no rows, so each route answers from an empty database
         class NoRows:

@@ -2,7 +2,14 @@ import { Command } from 'commander';
 import { createApiClient } from '../utils/client.js';
 import { confirm } from '../utils/prompts.js';
 import { findProjects, formatDate, projectLabel, type Project } from '../utils/projects.js';
-import { canPrompt, explainStop, reportCancelled, isPromptCancelled, reportError, stoppable } from '../utils/terminal.js';
+import {
+  canPrompt,
+  explainStop,
+  reportCancelled,
+  isPromptCancelled,
+  reportError,
+  stoppable,
+} from '../utils/terminal.js';
 import { loading } from '../utils/spinner.js';
 import { done } from '../utils/ui.js';
 
@@ -12,7 +19,8 @@ export const deleteCommand = new Command('delete')
   .option('-y, --yes', 'Delete without asking first')
   .action(async (identifier, options) => {
     try {
-      if (!options.yes && !canPrompt()) throw new Error('there is no terminal to confirm in. Pass --yes to delete without asking.');
+      if (!options.yes && !canPrompt())
+        throw new Error('there is no terminal to confirm in. Pass --yes to delete without asking.');
 
       const project = await findProject(identifier);
       const name = projectLabel(project);
@@ -23,8 +31,10 @@ export const deleteCommand = new Command('delete')
 
       await loading(`Deleting "${name}"`, () =>
         stoppable((signal) =>
-          explainStop(signal, 'Stopped, but the server may still delete it. `brainlattice list` shows whether it did.', () =>
-            createApiClient(signal).delete(`project/${project.id}`),
+          explainStop(
+            signal,
+            'Stopped, but the server may still delete it. `brainlattice list` shows whether it did.',
+            () => createApiClient(signal).delete(`project/${project.id}`),
           ),
         ),
       );
@@ -43,7 +53,9 @@ async function findProject(identifier: string): Promise<Project> {
   if (matches.length === 0) throw new Error(`project "${identifier}" not found.`);
   if (matches.length > 1) {
     const ids = matches.map(({ id, created_at }) => `${id}  created ${formatDate(created_at)}`);
-    throw new Error([`${matches.length} projects match "${identifier}". Run delete again with one of these IDs:`, ...ids].join('\n'));
+    throw new Error(
+      [`${matches.length} projects match "${identifier}". Run delete again with one of these IDs:`, ...ids].join('\n'),
+    );
   }
   return matches[0];
 }

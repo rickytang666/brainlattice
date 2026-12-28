@@ -7,7 +7,8 @@ import type { ConceptSearch, GraphData } from "../../types/graph";
 
 // beside an open note or on a very small phone the bar is too narrow for words on both buttons
 const ICON_ONLY = "max-[359px]:w-[30px] max-[359px]:px-0 md:@max-[630px]:w-[30px] md:@max-[630px]:px-0";
-export const BAR_BUTTON = "flex items-center justify-center gap-[7px] h-[30px] px-3 shrink-0 border border-border rounded-md font-medium whitespace-nowrap hover:bg-muted transition-colors";
+export const BAR_BUTTON =
+  "flex items-center justify-center gap-[7px] h-[30px] px-3 shrink-0 border border-border rounded-md font-medium whitespace-nowrap hover:bg-muted transition-colors";
 
 const isExporting = (exportStatus: ExportStatus | null) =>
   exportStatus?.status === "generating" || exportStatus?.status === "pending";
@@ -22,7 +23,7 @@ function vaultLabel(exportStatus: ExportStatus | null) {
 
 function vaultStatus(exportStatus: ExportStatus | null) {
   if (isExporting(exportStatus) && exportStatus?.retrying) return { text: exportStatus.message, failed: false };
-  const failedNotes = exportStatus?.status === "complete" ? exportStatus.failed_notes ?? 0 : 0;
+  const failedNotes = exportStatus?.status === "complete" ? (exportStatus.failed_notes ?? 0) : 0;
   return failedNotes ? { text: `${failedNotes} ${failedNotes === 1 ? "note" : "notes"} failed`, failed: true } : null;
 }
 
@@ -72,9 +73,14 @@ export function ProjectToolbar({
       </span>
 
       {/* takes the free space, so the buttons stay at the right; on a phone a status gets its own row */}
-      <div className={`flex-1 min-w-0 flex justify-end ${status ? "max-md:order-last max-md:basis-full max-md:justify-start" : ""}`}>
+      <div
+        className={`flex-1 min-w-0 flex justify-end ${status ? "max-md:order-last max-md:basis-full max-md:justify-start" : ""}`}
+      >
         {status && (
-          <span className={`truncate ${status.failed ? "text-destructive" : "text-muted-foreground"}`} title={exportStatus?.message}>
+          <span
+            className={`truncate ${status.failed ? "text-destructive" : "text-muted-foreground"}`}
+            title={exportStatus?.message}
+          >
             {status.text}
           </span>
         )}
@@ -95,7 +101,9 @@ export function ProjectToolbar({
         disabled={exportLoading && (!exportStatus || exportStatus.status === "pending")}
         aria-label={label}
         className={`${BAR_BUTTON} ${ICON_ONLY} ${exportLoading || exportStatus?.status === "generating" ? "animate-pulse" : ""}`}
-        title={exportStatus?.status === "generating" ? "Click to force retry if stuck" : "Export this graph to Obsidian"}
+        title={
+          exportStatus?.status === "generating" ? "Click to force retry if stuck" : "Export this graph to Obsidian"
+        }
       >
         <ObsidianLogo className="w-4 h-4 text-obsidian" />
         <span className="max-[359px]:hidden md:@max-[630px]:hidden">{label}</span>

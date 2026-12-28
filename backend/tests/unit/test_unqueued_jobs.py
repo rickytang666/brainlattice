@@ -1,9 +1,12 @@
 """a job the queue refused is marked failed, but one a worker already started or finished is left alone."""
+
 import asyncio
 
 import pytest
 from fastapi import BackgroundTasks, HTTPException
 from sqlalchemy.orm import sessionmaker
+from test_project_deletion import FakeStorage, engine, pytestmark  # noqa: F401 (engine is a fixture)
+from test_task_dispatch import LLM
 
 import db.session
 from core.dependencies import UserContext
@@ -12,8 +15,6 @@ from routers import export
 from services import export_hold, export_processor, job_service, task_orchestrator
 from services.job_service import PostgresJobService
 from services.task_orchestrator import QUEUE_FAILED_MESSAGE, TaskOrchestrator
-from test_project_deletion import FakeStorage, engine, pytestmark  # noqa: F401 (engine is a fixture)
-from test_task_dispatch import LLM
 
 FAILED = {"error": QUEUE_FAILED_MESSAGE}
 
@@ -46,7 +47,9 @@ def refuse(sessions, monkeypatch):
 
 def add_project(sessions, status="processing", **metadata):
     with sessions() as session:
-        project = models.Project(title="notes", status=status, user_id="u", project_metadata={"s3_key": "uploads/a.pdf", **metadata})
+        project = models.Project(
+            title="notes", status=status, user_id="u", project_metadata={"s3_key": "uploads/a.pdf", **metadata}
+        )
         session.add(project)
         session.commit()
         return str(project.id)

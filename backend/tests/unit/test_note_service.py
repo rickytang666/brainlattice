@@ -1,4 +1,5 @@
 """rag context for a whole round comes from one embedding call and one vector search."""
+
 import asyncio
 
 from pydantic_ai import Agent

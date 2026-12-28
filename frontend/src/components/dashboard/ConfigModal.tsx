@@ -60,14 +60,11 @@ function ConfigForm({ onClose, onConfigSaved }: ConfigFormProps) {
           </span>
           <ProviderSelect value={provider} onChange={setProvider} labelId={`${id}-provider`} />
           <div className="flex items-center justify-between mb-1.5 mt-4">
-            <label htmlFor={`${id}-key`} className="font-medium">API key</label>
+            <label htmlFor={`${id}-key`} className="font-medium">
+              API key
+            </label>
             {info && (
-              <a
-                href={info.keysUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-primary hover:underline"
-              >
+              <a href={info.keysUrl} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
                 Get a key
               </a>
             )}
@@ -93,7 +90,11 @@ function ConfigForm({ onClose, onConfigSaved }: ConfigFormProps) {
               className="absolute right-0 top-0 flex items-center justify-center w-[30px] h-[30px] text-muted-foreground hover:text-foreground transition-colors"
               title={showKey ? "Hide" : "Show"}
             >
-              {showKey ? <IconEyeOff className="w-4 h-4" stroke={1.75} /> : <IconEye className="w-4 h-4" stroke={1.75} />}
+              {showKey ? (
+                <IconEyeOff className="w-4 h-4" stroke={1.75} />
+              ) : (
+                <IconEye className="w-4 h-4" stroke={1.75} />
+              )}
             </button>
           </div>
           <div id={`${id}-hint`} role="status">
@@ -105,19 +106,16 @@ function ConfigForm({ onClose, onConfigSaved }: ConfigFormProps) {
             )}
           </div>
           <p className="text-muted-foreground mt-4 mb-5">
-            Your API key is stored in your browser and sent to our server only
-            when you upload a PDF, open a note or export. It is kept there
-            only while a job runs.{" "}
+            Your API key is stored in your browser and sent to our server only when you upload a PDF, open a note or
+            export. It is kept there only while a job runs.{" "}
             <span className="text-foreground font-medium">
-              Clearing your browser cache will remove this key and your
-              anonymous project history.
+              Clearing your browser cache will remove this key and your anonymous project history.
             </span>
           </p>
           {saveBlocked && (
             <ErrorMessage className="mb-5">
-              Your browser blocked saving this key. Allow cookies and site data
-              for this site in your browser settings, reload the page, then
-              save the key again.
+              Your browser blocked saving this key. Allow cookies and site data for this site in your browser settings,
+              reload the page, then save the key again.
             </ErrorMessage>
           )}
           <div className="flex justify-end gap-2">

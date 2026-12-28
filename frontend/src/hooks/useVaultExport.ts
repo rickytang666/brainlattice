@@ -21,11 +21,7 @@ export function useVaultExport(projectId: string | undefined, setError: (error: 
     if (exportPollRef.current) clearInterval(exportPollRef.current);
     exportPollRef.current = setInterval(async () => {
       try {
-        const res = await apiFetch(
-          `${API_BASE}/project/${projectId}/export/status`,
-          undefined,
-          userId
-        );
+        const res = await apiFetch(`${API_BASE}/project/${projectId}/export/status`, undefined, userId);
         if (res.ok) {
           const status = await res.json();
           setExportStatus(status);
@@ -51,18 +47,18 @@ export function useVaultExport(projectId: string | undefined, setError: (error: 
     const before = exportStatus;
     setError(null);
     setExportLoading(true);
-    setExportStatus(prev => ({
+    setExportStatus((prev) => ({
       status: "pending",
       progress: 0,
       message: "Exporting...",
-      download_url: prev?.download_url
+      download_url: prev?.download_url,
     }));
 
     try {
       const res = await apiFetchWithLLMKey(
         `${API_BASE}/project/${projectId}/export/obsidian`,
         { method: "POST" },
-        userId
+        userId,
       );
       if (openProjectId.current !== projectId) return;
       if (res.ok) {
@@ -88,11 +84,7 @@ export function useVaultExport(projectId: string | undefined, setError: (error: 
     if (!projectId) return;
     setError(null);
     try {
-      const res = await apiFetch(
-        `${API_BASE}/project/${projectId}/export/download`,
-        undefined,
-        userId
-      );
+      const res = await apiFetch(`${API_BASE}/project/${projectId}/export/download`, undefined, userId);
       if (!res.ok) throw new Error(`download failed: ${res.status}`);
       const { download_url } = await res.json();
       window.open(download_url, "_blank", "noopener");
@@ -111,8 +103,8 @@ export function useVaultExport(projectId: string | undefined, setError: (error: 
     }
 
     apiFetch(`${API_BASE}/project/${projectId}/export/status`, undefined, userId)
-      .then(res => res.json())
-      .then(status => {
+      .then((res) => res.json())
+      .then((status) => {
         if (status && status.status !== "none") {
           setExportStatus(status);
           if (status.status === "pending" || status.status === "generating") {
@@ -121,7 +113,7 @@ export function useVaultExport(projectId: string | undefined, setError: (error: 
           }
         }
       })
-      .catch(err => console.error("initial export status check failed:", err));
+      .catch((err) => console.error("initial export status check failed:", err));
   }, [projectId, userId, startExportPolling]);
 
   useEffect(() => {

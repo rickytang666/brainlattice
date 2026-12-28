@@ -2,7 +2,10 @@ import { useEffect, useRef, useState } from "react";
 
 const SUBJECTS = [
   { words: ["chlorophyll", "photosynthesis", "glucose"], related: ["Light reactions", "Calvin cycle"] },
-  { words: ["reparations", "Treaty of Versailles", "League of Nations"], related: ["Weimar Republic", "Woodrow Wilson"] },
+  {
+    words: ["reparations", "Treaty of Versailles", "League of Nations"],
+    related: ["Weimar Republic", "Woodrow Wilson"],
+  },
   { words: ["hash function", "hash table", "linked list"], related: ["Collision", "Chaining"] },
   { words: ["demand", "market equilibrium", "supply"], related: ["Consumer surplus", "Producer surplus"] },
   { words: ["attention", "working memory", "long-term memory"], related: ["Cognitive load", "Encoding"] },
@@ -82,7 +85,10 @@ export function HomePicture() {
 
         {/* apart from the words, so the lines can blend from one subject to the next */}
         {SUBJECTS.map((subject, s) => (
-          <g key={subject.words[1]} className={`${FADE} duration-[800ms] ${s === current ? "visible opacity-100" : "invisible opacity-0"}`}>
+          <g
+            key={subject.words[1]}
+            className={`${FADE} duration-[800ms] ${s === current ? "visible opacity-100" : "invisible opacity-0"}`}
+          >
             {widths &&
               ROWS.map(({ y, dotX, dotY }, row) => {
                 const width = widths[s * ROWS.length + row];

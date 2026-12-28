@@ -1,4 +1,5 @@
 """deletes a project with everything stored for it: its files, its job records and its database rows."""
+
 import logging
 import re
 from datetime import timedelta

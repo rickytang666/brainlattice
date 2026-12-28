@@ -16,11 +16,13 @@ beforeEach(() => {
   });
 });
 
-const press = (sequence: string, name?: string, ctrl = false) => process.stdin.emit('keypress', sequence, { sequence, name, ctrl, meta: false, shift: false });
+const press = (sequence: string, name?: string, ctrl = false) =>
+  process.stdin.emit('keypress', sequence, { sequence, name, ctrl, meta: false, shift: false });
 const type = (text: string) => [...text].forEach((char) => press(char, /[a-z]/.test(char) ? char : undefined));
 
 describe('enterKey', () => {
-  const ask = async () => (await import('../src/utils/prompts.js')).enterKey('API key', { hint: 'Get one', emptyAnswer: 'None' });
+  const ask = async () =>
+    (await import('../src/utils/prompts.js')).enterKey('API key', { hint: 'Get one', emptyAnswer: 'None' });
 
   it('shows how many characters were pasted, never the key', async () => {
     const answer = ask();

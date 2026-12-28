@@ -1,10 +1,6 @@
 import { useRef, useCallback, useMemo, useState, useEffect, useImperativeHandle, useReducer, type Ref } from "react";
 import ForceGraph2D, { type ForceGraphMethods } from "react-force-graph-2d";
-import type {
-  GraphData,
-  ForceGraphNode,
-  ForceGraphLink,
-} from "../../types/graph";
+import type { GraphData, ForceGraphNode, ForceGraphLink } from "../../types/graph";
 import { useTheme } from "../ThemeProvider";
 import { LABEL_SIZE, REST_MS, placeLabels, type LabelCandidate } from "./labels";
 
@@ -77,7 +73,9 @@ function fade(color: string, background: string, amount: number) {
   const channel = (i: number) => {
     const from = parseInt(background.slice(i, i + 2), 16);
     const to = parseInt(color.slice(i, i + 2), 16);
-    return Math.round(from + (to - from) * amount).toString(16).padStart(2, "0");
+    return Math.round(from + (to - from) * amount)
+      .toString(16)
+      .padStart(2, "0");
   };
   return `#${channel(1)}${channel(3)}${channel(5)}`;
 }
@@ -97,6 +95,38 @@ const MAX_ZOOM = 2.5;
 const FRAME_PAD = 60;
 
 const endId = (end: string | ForceGraphNode) => (typeof end === "object" ? end.id : end);
+
+function buildGraph(data: GraphData) {
+  const neighbors = new Map<string, Set<string>>(data.nodes.map((n) => [n.id, new Set()]));
+  const links: ForceGraphLink[] = [];
+
+  data.nodes.forEach((node) => {
+    node.outbound_links.forEach((targetId) => {
+      if (neighbors.has(targetId)) {
+        links.push({ source: node.id, target: targetId });
+        neighbors.get(node.id)?.add(targetId);
+        neighbors.get(targetId)?.add(node.id);
+      }
+    });
+  });
+
+  const linkCount = new Map<string, number>();
+  links.forEach((l) => {
+    linkCount.set(l.source, (linkCount.get(l.source) ?? 0) + 1);
+    linkCount.set(l.target, (linkCount.get(l.target) ?? 0) + 1);
+  });
+  const maxLinks = Math.max(1, ...linkCount.values());
+  const nodes: GraphNode[] = data.nodes.map((n, order) => {
+    const degree = linkCount.get(n.id) ?? 0;
+    // radius by connectivity (sqrt for subtle spread)
+    return { ...n, degree, order, radius: NODE_R_BASE + NODE_R_EXTRA * Math.sqrt(degree / maxLinks) };
+  });
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const ranked = [...nodes].sort((a, b) => b.degree - a.degree);
+  const minDegree = Math.min(LABEL_MIN_DEGREE, ranked[0]?.degree ?? 0);
+
+  return { data: { nodes, links }, neighbors, byId, ranked, minDegree };
+}
 
 export default function KnowledgeGraph({
   data,
@@ -131,37 +161,7 @@ export default function KnowledgeGraph({
     };
   }, [isDark]);
 
-  const graph = useMemo(() => {
-    const neighbors = new Map<string, Set<string>>(data.nodes.map((n) => [n.id, new Set()]));
-    const links: ForceGraphLink[] = [];
-
-    data.nodes.forEach((node) => {
-      node.outbound_links.forEach((targetId) => {
-        if (neighbors.has(targetId)) {
-          links.push({ source: node.id, target: targetId });
-          neighbors.get(node.id)?.add(targetId);
-          neighbors.get(targetId)?.add(node.id);
-        }
-      });
-    });
-
-    const linkCount = new Map<string, number>();
-    links.forEach((l) => {
-      linkCount.set(l.source, (linkCount.get(l.source) ?? 0) + 1);
-      linkCount.set(l.target, (linkCount.get(l.target) ?? 0) + 1);
-    });
-    const maxLinks = Math.max(1, ...linkCount.values());
-    const nodes: GraphNode[] = data.nodes.map((n, order) => {
-      const degree = linkCount.get(n.id) ?? 0;
-      // radius by connectivity (sqrt for subtle spread)
-      return { ...n, degree, order, radius: NODE_R_BASE + NODE_R_EXTRA * Math.sqrt(degree / maxLinks) };
-    });
-    const byId = new Map(nodes.map((n) => [n.id, n]));
-    const ranked = [...nodes].sort((a, b) => b.degree - a.degree);
-    const minDegree = Math.min(LABEL_MIN_DEGREE, ranked[0]?.degree ?? 0);
-
-    return { data: { nodes, links }, neighbors, byId, ranked, minDegree };
-  }, [data]);
+  const graph = useMemo(() => buildGraph(data), [data]);
 
   // widths measured before the real font loads are wrong, so the cache starts over then
   useEffect(() => {
@@ -219,10 +219,13 @@ export default function KnowledgeGraph({
     ctx.beginPath();
     ctx.arc(node.x, node.y, node.radius + (state === "open" ? OPEN_R_EXTRA : 0), 0, 2 * Math.PI, false);
     ctx.fillStyle =
-      state === "open" || state === "hovered" ? palette.primary
-      : state === "strong" ? palette.graphDotNear
-      : state === "faded" ? palette.dotFaded
-      : palette.graphDot;
+      state === "open" || state === "hovered"
+        ? palette.primary
+        : state === "strong"
+          ? palette.graphDotNear
+          : state === "faded"
+            ? palette.dotFaded
+            : palette.graphDot;
     ctx.fill();
   };
 
@@ -231,7 +234,12 @@ export default function KnowledgeGraph({
     const fg = fgRef.current;
     if (!fg) return;
     const topLeft = fg.screen2GraphCoords(0, 0);
-    const view = { left: topLeft.x * scale, top: topLeft.y * scale, right: topLeft.x * scale + width, bottom: topLeft.y * scale + height };
+    const view = {
+      left: topLeft.x * scale,
+      top: topLeft.y * scale,
+      right: topLeft.x * scale + width,
+      bottom: topLeft.y * scale + height,
+    };
 
     const nodes = graph.data.nodes;
     if (dotBuffer.current.slots.length < nodes.length) {
@@ -242,7 +250,8 @@ export default function KnowledgeGraph({
     for (const node of nodes) {
       slots[node.order] = -1;
       if (node.x == null || node.y == null) continue;
-      const x = node.x * scale, y = node.y * scale;
+      const x = node.x * scale,
+        y = node.y * scale;
       const r = (node.radius + (node.id === selectedId ? OPEN_R_EXTRA : 0)) * scale;
       if (x + r < view.left || x - r > view.right || y + r < view.top || y - r > view.bottom) continue;
       dots[dotCount * 3] = x;
@@ -265,7 +274,13 @@ export default function KnowledgeGraph({
         labelWidth = ctx.measureText(id).width;
         labelWidths.current.set(id, labelWidth);
       }
-      candidates.push({ id, dot, width: id === selectedId ? labelWidth * 1.06 : labelWidth, forced, overFaded: stateOf(id) !== "faded" });
+      candidates.push({
+        id,
+        dot,
+        width: id === selectedId ? labelWidth * 1.06 : labelWidth,
+        forced,
+        overFaded: stateOf(id) !== "faded",
+      });
     };
     add(selectedId, true);
     add(hoverId, true);
@@ -300,28 +315,36 @@ export default function KnowledgeGraph({
       const state = stateOf(label.id);
       ctx.font = `${state === "open" ? 600 : 500} ${size}px Geist, sans-serif`;
       ctx.fillStyle =
-        state === "plain" ? palette.mutedForeground
-        : state === "faded" ? palette.labelFaded
-        : palette.foreground;
+        state === "plain" ? palette.mutedForeground : state === "faded" ? palette.labelFaded : palette.foreground;
       ctx.strokeText(label.id, label.x / scale, label.y / scale);
       ctx.fillText(label.id, label.x / scale, label.y / scale);
     }
   };
 
   // centers on a point and zooms until the given reach around it fits
-  const frame = useCallback((x: number, y: number, reachX: number, reachY: number, minZoom: number) => {
-    const box = containerRef.current;
-    if (!box || !fgRef.current) return;
-    // read from the page, since the size in state is a render behind when a note opens beside the graph
-    const fit = Math.min((box.clientWidth / 2 - FRAME_PAD) / reachX, (box.clientHeight / 2 - FRAME_PAD) / reachY);
-    fgRef.current.centerAt(x, y, 400);
-    fgRef.current.zoom(Math.max(minZoom, Math.min(MAX_ZOOM, fit)), 400);
-  }, [containerRef]);
+  const frame = useCallback(
+    (x: number, y: number, reachX: number, reachY: number, minZoom: number) => {
+      const box = containerRef.current;
+      if (!box || !fgRef.current) return;
+      // read from the page, since the size in state is a render behind when a note opens beside the graph
+      const fit = Math.min((box.clientWidth / 2 - FRAME_PAD) / reachX, (box.clientHeight / 2 - FRAME_PAD) / reachY);
+      fgRef.current.centerAt(x, y, 400);
+      fgRef.current.zoom(Math.max(minZoom, Math.min(MAX_ZOOM, fit)), 400);
+    },
+    [containerRef],
+  );
 
   useImperativeHandle(ref, () => ({
     fit: () => {
       const box = fgRef.current?.getGraphBbox();
-      if (box) frame((box.x[0] + box.x[1]) / 2, (box.y[0] + box.y[1]) / 2, (box.x[1] - box.x[0]) / 2, (box.y[1] - box.y[0]) / 2, 0);
+      if (box)
+        frame(
+          (box.x[0] + box.x[1]) / 2,
+          (box.y[0] + box.y[1]) / 2,
+          (box.x[1] - box.x[0]) / 2,
+          (box.y[1] - box.y[0]) / 2,
+          0,
+        );
     },
   }));
 
@@ -341,7 +364,8 @@ export default function KnowledgeGraph({
     if (!node || node.x == null || node.y == null) return;
     const { x, y } = node;
 
-    let reachX = 0, reachY = 0;
+    let reachX = 0,
+      reachY = 0;
     graph.neighbors.get(focusNodeId)?.forEach((id) => {
       const near = graph.byId.get(id);
       if (near?.x == null || near.y == null) return;
@@ -354,10 +378,7 @@ export default function KnowledgeGraph({
   }, [focusNodeId, graph, onFocusComplete, frame]);
 
   return (
-    <div
-      ref={containerRef}
-      className="absolute inset-0 w-full h-full bg-background"
-    >
+    <div ref={containerRef} className="absolute inset-0 w-full h-full bg-background">
       <ForceGraph2D
         // @ts-expect-error third-party package type mismatch
         ref={fgRef}

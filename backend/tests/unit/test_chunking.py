@@ -1,15 +1,18 @@
-import pytest
-import sys
 import os
+import sys
+
+import pytest
 
 # fix path
 sys.path.append(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 from services.chunking_service import RecursiveMarkdownSplitter
 
+
 @pytest.fixture
 def splitter():
     return RecursiveMarkdownSplitter(chunk_size=50)
+
 
 def test_split_by_headers(splitter):
     """test header parsing and metadata"""
@@ -23,30 +26,32 @@ More content.
 Final content.
 """
     chunks = splitter.split_text(text)
-    
+
     # header 1 context
     assert "Header 1" in chunks[0].text
-    assert chunks[0].metadata['headers'] == ['Header 1']
-    
+    assert chunks[0].metadata["headers"] == ["Header 1"]
+
     # header 2 nested under header 1
     assert "Header 2" in chunks[1].text
-    assert chunks[1].metadata['headers'] == ['Header 1', 'Header 2']
-    
+    assert chunks[1].metadata["headers"] == ["Header 1", "Header 2"]
+
     # header 3 resets context
     assert "Header 3" in chunks[2].text
-    assert chunks[2].metadata['headers'] == ['Header 3']
+    assert chunks[2].metadata["headers"] == ["Header 3"]
+
 
 def test_recursive_split_blocks():
     """test splitting of large text blocks"""
     splitter = RecursiveMarkdownSplitter(chunk_size=20)
     text = "# Title\n\nThis paragraph is long. It should get split. It exceeds twenty chars."
-    
+
     chunks = splitter.split_text(text)
-    
+
     assert len(chunks) > 1
     for chunk in chunks:
         assert len(chunk.text) > 0
-        assert chunk.metadata['headers'] == ['Title']
+        assert chunk.metadata["headers"] == ["Title"]
+
 
 def test_hierarchy_preservation():
     """test deep hierarchy tracking"""
@@ -61,19 +66,19 @@ Content B.
     """
     splitter = RecursiveMarkdownSplitter(chunk_size=1000)
     chunks = splitter.split_text(text)
-    
+
     # verify grandchild context
     a1_chunk = next(c for c in chunks if "Content A1" in c.text)
-    assert a1_chunk.metadata['headers'] == ['Root', 'Child A', 'Grandchild A1']
-    
+    assert a1_chunk.metadata["headers"] == ["Root", "Child A", "Grandchild A1"]
+
     # verify sibling context resets previous child
     b_chunk = next(c for c in chunks if "Content B" in c.text)
-    assert b_chunk.metadata['headers'] == ['Root', 'Child B']
+    assert b_chunk.metadata["headers"] == ["Root", "Child B"]
 
 
 def _assert_no_heading_only(chunks):
     for chunk in chunks:
-        body = [line for line in chunk.text.split('\n') if line.strip() and not line.startswith('#')]
+        body = [line for line in chunk.text.split("\n") if line.strip() and not line.startswith("#")]
         assert body, f"heading-only chunk: {chunk.text!r}"
 
 
@@ -84,7 +89,7 @@ def test_heading_followed_by_subheading_merges():
 
     assert len(chunks) == 1
     assert chunks[0].text == text
-    assert chunks[0].metadata['headers'] == ['Light reactions', 'Photosystem II']
+    assert chunks[0].metadata["headers"] == ["Light reactions", "Photosystem II"]
 
 
 def test_heading_not_flushed_alone_in_long_section():
@@ -97,7 +102,7 @@ def test_heading_not_flushed_alone_in_long_section():
     _assert_no_heading_only(chunks)
     assert chunks[0].text.startswith("# Pigments\n")
     assert body in chunks[0].text
-    assert all(c.metadata['headers'] == ['Pigments'] for c in chunks)
+    assert all(c.metadata["headers"] == ["Pigments"] for c in chunks)
 
 
 def test_heading_carried_into_oversized_paragraph_split():
@@ -117,7 +122,7 @@ def test_chained_headings_carry_through():
 
     assert len(chunks) == 1
     assert "# Biology" in chunks[0].text and "## Plants" in chunks[0].text
-    assert chunks[0].metadata['headers'] == ['Biology', 'Plants', 'Leaves']
+    assert chunks[0].metadata["headers"] == ["Biology", "Plants", "Leaves"]
 
 
 def test_empty_chunk_dropped_without_stray_newline():
@@ -141,30 +146,33 @@ def test_code_comment_is_not_a_heading():
     text = "## Setup\n```bash\n# install deps\npip install x\n```\nThen run it."
     chunks = RecursiveMarkdownSplitter().split_text(text)
 
-    assert [(c.text, c.metadata['headers']) for c in chunks] == [(text, ['Setup'])]
+    assert [(c.text, c.metadata["headers"]) for c in chunks] == [(text, ["Setup"])]
 
 
-@pytest.mark.parametrize("opening, inside, closing", [
-    ("```", "# a", "```"),
-    ("~~~yaml", "# a", "~~~"),
-    ("````md", "```\n# a\n```", "````"),
-    ("```", "~~~\n# a", "```"),
-    ("  ```py", "# a", "  ```  "),
-    ("```", "# a", "`````"),
-    ("```\r", "# a\r", "```\r"),
-])
+@pytest.mark.parametrize(
+    "opening, inside, closing",
+    [
+        ("```", "# a", "```"),
+        ("~~~yaml", "# a", "~~~"),
+        ("````md", "```\n# a\n```", "````"),
+        ("```", "~~~\n# a", "```"),
+        ("  ```py", "# a", "  ```  "),
+        ("```", "# a", "`````"),
+        ("```\r", "# a\r", "```\r"),
+    ],
+)
 def test_headings_resume_after_a_code_block(opening, inside, closing):
     text = f"# Before\n{opening}\n{inside}\n{closing}\n# After\nBody."
     chunks = RecursiveMarkdownSplitter().split_text(text)
 
-    assert [c.metadata['headers'] for c in chunks] == [['Before'], ['After']]
+    assert [c.metadata["headers"] for c in chunks] == [["Before"], ["After"]]
 
 
 @pytest.mark.parametrize("stray", ["```", "```python", "```inline``` code", "~~~"])
 def test_unclosed_fence_does_not_hide_later_headings(stray):
     chunks = RecursiveMarkdownSplitter().split_text(f"# One\n{stray}\ntext\n# Two\nBody.")
 
-    assert [c.metadata['headers'] for c in chunks] == [['One'], ['Two']]
+    assert [c.metadata["headers"] for c in chunks] == [["One"], ["Two"]]
 
 
 def test_comment_only_piece_of_a_long_code_block_is_kept():
@@ -175,7 +183,7 @@ def test_comment_only_piece_of_a_long_code_block_is_kept():
     chunks = splitter.split_text(text)
 
     assert [c.text for c in chunks] == ["# Usage\n```\npip install the-package-first", comment, f"{comment}\n```"]
-    assert all(c.metadata['headers'] == ['Usage'] for c in chunks)
+    assert all(c.metadata["headers"] == ["Usage"] for c in chunks)
 
 
 def test_numbered_heading_stays_with_its_long_paragraph():

@@ -11,7 +11,10 @@ export function ThemeToggle() {
       title="Switch theme"
     >
       <IconSun className="h-4 w-4 rotate-0 scale-100 transition-transform dark:-rotate-90 dark:scale-0" stroke={1.75} />
-      <IconMoon className="absolute h-4 w-4 rotate-90 scale-0 transition-transform dark:rotate-0 dark:scale-100" stroke={1.75} />
+      <IconMoon
+        className="absolute h-4 w-4 rotate-90 scale-0 transition-transform dark:rotate-0 dark:scale-100"
+        stroke={1.75}
+      />
       <span className="sr-only">Switch theme</span>
     </button>
   );

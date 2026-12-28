@@ -109,19 +109,20 @@ def conn():
 
 def tables(conn):
     with conn.cursor() as cur:
-        cur.execute(
-            "select table_name from information_schema.tables where table_schema = current_schema()"
-        )
+        cur.execute("select table_name from information_schema.tables where table_schema = current_schema()")
         return {r[0] for r in cur.fetchall()}
 
 
 @needs_db
 def test_first_run_baselines_without_running(conn, tmp_path):
-    write(tmp_path, {
-        "001_a.sql": "create table a (id int);",
-        "002_b.sql": "create table b (id int);",
-        "003_c.sql": "create table c (id int);",
-    })
+    write(
+        tmp_path,
+        {
+            "001_a.sql": "create table a (id int);",
+            "002_b.sql": "create table b (id int);",
+            "003_c.sql": "create table c (id int);",
+        },
+    )
     assert m.pending_migrations(conn, m.discover(tmp_path), baseline=True, through=2) == ["003_c.sql"]
 
     applied = m.migrate(conn, tmp_path, baseline=True, through=2, log=lambda _: None)
@@ -146,11 +147,14 @@ def test_second_run_applies_only_new(conn, tmp_path):
 
 @needs_db
 def test_failed_migration_is_not_recorded(conn, tmp_path):
-    write(tmp_path, {
-        "001_a.sql": "create table a (id int);",
-        "002_bad.sql": "create table b (id int); select * from missing_table;",
-        "003_c.sql": "create table c (id int);",
-    })
+    write(
+        tmp_path,
+        {
+            "001_a.sql": "create table a (id int);",
+            "002_bad.sql": "create table b (id int); select * from missing_table;",
+            "003_c.sql": "create table c (id int);",
+        },
+    )
     import psycopg2
 
     with pytest.raises(psycopg2.Error):

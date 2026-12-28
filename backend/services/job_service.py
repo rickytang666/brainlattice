@@ -1,14 +1,14 @@
 """async job state, stored in postgres."""
-import logging
-from typing import Any, Dict, Optional
 
-from datetime import datetime, timedelta, timezone
+import logging
+from datetime import UTC, datetime, timedelta
+from typing import Any
 
 from sqlalchemy import delete, func, update
 from sqlalchemy.orm.attributes import flag_modified
 
-from db.session import SessionLocal
 from db import models
+from db.session import SessionLocal
 
 logger = logging.getLogger(__name__)
 
@@ -18,7 +18,7 @@ TERMINAL_STATUSES = ("completed", "failed")
 JOB_RETENTION = timedelta(days=7)
 
 
-def _serialize(job: models.Job) -> Dict[str, Any]:
+def _serialize(job: models.Job) -> dict[str, Any]:
     return {
         "id": job.id,
         "type": job.job_type,
@@ -34,22 +34,20 @@ def _serialize(job: models.Job) -> Dict[str, Any]:
 class PostgresJobService:
     """job state in the pipeline's own database, reusing its pooled connection"""
 
-    def create_job(
-        self, job_id: str, job_type: str, metadata: Dict[str, Any] = None
-    ) -> Dict[str, Any]:
+    def create_job(self, job_id: str, job_type: str, metadata: dict[str, Any] | None = None) -> dict[str, Any]:
         db = SessionLocal()
         try:
             job = models.Job(id=job_id, job_type=job_type, status="pending", progress=0, job_metadata=metadata or {})
             db.add(job)
 
-            cutoff = datetime.now(timezone.utc) - JOB_RETENTION
+            cutoff = datetime.now(UTC) - JOB_RETENTION
             db.execute(delete(models.Job).where(models.Job.updated_at < cutoff))
             db.commit()
             return _serialize(job)
         finally:
             db.close()
 
-    def update_metadata(self, job_id: str, updates: Dict[str, Any]):
+    def update_metadata(self, job_id: str, updates: dict[str, Any]):
         db = SessionLocal()
         try:
             job = db.get(models.Job, job_id)
@@ -67,8 +65,8 @@ class PostgresJobService:
         self,
         job_id: str,
         status: str,
-        progress: int = None,
-        details: Dict[str, Any] = None,
+        progress: int | None = None,
+        details: dict[str, Any] | None = None,
     ):
         db = SessionLocal()
         try:
@@ -115,7 +113,7 @@ class PostgresJobService:
         finally:
             db.close()
 
-    def get_extraction_cache(self, job_id: str) -> Optional[Any]:
+    def get_extraction_cache(self, job_id: str) -> Any | None:
         db = SessionLocal()
         try:
             job = db.get(models.Job, job_id)
@@ -125,7 +123,7 @@ class PostgresJobService:
         finally:
             db.close()
 
-    def get_job(self, job_id: str) -> Optional[Dict[str, Any]]:
+    def get_job(self, job_id: str) -> dict[str, Any] | None:
         db = SessionLocal()
         try:
             job = db.get(models.Job, job_id)

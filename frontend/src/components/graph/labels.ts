@@ -41,7 +41,9 @@ export function placeLabels(
     for (let i = 0; i < dotCount; i++) {
       if (i === own) continue;
       if (dots[i * 3 + 2] < 0 && overFaded) continue;
-      const x = dots[i * 3], y = dots[i * 3 + 1], rad = Math.abs(dots[i * 3 + 2]) + 1;
+      const x = dots[i * 3],
+        y = dots[i * 3 + 1],
+        rad = Math.abs(dots[i * 3 + 2]) + 1;
       if (l < x + rad && r > x - rad && t < y + rad && b > y - rad) return false;
     }
     return true;
@@ -49,7 +51,9 @@ export function placeLabels(
 
   let unforced = 0;
   for (const c of candidates) {
-    const x = dots[c.dot * 3], y = dots[c.dot * 3 + 1], rad = Math.abs(dots[c.dot * 3 + 2]);
+    const x = dots[c.dot * 3],
+      y = dots[c.dot * 3 + 1],
+      rad = Math.abs(dots[c.dot * 3 + 2]);
     const half = c.width / 2;
     const known = lastSpots.get(c.id);
     if (!c.forced && known !== undefined && known < 0 && -known > now) {
@@ -57,14 +61,19 @@ export function placeLabels(
       continue;
     }
     const last = known !== undefined && known >= 0 ? known : undefined;
-    let chosen = -1, cx = 0, cy = 0;
+    let chosen = -1,
+      cx = 0,
+      cy = 0;
     for (let k = 0; k < 4 && chosen < 0 && (c.forced || unforced < limit); k++) {
       // the spot used last frame goes first, so a label only moves when it has to
       const spot = last === undefined ? k : k === 0 ? last : k === last ? 0 : k;
       cx = spot === 2 ? x + rad + 5 + half : spot === 3 ? x - rad - 5 - half : x;
       cy = spot === 0 ? y + rad + LABEL_SIZE + 2 : spot === 1 ? y - rad - 5 : y + LABEL_SIZE * 0.35;
       const gap = spot === last ? 0 : ENTER_GAP;
-      const l = cx - half - 2, r = cx + half + 2, t = cy - LABEL_SIZE * 0.85, b = cy + LABEL_SIZE * 0.25;
+      const l = cx - half - 2,
+        r = cx + half + 2,
+        t = cy - LABEL_SIZE * 0.85,
+        b = cy + LABEL_SIZE * 0.25;
       const inView = l > view.left + EDGE && r < view.right - EDGE && t > view.top + EDGE && b < view.bottom - EDGE;
       if (inView && isFree(l - gap, t - gap, r + gap, b + gap, c.dot, c.overFaded)) chosen = spot;
     }

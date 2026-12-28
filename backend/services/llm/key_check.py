@@ -1,6 +1,6 @@
 """asks a provider whether it accepts a key, without generating (or billing) any text."""
+
 import logging
-from typing import Dict, FrozenSet, Optional, Tuple
 
 import httpx
 
@@ -14,7 +14,7 @@ CHECK_TIMEOUT_SECONDS = 5.0
 # per provider: url, and the statuses that mean the key itself is bad.
 # a 403 from openai or anthropic can be a restricted key that may not list models but can still generate.
 # openrouter's model list is public, so only its key endpoint proves anything.
-_CHECKS: Dict[str, Tuple[str, FrozenSet[int]]] = {
+_CHECKS: dict[str, tuple[str, frozenset[int]]] = {
     "anthropic": ("https://api.anthropic.com/v1/models", frozenset({401})),
     "openai": ("https://api.openai.com/v1/models", frozenset({401})),
     "gemini": ("https://generativelanguage.googleapis.com/v1beta/models", frozenset({400, 401, 403})),
@@ -22,7 +22,7 @@ _CHECKS: Dict[str, Tuple[str, FrozenSet[int]]] = {
 }
 
 
-def _auth_headers(llm: LLMKey) -> Dict[str, str]:
+def _auth_headers(llm: LLMKey) -> dict[str, str]:
     if llm.provider == "anthropic":
         return {"x-api-key": llm.api_key, "anthropic-version": "2023-06-01"}
     if llm.provider == "gemini":
@@ -35,7 +35,7 @@ def _lacks_a_permission(response: httpx.Response) -> bool:
     return "missing scopes" in response.text.lower()
 
 
-async def check_llm_key(llm: Optional[LLMKey]) -> LLMKey:
+async def check_llm_key(llm: LLMKey | None) -> LLMKey:
     """the key, unless it is missing or its provider rejects it; an unreachable provider doesn't block the caller"""
     llm = require_llm_key(llm)
     url, rejected_statuses = _CHECKS[llm.provider]
@@ -52,5 +52,7 @@ async def check_llm_key(llm: Optional[LLMKey]) -> LLMKey:
         if not rejected and not response.is_success:
             logger.warning(f"inconclusive {llm.provider} key check: http {response.status_code}")
     if rejected:
-        raise UserFacingError(f"{PROVIDERS[llm.provider]} rejected this API key. Check the key and the provider you picked.")
+        raise UserFacingError(
+            f"{PROVIDERS[llm.provider]} rejected this API key. Check the key and the provider you picked."
+        )
     return llm

@@ -73,7 +73,8 @@
   * {
     @apply border-border outline-ring/50;
   }
-  html, body {
+  html,
+  body {
     @apply bg-background text-foreground overscroll-none;
   }
   body {

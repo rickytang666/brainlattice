@@ -1,19 +1,20 @@
 """every worker task goes through one dispatch: the queue when configured, otherwise the same
 runner the /worker route uses, in-process."""
+
 import asyncio
 
 import pytest
+from export_harness import PROJECT_ID, FakeDB, harness  # noqa: F401 (harness is a fixture)
 from fastapi import BackgroundTasks
+from test_project_deletion import FakeStorage
 
 import db.session
 from core.llm_key import LLMKey
 from db import models
-from export_harness import PROJECT_ID, FakeDB, harness  # noqa: F401 (harness is a fixture)
 from routers import worker
 from services import export_processor, ingestion_processor, task_orchestrator, task_runner
 from services.export_processor import ExportProcessor
 from services.task_orchestrator import TaskOrchestrator
-from test_project_deletion import FakeStorage
 
 LLM = LLMKey("anthropic", "k")
 
@@ -94,7 +95,9 @@ def trigger_export(orchestrator, background_tasks=None):
 @pytest.fixture
 def owned_project(monkeypatch):
     """the project an ingest is finalized for, found without a database"""
-    project = models.Project(id=PROJECT_ID, user_id="u", status="processing", project_metadata={"s3_key": "uploads/a.pdf"})
+    project = models.Project(
+        id=PROJECT_ID, user_id="u", status="processing", project_metadata={"s3_key": "uploads/a.pdf"}
+    )
     monkeypatch.setattr(db.session, "SessionLocal", lambda: FakeDB(project, []))
     return project
 
@@ -117,8 +120,14 @@ class TestQueue:
 
         assert msg_id == "task_1"
         assert queue.payloads == [
-            {"action": "prepare_export", "project_id": "p1", "user_id": "u", "export_token": None,
-             "llm_provider": "anthropic", "llm_api_key": "k"}
+            {
+                "action": "prepare_export",
+                "project_id": "p1",
+                "user_id": "u",
+                "export_token": None,
+                "llm_provider": "anthropic",
+                "llm_api_key": "k",
+            }
         ]
         assert background.tasks == []
         assert exports.runs == []
@@ -147,7 +156,9 @@ class TestLocalFallback:
         assert len(exports.runs) == 1
 
     def test_failure_recorded_like_the_worker_records_it(self, configure, monkeypatch):
-        monkeypatch.setattr(export_processor, "ExportProcessor", Recorder(error=ValueError("no notes could be generated")))
+        monkeypatch.setattr(
+            export_processor, "ExportProcessor", Recorder(error=ValueError("no notes could be generated"))
+        )
         recorded = []
         monkeypatch.setattr(export_processor, "mark_export_failed", lambda *a: recorded.append(a))
         background = BackgroundTasks()
@@ -181,14 +192,16 @@ class TestSelfEnqueue:
             await drain_local_tasks()
 
         asyncio.run(main())
-        assert recorder.runs == [{
-            "project_id": processor.project_id,
-            "user_id": "u",
-            "llm": processor.llm,
-            "retry_pending": False,
-            "hold_token": "next-token",
-            "attempt": 0,
-        }]
+        assert recorder.runs == [
+            {
+                "project_id": processor.project_id,
+                "user_id": "u",
+                "llm": processor.llm,
+                "retry_pending": False,
+                "hold_token": "next-token",
+                "attempt": 0,
+            }
+        ]
 
 
 class TestQueuedTaskKeys:
@@ -196,7 +209,9 @@ class TestQueuedTaskKeys:
     def test_worker_route_reads_the_provider_and_key(self, exports, monkeypatch, action):
         ingests = Recorder()
         monkeypatch.setattr(ingestion_processor, "IngestionProcessor", ingests)
-        task = worker.WorkerTask(action=action, job_id="j", file_key="f", project_id="p", llm_provider="openai", llm_api_key="k")
+        task = worker.WorkerTask(
+            action=action, job_id="j", file_key="f", project_id="p", llm_provider="openai", llm_api_key="k"
+        )
 
         result = asyncio.run(worker.run_task(task, authorized=True, retry_count=None))
 
@@ -208,15 +223,23 @@ class TestEntryPoints:
     @pytest.fixture
     def dispatched(self, monkeypatch):
         payloads = []
-        monkeypatch.setattr(TaskOrchestrator, "_dispatch", lambda self, payload, bg=None: payloads.append(payload) or "m")
+        monkeypatch.setattr(
+            TaskOrchestrator, "_dispatch", lambda self, payload, bg=None: payloads.append(payload) or "m"
+        )
         return payloads
 
     def test_ingest_dispatched_once_with_its_file_and_key(self, configure, owned_project, dispatched):
         job_id = asyncio.run(finalize(configure(FakeQueue())))["job_id"]
-        assert dispatched == [{
-            "action": "ingest", "job_id": job_id, "project_id": str(PROJECT_ID), "file_key": "uploads/a.pdf",
-            "llm_provider": "anthropic", "llm_api_key": "k",
-        }]
+        assert dispatched == [
+            {
+                "action": "ingest",
+                "job_id": job_id,
+                "project_id": str(PROJECT_ID),
+                "file_key": "uploads/a.pdf",
+                "llm_provider": "anthropic",
+                "llm_api_key": "k",
+            }
+        ]
 
     def test_export_dispatched_once(self, configure, dispatched):
         asyncio.run(trigger_export(configure(FakeQueue())))

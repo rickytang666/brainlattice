@@ -1,9 +1,9 @@
 """marks ingests and exports failed when their worker died without recording it, for example out of memory."""
+
 import logging
 import threading
 import time
 from datetime import timedelta
-from typing import Dict
 
 from sqlalchemy import String, cast, exists, func, or_, text, update
 from sqlalchemy.orm import Session
@@ -27,7 +27,9 @@ CHECK_EVERY_SECONDS = 300
 # cloud run can pause the server mid-check; postgres then drops the check, so its row locks can't block a user
 PAUSED_CHECK_LIMIT = "5s"
 
-EXPORT_STOPPED_MESSAGE = "The export stopped before it finished. Export again to continue from the notes already written."
+EXPORT_STOPPED_MESSAGE = (
+    "The export stopped before it finished. Export again to continue from the notes already written."
+)
 
 Project, Job = models.Project, models.Job
 
@@ -65,7 +67,7 @@ def _check():
         logger.warning("could not check for stuck jobs", exc_info=True)
 
 
-def fail_stuck_jobs() -> Dict[str, int]:
+def fail_stuck_jobs() -> dict[str, int]:
     with SessionLocal() as db:
         db.execute(text(f"set local idle_in_transaction_session_timeout = '{PAUSED_CHECK_LIMIT}'"))
         # jobs first, so a project whose only job just failed no longer counts as having a live one
@@ -126,7 +128,9 @@ def _fail_exports(db: Session) -> list[str]:
     last_alive = func.coalesce(Project.export_hold_until, Project.updated_at)
     stuck = (
         db.query(Project)
-        .filter(Project.project_metadata["export"]["status"].astext.in_(("pending", "generating")), _is_stale(last_alive))
+        .filter(
+            Project.project_metadata["export"]["status"].astext.in_(("pending", "generating")), _is_stale(last_alive)
+        )
         .with_for_update(skip_locked=True)
         .all()
     )

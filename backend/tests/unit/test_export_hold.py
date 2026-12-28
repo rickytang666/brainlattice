@@ -1,19 +1,21 @@
 """at most one export chain runs per project: a second trigger or a duplicate task delivery
 generates no notes while another dispatch holds the project."""
+
 import asyncio
 import os
 import threading
 import time
 import uuid
 
+import openai
 import pytest
+from export_harness import LLM, PROJECT_ID, FakeDB, FakeHold, FakeNotes, export_meta, harness, timeout  # noqa: F401
 from fastapi import BackgroundTasks, HTTPException
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session
 
 from core.dependencies import UserContext
 from db import models
-from export_harness import LLM, PROJECT_ID, FakeDB, FakeHold, FakeNotes, export_meta, harness, timeout  # noqa: F401
 from routers import export
 from services import export_hold, export_processor, task_orchestrator
 from services.export_processor import NOTE_CONCURRENCY, ExportProcessor
@@ -49,9 +51,11 @@ def route(monkeypatch):
     monkeypatch.setattr(task_orchestrator, "TaskOrchestrator", orchestrator)
 
     def trigger(context=None):
-        return asyncio.run(export.trigger_obsidian_export(
-            str(PROJECT_ID), BackgroundTasks(), db=FakeDB(project, []), context=context or ctx()
-        ))
+        return asyncio.run(
+            export.trigger_obsidian_export(
+                str(PROJECT_ID), BackgroundTasks(), db=FakeDB(project, []), context=context or ctx()
+            )
+        )
 
     return trigger, project, hold, orchestrator
 
@@ -113,7 +117,7 @@ class TestTrigger:
         trigger, _, hold, _ = route
         monkeypatch.setattr(task_orchestrator, "TaskOrchestrator", FakeOrchestrator(error=RuntimeError("queue down")))
 
-        with pytest.raises(Exception):
+        with pytest.raises(HTTPException):
             trigger()
 
         assert hold.token is None
@@ -136,7 +140,7 @@ def delivery(hold_token, delay=0.0, attempt=0):
 
 class TestDuplicateDelivery:
     def test_duplicate_while_the_first_runs_exits_without_generating(self, harness):
-        _, project, nodes, _, _ = harness(CONCEPTS[:3], {})
+        _, project, _nodes, _, _ = harness(CONCEPTS[:3], {})
         token = harness.hold.acquire(None, str(PROJECT_ID))
         first, duplicate = delivery(token, delay=0.05), delivery(token)
 
@@ -229,7 +233,7 @@ class TestHoldLifecycle:
 
         failing._enqueue_next_step = enqueue
         failing._may_start_note = lambda deadline: False
-        with pytest.raises(Exception):
+        with pytest.raises(openai.APITimeoutError):
             asyncio.run(failing.process())
 
         assert harness.hold.token == token

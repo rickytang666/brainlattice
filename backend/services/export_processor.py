@@ -1,16 +1,17 @@
-import logging
 import asyncio
+import logging
 import re
 import time
-from typing import Dict, List, Optional
+
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
-from db.session import SessionLocal
-from db import models
+
 from core.errors import RETRYING_MESSAGE, UserFacingError, ai_rejection, describe_error, is_transient, rate_limit
 from core.llm_key import LLMKey, require_llm_key
 from core.logger import log_job_failed
+from db import models
+from db.session import SessionLocal
 from services import export_hold
 from services.embedding_service import EmbeddingService
 from services.llm.adaptive_slots import AdaptiveSlots
@@ -55,12 +56,12 @@ class QuotaExhausted(UserFacingError):
 
 class ExportProcessor:
     def __init__(
-        self, 
-        project_id: str, 
-        user_id: str, 
-        llm: Optional[LLMKey],
+        self,
+        project_id: str,
+        user_id: str,
+        llm: LLMKey | None,
         retry_pending: bool = False,
-        hold_token: Optional[str] = None,
+        hold_token: str | None = None,
         attempt: int = 0,
     ):
         self.project_id = project_id
@@ -70,12 +71,12 @@ class ExportProcessor:
         self.hold_token = hold_token
         # the queue's retry count for this delivery; a higher one may take over a hold an earlier attempt left
         self.attempt = attempt
-        self._hold: Optional[str] = None
+        self._hold: str | None = None
         self.user_id = user_id
         self.llm = require_llm_key(llm)
         self.note_service = NodeNoteService(self.llm)
         # seconds per phase of the latest process() call
-        self.timings: Dict[str, float] = {}
+        self.timings: dict[str, float] = {}
         self._notes_started = 0
         # how many notes this dispatch starts even past its deadline
         self._first_window = NOTE_CONCURRENCY
@@ -151,7 +152,7 @@ class ExportProcessor:
                 renewing.set()
             db.close()
 
-    def _release_hold(self, db: Session, to: Optional[str] = None):
+    def _release_hold(self, db: Session, to: str | None = None):
         """frees the hold, or hands it to `to`; best effort, since an unreleased hold still lapses"""
         if self._hold is None:
             return
@@ -167,7 +168,7 @@ class ExportProcessor:
             logger.warning(f"could not release the export hold on project {self.project_id}", exc_info=True)
         self._hold = None
 
-    def _finish_timings(self, start: float) -> Dict[str, float]:
+    def _finish_timings(self, start: float) -> dict[str, float]:
         for phase, seconds in self.note_service.timings.items():
             self.timings[f"notes_{phase}"] = seconds
         self.timings["total"] = time.perf_counter() - start
@@ -186,7 +187,7 @@ class ExportProcessor:
                 "so it needs re-embedding before export. Please try again later."
             )
 
-    def _stored_embedding_models(self, db: Session) -> set[Optional[str]]:
+    def _stored_embedding_models(self, db: Session) -> set[str | None]:
         rows = (
             db.query(models.Chunk.embedding_model)
             .join(models.File, models.Chunk.file_id == models.File.id)
@@ -197,7 +198,7 @@ class ExportProcessor:
         return {model for (model,) in rows}
 
     @staticmethod
-    def _exhausted(note_failures: Dict[str, dict]) -> set[str]:
+    def _exhausted(note_failures: dict[str, dict]) -> set[str]:
         return {cid for cid, f in note_failures.items() if f.get("attempts", 0) >= MAX_NOTE_ATTEMPTS}
 
     def _pending_query(self, db: Session, exhausted: set[str]):
@@ -215,12 +216,13 @@ class ExportProcessor:
             query = query.filter(models.GraphNode.concept_id.notin_(exhausted))
         return query
 
-    async def _generate_notes(self, db: Session, note_failures: Dict[str, dict], deadline: float) -> bool:
+    async def _generate_notes(self, db: Session, note_failures: dict[str, dict], deadline: float) -> bool:
         """runs rounds until no note is pending (true) or the budget is spent with notes left (false)"""
         concept_ids = [
-            cid for (cid,) in db.query(models.GraphNode.concept_id).filter(
-                models.GraphNode.project_id == self.project_id
-            ).all()
+            cid
+            for (cid,) in db.query(models.GraphNode.concept_id)
+            .filter(models.GraphNode.project_id == self.project_id)
+            .all()
         ]
         total = len(concept_ids)
         valid_ids = set(concept_ids)
@@ -250,26 +252,24 @@ class ExportProcessor:
     async def _generate_round(
         self,
         db: Session,
-        pending: List[models.GraphNode],
+        pending: list[models.GraphNode],
         done: int,
         total: int,
         valid_ids: set[str],
-        note_failures: Dict[str, dict],
+        note_failures: dict[str, dict],
         deadline: float,
     ):
         """generates notes for pending nodes through a sliding window, recording failures in note_failures"""
         # commits expire every loaded node, and reading an expired one is a blocking query per node
         items = [(node, node.concept_id, node.outbound_links) for node in pending]
         contexts = await asyncio.wait_for(
-            asyncio.to_thread(
-                self.note_service.prepare_contexts, str(self.project_id), [cid for _, cid, _ in items]
-            ),
+            asyncio.to_thread(self.note_service.prepare_contexts, str(self.project_id), [cid for _, cid, _ in items]),
             ROUND_PREPARE_TIMEOUT_SECONDS,
         )
 
         slots = self._slots
-        rejected: List[str] = []
-        exhausted: List[str] = []
+        rejected: list[str] = []
+        exhausted: list[str] = []
         # set on rejection or a spent quota, so notes waiting out a pause give up at once
         stopped = asyncio.Event()
         # monotonic time before which no note request starts, pushed out by every per-minute 429
@@ -280,10 +280,10 @@ class ExportProcessor:
             while not stopped.is_set() and (left := resume_at - time.perf_counter()) > 0:
                 try:
                     await asyncio.wait_for(stopped.wait(), left)
-                except asyncio.TimeoutError:
+                except TimeoutError:
                     pass
 
-        async def run(node: models.GraphNode, concept_id: str, links: Optional[List[str]], context: str):
+        async def run(node: models.GraphNode, concept_id: str, links: list[str] | None, context: str):
             nonlocal done, last_save, resume_at
             limited = 0
             while True:
@@ -362,9 +362,9 @@ class ExportProcessor:
         self,
         node: models.GraphNode,
         concept_id: str,
-        note_content: Optional[str],
-        error: Optional[BaseException],
-        note_failures: Dict[str, dict],
+        note_content: str | None,
+        error: BaseException | None,
+        note_failures: dict[str, dict],
     ) -> bool:
         """applies one note's outcome; true when the node now has a note"""
         if error is None and note_content:
@@ -379,25 +379,26 @@ class ExportProcessor:
         if error is not None and not is_transient(error):
             attempts = MAX_NOTE_ATTEMPTS
         note_failures[concept_id] = {"attempts": attempts, "error": reason}
-        logger.warning(
-            f"note generation failed for {concept_id} "
-            f"(attempt {attempts}/{MAX_NOTE_ATTEMPTS}): {reason}"
-        )
+        logger.warning(f"note generation failed for {concept_id} (attempt {attempts}/{MAX_NOTE_ATTEMPTS}): {reason}")
         return False
 
-    def _save_progress(self, db: Session, done: int, total: int, note_failures: Dict[str, dict]):
+    def _save_progress(self, db: Session, done: int, total: int, note_failures: dict[str, dict]):
         """commits finished notes along with the progress the ui polls"""
-        self._update_metadata(db, {
-            "status": "generating",
-            "progress": int((done / total) * 100) if total > 0 else 0,
-            "message": f"Generating notes: {done}/{total}",
-            "retrying": False,
-            "note_failures": dict(note_failures),
-        })
+        self._update_metadata(
+            db,
+            {
+                "status": "generating",
+                "progress": int((done / total) * 100) if total > 0 else 0,
+                "message": f"Generating notes: {done}/{total}",
+                "retrying": False,
+                "note_failures": dict(note_failures),
+            },
+        )
 
     async def _enqueue_next_step(self, hold_token: str):
         """re-publishes the same export task to the queue, carrying the hold it was handed"""
         from services.task_orchestrator import TaskOrchestrator
+
         orchestrator = TaskOrchestrator()
         await orchestrator.trigger_export(
             project_id=self.project_id,
@@ -406,9 +407,10 @@ class ExportProcessor:
             hold_token=hold_token,
         )
 
-    async def _assemble_vault(self, db: Session, note_failures: Dict[str, dict]) -> dict:
+    async def _assemble_vault(self, db: Session, note_failures: dict[str, dict]) -> dict:
         import io
         import zipfile
+
         from services.storage_service import export_key, get_storage_service
 
         try:
@@ -416,9 +418,7 @@ class ExportProcessor:
             if not nodes:
                 raise ValueError("No nodes found for project export")
 
-            failed = sorted(
-                n.concept_id for n in nodes if n.concept_id in note_failures and not self._has_note(n)
-            )
+            failed = sorted(n.concept_id for n in nodes if n.concept_id in note_failures and not self._has_note(n))
             if len(failed) == len(nodes):
                 reason = note_failures[failed[0]].get("error", "Unknown error")
                 raise ValueError(f"No notes could be generated: {reason}")
@@ -444,20 +444,23 @@ class ExportProcessor:
                 "failed_notes": len(failed),
                 "failed_concepts": failed,
             }
-            self._update_metadata(db, {
-                "status": "complete",
-                # a partial vault never reads as 100%
-                "progress": int((total - len(failed)) / total * 100),
-                "message": message,
-                "download_url": zip_filename,  # a storage key; the download route turns it into a signed url
-                "retrying": False,
-                **summary,
-            })
+            self._update_metadata(
+                db,
+                {
+                    "status": "complete",
+                    # a partial vault never reads as 100%
+                    "progress": int((total - len(failed)) / total * 100),
+                    "message": message,
+                    "download_url": zip_filename,  # a storage key; the download route turns it into a signed url
+                    "retrying": False,
+                    **summary,
+                },
+            )
             # a partial vault is a warning so it can be found
             logger.log(
                 logging.WARNING if failed else logging.INFO,
                 f"assembled vault for project {self.project_id}: {total - len(failed)}/{total} notes, "
-                f"{len(failed)} failed"
+                f"{len(failed)} failed",
             )
             return summary
 

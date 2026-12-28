@@ -57,7 +57,8 @@ export function keyMismatch(provider: Provider, key: string): string | null {
     .sort((a, b) => b.prefix.length - a.prefix.length)[0];
 
   const { label, prefixes } = providerInfo(provider);
-  if (!match) return `${label} keys usually start with ${prefixes.join(' or ')}, so check that you copied the whole key.`;
+  if (!match)
+    return `${label} keys usually start with ${prefixes.join(' or ')}, so check that you copied the whole key.`;
   if (match.id !== provider) return `This key looks like it is from ${match.label}, but ${label} is selected.`;
   return null;
 }

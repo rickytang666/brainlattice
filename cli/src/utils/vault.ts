@@ -42,7 +42,11 @@ export function displayPath(fullPath: string): string {
 /** a title is the uploaded file's name until someone renames the project on the website */
 export function baseName(title: string): string {
   // windows allows none of these in a folder name, nor a dot at the end; slashes and ".." would also leave the vault
-  const name = title.trim().replace(/\.pdf$/i, '').replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').replace(/[. ]+$/, '');
+  const name = title
+    .trim()
+    .replace(/\.pdf$/i, '')
+    .replace(/[<>:"/\\|?*\x00-\x1f]/g, '_')
+    .replace(/[. ]+$/, '');
   return name || 'untitled';
 }
 
@@ -54,9 +58,13 @@ export async function confirmReplace(title: string, vault: VaultTarget): Promise
   if (!fs.existsSync(folder) || fs.readdirSync(folder).length === 0) return true;
 
   if (!canPrompt()) {
-    throw new Error(`${displayPath(folder)} already exists, and there is no terminal to ask before replacing its notes. Move it, or pick another vault with --vault.`);
+    throw new Error(
+      `${displayPath(folder)} already exists, and there is no terminal to ask before replacing its notes. Move it, or pick another vault with --vault.`,
+    );
   }
-  warn(`${displayPath(folder)} already exists. Notes with the same names will be replaced, along with any edits you made to them.`);
+  warn(
+    `${displayPath(folder)} already exists. Notes with the same names will be replaced, along with any edits you made to them.`,
+  );
   if (await confirm('Replace them?')) return true;
   closeRail('Nothing was changed');
   return false;
@@ -81,12 +89,15 @@ export async function exportVault(
   );
   if (isAlreadyRunning) done('An export was already running, so this waits for it');
 
-  const { failed_notes: failedNotes, total_notes: totalNotes } = await step('Writing notes', 'Wrote the notes', (relabel) =>
-    explainStop(
-      signal,
-      `Stopped waiting, but the server is still writing the notes. Run ${resume} to get the vault.`,
-      () => waitForExport(api, projectId, relabel, signal),
-    ),
+  const { failed_notes: failedNotes, total_notes: totalNotes } = await step(
+    'Writing notes',
+    'Wrote the notes',
+    (relabel) =>
+      explainStop(
+        signal,
+        `Stopped waiting, but the server is still writing the notes. Run ${resume} to get the vault.`,
+        () => waitForExport(api, projectId, relabel, signal),
+      ),
   );
   if (failedNotes) warn(`${failedNotes} of ${totalNotes} notes could not be written. ${resume} tries them again.`);
 
@@ -101,7 +112,12 @@ export async function exportVault(
   closeRail(`Vault ready in ${formatElapsed(startedAt)}`, displayPath(extractDir));
 }
 
-async function waitForExport(api: ApiClient, projectId: string, relabel: (text: string) => void, signal: AbortSignal): Promise<any> {
+async function waitForExport(
+  api: ApiClient,
+  projectId: string,
+  relabel: (text: string) => void,
+  signal: AbortSignal,
+): Promise<any> {
   while (true) {
     await sleep(POLL_INTERVAL_MS, signal);
     const exported = await api.get(`project/${projectId}/export/status`);

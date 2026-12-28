@@ -1,16 +1,17 @@
-from services.embedding_service import EmbeddingService
-from core.llm_key import LLMKey
-from services.llm.model_resolver import text_agent
-from services.llm.prompt_service import get_prompt_service
-from services.llm.utils import repair_note_markdown
-from db.session import SessionLocal
-from sqlalchemy import text
-from typing import List
 import logging
 import time
 from collections import defaultdict
-from tenacity import retry, retry_if_exception, wait_exponential, stop_after_attempt
+
+from sqlalchemy import text
+from tenacity import retry, retry_if_exception, stop_after_attempt, wait_exponential
+
 from core.errors import rate_limit
+from core.llm_key import LLMKey
+from db.session import SessionLocal
+from services.embedding_service import EmbeddingService
+from services.llm.model_resolver import text_agent
+from services.llm.prompt_service import get_prompt_service
+from services.llm.utils import repair_note_markdown
 
 logger = logging.getLogger(__name__)
 
@@ -41,7 +42,7 @@ class NodeNoteService:
         # seconds summed across notes; concurrent notes overlap, so these can exceed wall-clock
         self.timings: dict[str, float] = defaultdict(float)
 
-    def prepare_contexts(self, project_id: str, concept_ids: List[str]) -> List[str]:
+    def prepare_contexts(self, project_id: str, concept_ids: list[str]) -> list[str]:
         """rag context for each concept: one batched embedding call, then one batched vector search"""
         if not concept_ids:
             return []
@@ -55,17 +56,20 @@ class NodeNoteService:
         # called from a worker thread, and sessions can't be shared across threads
         db = SessionLocal()
         try:
-            rows = db.execute(_BATCH_CHUNK_SEARCH, {
-                "ords": list(range(len(vectors))),
-                "vectors": ["[" + ",".join(map(str, v)) + "]" for v in vectors],
-                "project_id": str(project_id),
-                "per_note": RAG_CHUNKS_PER_NOTE,
-            }).all()
+            rows = db.execute(
+                _BATCH_CHUNK_SEARCH,
+                {
+                    "ords": list(range(len(vectors))),
+                    "vectors": ["[" + ",".join(map(str, v)) + "]" for v in vectors],
+                    "project_id": str(project_id),
+                    "per_note": RAG_CHUNKS_PER_NOTE,
+                },
+            ).all()
         finally:
             db.close()
             self.timings["rag_search"] += time.perf_counter() - search_start
 
-        chunks_by_concept: List[List[str]] = [[] for _ in concept_ids]
+        chunks_by_concept: list[list[str]] = [[] for _ in concept_ids]
         for ord_, content in rows:
             chunks_by_concept[ord_].append(content)
         return ["\n\n".join(chunks) if chunks else NO_CONTEXT for chunks in chunks_by_concept]
@@ -75,7 +79,7 @@ class NodeNoteService:
         concept_id: str,
         context_chunks: str,
         valid_concept_ids: set[str],
-        outbound_links: List[str] | None = None,
+        outbound_links: list[str] | None = None,
     ) -> str:
         """`context_chunks` is what prepare_contexts returned for this concept"""
         links_str = ", ".join([f"[[{link}]]" for link in (outbound_links or [])])

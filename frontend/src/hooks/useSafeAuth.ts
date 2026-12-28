@@ -4,7 +4,7 @@ function useSignedOut() {
   return {
     userId: null,
     isLoaded: true,
-    isSignedIn: false
+    isSignedIn: false,
   };
 }
 

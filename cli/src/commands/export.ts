@@ -45,14 +45,17 @@ async function chooseProject(projects: Project[], identifier?: string): Promise<
   }
 
   const problem = describeProblem(matches, identifier);
-  if (!canPrompt()) throw new Error(problem ?? 'say which project to export, by title or ID. `brainlattice list` shows both.');
+  if (!canPrompt())
+    throw new Error(problem ?? 'say which project to export, by title or ID. `brainlattice list` shows both.');
   if (problem) warn(problem);
 
   return choose(
     'Project',
     (matches.length > 0 ? matches : projects).map((project) => ({
       label: projectLabel(project),
-      hint: [shortId(project.id), formatDate(project.created_at), project.status !== 'complete' && project.status].filter(Boolean).join(', '),
+      hint: [shortId(project.id), formatDate(project.created_at), project.status !== 'complete' && project.status]
+        .filter(Boolean)
+        .join(', '),
       value: project,
     })),
   );

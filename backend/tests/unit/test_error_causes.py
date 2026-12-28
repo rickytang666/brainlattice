@@ -1,4 +1,5 @@
 """every failure leaves its cause in the logs once, without quoting a token, the ai provider or its reply."""
+
 import asyncio
 import base64
 import json
@@ -11,21 +12,11 @@ import jwt
 import openai
 import pydantic
 import pytest
+from export_harness import harness, run_until_done  # noqa: F401 (harness is a fixture)
 from fastapi import HTTPException
 from pydantic_ai.exceptions import ModelHTTPError, UnexpectedModelBehavior
 from sqlalchemy.exc import DataError, OperationalError
 from tenacity import wait_none
-
-from core import auth
-from core.errors import UserFacingError, to_http_error
-from core.logger import log_job_failed
-from export_harness import harness, run_until_done  # noqa: F401 (harness is a fixture)
-from routers import worker
-from schemas.graph import GraphData, GraphNode
-from services import ingestion_processor
-from services.llm.concept_validator import ConceptValidator
-from services.llm.orphan_link_service import OrphanLinkService
-from services.llm.seed_extractor import SeedExtractor
 from test_http_errors import provider_error
 from test_ingest_retry_chunks import pipeline  # noqa: F401 (fixture)
 from test_job_logs import entries  # noqa: F401 (fixture)
@@ -38,6 +29,16 @@ from test_task_dispatch import (  # noqa: F401 (configure, jobs and owned_projec
     owned_project,
 )
 
+from core import auth
+from core.errors import UserFacingError, to_http_error
+from core.logger import log_job_failed
+from routers import worker
+from schemas.graph import GraphData, GraphNode
+from services import ingestion_processor
+from services.llm.concept_validator import ConceptValidator
+from services.llm.orphan_link_service import OrphanLinkService
+from services.llm.seed_extractor import SeedExtractor
+
 SECRET = "sentence-from-the-pdf"
 
 
@@ -47,7 +48,9 @@ def messages(entries, text):
 
 class TestFailedRequests:
     def test_an_unreachable_database_leaves_its_traceback(self, entries):
-        assert to_http_error(OperationalError("SELECT 1", {}, Exception("neon is down")), "graph get").status_code == 503
+        assert (
+            to_http_error(OperationalError("SELECT 1", {}, Exception("neon is down")), "graph get").status_code == 503
+        )
         (entry,) = entries()
         assert (entry["severity"], entry["message"]) == ("WARNING", "graph get returned 503: Connection error")
         assert "neon is down" in entry["traceback"]
@@ -67,7 +70,6 @@ class TestFailedRequests:
         (entry,) = entries()
         assert f"HTTP {code}" in entry["message"]
         assert "sk-abc" not in str(entry)
-
 
     def test_bad_data_we_sent_the_database_leaves_its_traceback(self, entries):
         assert to_http_error(DataError("UPDATE x", {}, Exception("integer out of range")), "save").status_code == 400
@@ -89,7 +91,9 @@ def ai_errors():
 
 class TestTracebacksOfAIErrors:
     @pytest.mark.parametrize("error", ai_errors(), ids=lambda e: type(e).__name__)
-    @pytest.mark.parametrize("log", [log_job_failed, lambda e: to_http_error(e, "note generation")], ids=["job", "request"])
+    @pytest.mark.parametrize(
+        "log", [log_job_failed, lambda e: to_http_error(e, "note generation")], ids=["job", "request"]
+    )
     def test_keep_where_it_failed_and_its_type_but_no_text(self, entries, log, error):
         def step_that_failed():
             raise error
@@ -168,7 +172,9 @@ class TestJobEndings:
         assert "1 of 1 chunks failed" in entry["message"]
 
     def test_an_export_with_failed_notes_ends_with_a_warning(self, harness, entries):
-        processor, *_ = harness(["grana", "stroma"], {"grana": lambda: provider_error(openai.UnprocessableEntityError, 422)})
+        processor, *_ = harness(
+            ["grana", "stroma"], {"grana": lambda: provider_error(openai.UnprocessableEntityError, 422)}
+        )
         assert run_until_done(processor)["failed_notes"] == 1
         (entry,) = [e for e in entries() if "assembled vault" in e["message"]]
         assert entry["severity"] == "WARNING"
@@ -194,11 +200,11 @@ class TestJobEndings:
 
 class TestRejectedTokens:
     # the shapes google's parser quotes back: too few parts, an unreadable part, and a part that isn't an object
-    TOKENS = [
+    TOKENS = (
         SECRET,
         f"{SECRET}.{SECRET}.{SECRET}",
         ".".join([base64.urlsafe_b64encode(f'"{SECRET}"'.encode()).decode()] * 3),
-    ]
+    )
 
     @pytest.mark.parametrize("token", TOKENS)
     def test_a_malformed_worker_token_is_not_logged(self, monkeypatch, entries, token):

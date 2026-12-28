@@ -1,4 +1,5 @@
 """a failed save must not put pdf or note text in the error, since errors are logged and shown to the user."""
+
 import os
 import traceback
 import uuid
@@ -25,10 +26,12 @@ def engine():
     with engine.begin() as conn:
         conn.execute(text(f"create schema {schema}"))
         # built by hand because the test database has no vector extension
-        conn.execute(text(
-            "create table chunks (id uuid primary key, file_id uuid not null, content text, embedding_384 text,"
-            " embedding_model text, chunk_metadata jsonb default '{}', created_at timestamptz default now())"
-        ))
+        conn.execute(
+            text(
+                "create table chunks (id uuid primary key, file_id uuid not null, content text, embedding_384 text,"
+                " embedding_model text, chunk_metadata jsonb default '{}', created_at timestamptz default now())"
+            )
+        )
     yield engine
     with engine.begin() as conn:
         conn.execute(text(f"drop schema {schema} cascade"))
