@@ -128,8 +128,7 @@ async def list_all_projects(
                         if job.status == "failed":
                             base_p["status"] = "failed"
                 else:
-                    # check if project is stale (pre-allocated but phase 3 never reached)
-                    # if older than the upload window with no job_id, mark as failed
+                    # no job after the upload window means the file never arrived
                     if p.created_at:
                         # normalize created_at to utc if naive
                         p_created = p.created_at

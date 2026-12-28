@@ -1,7 +1,4 @@
-"""
-conceptvalidator: llm pass to identify invalid concept ids (metadata, dates, etc.).
-c3 — single call per document to clean extraction noise.
-"""
+"""finds concept ids that aren't concepts, such as dates and document metadata, with one llm call per document."""
 import asyncio
 import json
 import logging

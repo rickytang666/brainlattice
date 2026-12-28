@@ -6,11 +6,7 @@ from schemas.graph import GraphNode
 from services.embedding_service import EmbeddingService
 
 class EntityResolver:
-    """
-    Handles conceptual deduplication (entity resolution) within the graph.
-    Uses semantic embeddings + agglomerative clustering to merge near-synonyms.
-    No LLM. Step 3 Reduce phase.
-    """
+    """merges near-synonyms by clustering their embeddings, without an llm"""
 
     def __init__(self, embedder: EmbeddingService, clustering_threshold: float = 0.88):
         self.embedder = embedder

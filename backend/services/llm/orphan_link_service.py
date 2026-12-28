@@ -18,11 +18,7 @@ logger = logging.getLogger(__name__)
 
 
 class OrphanLinkService:
-    """
-    suggests outbound + inbound links for degree-0 nodes.
-    only runs for nodes with 0 outbound and 0 inbound links.
-    no rag — uses canonical list only.
-    """
+    """asks the llm to link concepts that have no links at all; it sees only concept names, no pdf text"""
 
     MAX_LINKS_PER_DIRECTION = 5
 

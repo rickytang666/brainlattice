@@ -109,10 +109,7 @@ class TaskOrchestrator:
         filename: str, 
         user_id: Optional[str] = None
     ) -> Dict[str, Any]:
-        """
-        Phase 1: Pre-allocate project and S3 key.
-        Returns presigned URL for PUT.
-        """
+        """creates the project and a signed link to upload its file to; the job starts in finalize_ingestion"""
         from db.session import SessionLocal
         from db import models
         file_id = str(uuid.uuid4())
@@ -157,9 +154,7 @@ class TaskOrchestrator:
         user_id: Optional[str] = None,
         background_tasks: Optional[Any] = None
     ) -> Dict[str, Any]:
-        """
-        Phase 2: Once file is in R2, trigger the processing job.
-        """
+        """starts the job for a project whose file has been uploaded"""
         await self._check_uploaded_file(project_id, s3_key, user_id)
 
         job_id = str(uuid.uuid4())

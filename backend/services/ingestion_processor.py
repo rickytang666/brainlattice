@@ -307,13 +307,12 @@ class IngestionProcessor:
         text: str,
         llm: LLMKey,
     ) -> Tuple[List[Any], Dict[str, int]]:
-        """runs per-chunk extraction (step 1 seed + step 2 map). returns graphs and chunk counts."""
+        """extracts a graph from each chunk, returning the graphs and the chunk counts"""
 
         extraction_chunks = create_extraction_chunks(text, chunk_size=8000, overlap=200)
         # before the seed call, so the list shows 0 of the total while the seed is found
         self._save_parts_done(0, len(extraction_chunks))
 
-        # step 1: global seed from headers (h1/h2/h3)
         header_text = self._extract_headers(text)
         seed_ids: List[str] = []
         if header_text:
@@ -328,7 +327,6 @@ class IngestionProcessor:
             except Exception as e:
                 logger.warning(f"seed extraction failed, continuing without seed: {describe_error(e)}")
 
-        # step 2: extract from each chunk (~8k chars)
         logger.info(f"extracting graph from {len(extraction_chunks)} chunks...")
 
         chunk_extractor = ChunkExtractor(llm)
