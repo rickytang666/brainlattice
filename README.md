@@ -96,16 +96,20 @@ To run BrainLattice on your own machine, follow the [self-hosting guide](docs/se
 
 You need `uv`, `pnpm`, Node.js, Postgres and Make. Run these from the repo root:
 
-| Command       | Purpose                                                       |
-| ------------- | ------------------------------------------------------------- |
-| `make setup`  | Install dependencies and turn on the commit hook              |
-| `make check`  | Check lint, formatting and types, also run before each commit |
-| `make fix`    | Fix formatting and simple lint errors                         |
-| `make test`   | Run the server and CLI tests                                  |
-| `make ci`     | Run the checks, tests and builds, before a push               |
-| `make doctor` | Run React Doctor on the website                               |
+| Command                    | Purpose                                                       |
+| -------------------------- | ------------------------------------------------------------- |
+| `make setup`               | Install dependencies and turn on the commit hook              |
+| `make dev`                 | Run the app locally with live reload and sample projects      |
+| `make dev-cli ARGS="list"` | Run the CLI you're working on against it                      |
+| `make check`               | Check lint, formatting and types, also run before each commit |
+| `make fix`                 | Fix formatting and simple lint errors                         |
+| `make test`                | Run the server and CLI tests                                  |
+| `make ci`                  | Run the checks, tests and builds, before a push               |
+| `make doctor`              | Run React Doctor on the website                               |
 
 For one part, add its name, such as `make check-backend` or `make test-cli`.
+
+`make dev` also needs Docker, but no accounts, API key or `.env` files. It uses ports 5300 and 5301, and deletes its data when you stop it.
 
 ## Contributions
 

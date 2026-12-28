@@ -1,0 +1,12 @@
+# make dev's changes to the database and storage in compose.yaml
+services:
+  db:
+    # !override replaces the self-hosting ports instead of adding to them, and Docker picks a free one
+    ports: !override
+      - 127.0.0.1::5432
+
+  storage:
+    environment:
+      VGW_CORS_ALLOW_ORIGIN: http://127.0.0.1:5300
+    ports: !override
+      - 127.0.0.1::9000
