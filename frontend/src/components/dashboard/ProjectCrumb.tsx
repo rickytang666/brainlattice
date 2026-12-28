@@ -1,5 +1,4 @@
 import { useEffect, useRef } from "react";
-import { Link } from "react-router-dom";
 
 interface ProjectCrumbProps {
   title: string;
@@ -49,12 +48,8 @@ export function ProjectCrumb({ title, editing, onEditingChange, onRename }: Proj
   }, [editing]);
 
   return (
-    <div data-crumb className="flex items-center gap-2 min-w-0 flex-1 text-muted-foreground">
-      {/* a phone has no room for these, and the logo goes home too */}
-      <Link to="/" className="max-sm:hidden hover:text-foreground">
-        Projects
-      </Link>
-      <span aria-hidden className="max-sm:hidden">/</span>
+    <div data-crumb className="flex items-center gap-4 min-w-0 flex-1">
+      <span aria-hidden className="max-sm:hidden text-muted-foreground">/</span>
       {editing ? (
         <RenameField
           title={title}
