@@ -17,8 +17,6 @@ DISPATCH_DEADLINE_SECONDS = 1800
 
 
 class CloudTasksService:
-    """publishes worker tasks to a cloud tasks queue"""
-
     def __init__(self):
         self._client = tasks_v2.CloudTasksClient()
         self._queue_path = self._client.queue_path(
@@ -28,7 +26,6 @@ class CloudTasksService:
         )
 
     def publish_task(self, destination_url: str, payload: Dict[str, Any]) -> str:
-        """publish json payload to worker url, returning the task name"""
         http_request = tasks_v2.HttpRequest(
             http_method=tasks_v2.HttpMethod.POST,
             url=destination_url,

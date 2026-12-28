@@ -50,26 +50,21 @@ def lift_headings_out_of_code(marked: str) -> str:
     return "\n".join(lines)
 
 def clean_markdown(text: str) -> str:
-    """post-process markdown to fix common extraction issues"""
-    # fix hyphenated words at line breaks
+    # a word split over two lines
     text = re.sub(r'(\w+)-\n(\w+)', r'\1\2', text)
     
-    # normalize multiple spaces
     text = re.sub(r' +', ' ', text)
     
-    # limit excessive newlines (max 2 consecutive)
     text = re.sub(r'\n{3,}', '\n\n', text)
     
-    # normalize bullet points
     text = text.replace('• ', '- ')
     
-    # remove replacement characters
+    # left where the pdf's text couldn't be decoded
     text = text.replace('\ufffd', '')
     
     return text.strip()
 
 def extract_text_from_pdf(pdf_content: bytes) -> str:
-    """extract and clean markdown from pdf bytes"""
     pdf_file = io.BytesIO(pdf_content)
     try:
         doc = fitz.open(stream=pdf_file, filetype="pdf")
@@ -81,7 +76,5 @@ def extract_text_from_pdf(pdf_content: bytes) -> str:
     return clean_markdown(lift_headings_out_of_code(md_text))
 
 class PDFService:
-    """service wrapper for pdf extraction"""
-
     def extract_content(self, pdf: bytes) -> str:
         return extract_text_from_pdf(pdf)

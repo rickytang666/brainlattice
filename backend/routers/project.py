@@ -130,7 +130,6 @@ async def list_all_projects(
                 else:
                     # no job after the upload window means the file never arrived
                     if p.created_at:
-                        # normalize created_at to utc if naive
                         p_created = p.created_at
                         if p_created.tzinfo is None:
                             p_created = p_created.replace(tzinfo=timezone.utc)
@@ -262,7 +261,6 @@ async def get_node_note(
             outbound_links=node.outbound_links,
         )
         
-        # persist generated note
         node.content = note_content
         db.commit()
         logger.info(f"generated note for {concept_id} in project {project_id}")

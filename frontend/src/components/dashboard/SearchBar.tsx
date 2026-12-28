@@ -17,12 +17,11 @@ export default function SearchBar({ data, search, onSearch, onSelectNode, inputR
   const wrapperRef = useRef<HTMLDivElement>(null);
   const { query } = search;
 
-  // init fuse.js with node data
   const fuse = useMemo(() => {
     if (!data?.nodes) return null;
     return new Fuse(data.nodes, {
       keys: ["id", "aliases"],
-      threshold: 0.3, // fuzzy matching threshold
+      threshold: 0.3,
       distance: 100,
     });
   }, [data]);
@@ -32,7 +31,6 @@ export default function SearchBar({ data, search, onSearch, onSelectNode, inputR
     return search.matches.slice(0, 8).flatMap((id) => byId.get(id) ?? []);
   }, [data, search.matches]);
 
-  // handle outside click to close dropdown
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
       if (
@@ -108,7 +106,6 @@ export default function SearchBar({ data, search, onSearch, onSelectNode, inputR
         )}
       </label>
 
-      {/* dropdown results */}
       {isOpen && query && results.length > 0 && (
         <div className="absolute top-full left-0 right-0 min-w-[220px] mt-1.5 z-30 bg-card border border-border rounded-md overflow-hidden max-h-96 overflow-y-auto">
           {results.map((result, index) => (

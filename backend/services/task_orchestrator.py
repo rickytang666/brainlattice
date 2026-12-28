@@ -268,9 +268,6 @@ class TaskOrchestrator:
         background_tasks: Optional[Any] = None,
         hold_token: Optional[str] = None,
     ) -> str:
-        """
-        triggers the vault export process by publishing a prepare_export task
-        """
         payload = {
             "action": "prepare_export",
             "project_id": project_id,

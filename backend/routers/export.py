@@ -35,7 +35,6 @@ async def trigger_obsidian_export(
                 "export": (project.project_metadata or {}).get("export", {"status": "none"}),
             }
 
-        # update metadata status
         metadata = project.project_metadata or {}
         metadata["export"] = {
             "status": "pending",
@@ -46,7 +45,6 @@ async def trigger_obsidian_export(
         flag_modified(project, "project_metadata")
         db.commit()
 
-        # trigger background worker
         from services.task_orchestrator import QUEUE_FAILED_MESSAGE, TaskOrchestrator
         try:
             await TaskOrchestrator().trigger_export(

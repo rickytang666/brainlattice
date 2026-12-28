@@ -13,7 +13,6 @@ import os
 setup_logger()
 logger = logging.getLogger(__name__)
 
-# initialize settings
 settings = get_settings()
 
 # without clerk, any caller can claim any user id; cloud run always sets K_SERVICE
@@ -45,8 +44,6 @@ app = FastAPI(
     version="1.0.0"
 )
 
-# cors middleware. defaults to "*" for local dev; set CORS_ALLOW_ORIGINS to the
-# real frontend origins in production.
 _origins = [o.strip() for o in settings.CORS_ALLOW_ORIGINS.split(",") if o.strip()]
 if _origins == ["*"]:
     logger.warning(
@@ -61,7 +58,6 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# register routers
 app.include_router(project.router, prefix="/api", tags=["project"])
 app.include_router(ingest.router, prefix="/api", tags=["ingest"])
 app.include_router(export.router, prefix="/api", tags=["export"])

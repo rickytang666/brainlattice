@@ -5,7 +5,6 @@ from unittest.mock import MagicMock, patch
 
 from botocore.exceptions import ClientError
 
-# fix path
 sys.path.append(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 from services.storage_service import S3StorageService
@@ -16,7 +15,6 @@ def mock_boto3():
         yield mock
 
 def test_upload_file(mock_boto3):
-    # setup
     mock_s3 = MagicMock()
     mock_boto3.return_value = mock_s3
     
@@ -24,19 +22,15 @@ def test_upload_file(mock_boto3):
     content = b"test content"
     filename = "test.pdf"
     
-    # act
     result = service.upload_file(content, filename)
     
-    # assert
     assert result == filename
     mock_s3.upload_fileobj.assert_called_once()
     
 def test_download_file(mock_boto3):
-    # setup
     mock_s3 = MagicMock()
     mock_boto3.return_value = mock_s3
     
-    # mock download_fileobj writing to the buffer
     def side_effect(bucket, key, fileobj):
         fileobj.write(b"downloaded content")
 
@@ -44,24 +38,19 @@ def test_download_file(mock_boto3):
     
     service = S3StorageService()
     
-    # act
     content = service.download_file("test.pdf")
     
-    # assert
     assert content == b"downloaded content"
     mock_s3.download_fileobj.assert_called_once()    
 
 def test_delete_file(mock_boto3):
-    # setup
     mock_s3 = MagicMock()
     mock_boto3.return_value = mock_s3
     
     service = S3StorageService()
     
-    # act
     service.delete_file("test.pdf")
     
-    # assert
     mock_s3.delete_object.assert_called_once_with(Bucket=service.bucket, Key="test.pdf")
 
 

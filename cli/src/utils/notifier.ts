@@ -6,12 +6,11 @@ import { accent } from './ui.js';
 
 const CONFIG_DIR = path.join(os.homedir(), '.brainlattice');
 const CACHE_FILE = path.join(CONFIG_DIR, 'update-check.json');
-const CHECK_INTERVAL = 24 * 60 * 60 * 1000; // 24 hours
+const CHECK_INTERVAL = 24 * 60 * 60 * 1000;
 
 /** a notice to print when a newer version is out; looks at most once a day */
 export async function findUpdateNotice(currentVersion: string): Promise<string | null> {
   try {
-    // check cache
     if (fs.existsSync(CACHE_FILE)) {
       const cache = JSON.parse(fs.readFileSync(CACHE_FILE, 'utf-8'));
       if (Date.now() - cache.lastCheck < CHECK_INTERVAL) {
@@ -19,14 +18,12 @@ export async function findUpdateNotice(currentVersion: string): Promise<string |
       }
     }
 
-    // check npm registry (short timeout)
     const response = await fetch('https://registry.npmjs.org/brainlattice/latest', {
       signal: AbortSignal.timeout(1000),
     });
     if (!response.ok) return null;
     const { version: latestVersion } = (await response.json()) as { version: string };
 
-    // update cache
     if (!fs.existsSync(CONFIG_DIR)) {
       fs.mkdirSync(CONFIG_DIR, { recursive: true });
     }
@@ -35,7 +32,6 @@ export async function findUpdateNotice(currentVersion: string): Promise<string |
       latestVersion
     }));
 
-    // compare versions
     if (isNewer(latestVersion, currentVersion)) {
       return `${chalk.dim('Update available:')} ${currentVersion} → ${accent(latestVersion)}. Run \`npm install -g brainlattice\` to get it.`;
     }

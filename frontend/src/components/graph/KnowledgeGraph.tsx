@@ -326,7 +326,6 @@ export default function KnowledgeGraph({
 
   useEffect(() => () => window.clearTimeout(restTimer.current), []);
 
-  // physics tweaks
   useEffect(() => {
     if (fgRef.current) {
       fgRef.current.d3Force("charge")?.strength(-100); // stronger repulsion for spacing

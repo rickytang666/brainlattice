@@ -1,4 +1,3 @@
-"""clerk jwt verification."""
 import logging
 from typing import Any, Dict, Optional
 from uuid import UUID

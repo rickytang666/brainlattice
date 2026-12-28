@@ -13,9 +13,7 @@ class EntityResolver:
         self.threshold = clustering_threshold
 
     def get_id_map(self, raw_nodes: List[GraphNode]) -> Dict[str, str]:
-        """
-        computes mapping from original ids to resolved canonical ids
-        """
+        """maps each id to the most used id among its near-synonyms"""
         if not raw_nodes:
             return {}
 
@@ -23,14 +21,12 @@ class EntityResolver:
         if len(unique_ids) < 2:
             return {node_id: node_id for node_id in unique_ids}
 
-        # embed and normalize
         embeddings = self.embedder.get_embeddings(unique_ids)
         X = np.array(embeddings)
         norms = np.linalg.norm(X, axis=1, keepdims=True)
         norms[norms == 0] = 1
         X_norm = X / norms
 
-        # cluster similar entities
         dist_threshold = np.sqrt(2 * (1 - self.threshold))
         clustering = AgglomerativeClustering(
             n_clusters=None,
@@ -40,12 +36,10 @@ class EntityResolver:
         )
         labels = clustering.fit_predict(X_norm)
 
-        # form clusters
         clusters: Dict[int, List[str]] = {}
         for node_id, label in zip(unique_ids, labels):
             clusters.setdefault(label, []).append(node_id)
 
-        # canonicalize each cluster (pick most frequent id)
         id_map = {}
         raw_id_counts = Counter(n.id for n in raw_nodes)
 

@@ -50,7 +50,6 @@ class Chunk(Base):
     )
 
 class Job(Base):
-    """async job state"""
     __tablename__ = "jobs"
 
     id = Column(String, primary_key=True)
