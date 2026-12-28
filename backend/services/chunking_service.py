@@ -37,7 +37,6 @@ class Chunk:
 
     @property
     def page_content(self) -> str:
-        """langchain-compatible alias for text"""
         return self.text
 
 class RecursiveMarkdownSplitter:

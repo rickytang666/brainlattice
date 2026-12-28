@@ -61,7 +61,7 @@ async function sendPdf(file: File, userId: string | null | undefined, onProject:
   const { upload_url, s3_key, project_id } = await requestRes.json();
   onProject(project_id);
 
-  // direct upload to r2 (bypasses lambda 6mb limit)
+  // a plain fetch, since this goes to storage, which must not see the login or the API key
   const uploadRes = await fetch(upload_url, {
     method: "PUT",
     // the upload url is signed for this type, and some systems report none for a PDF

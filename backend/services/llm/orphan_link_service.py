@@ -121,7 +121,6 @@ class OrphanLinkService:
         concept_id: str,
         canonical_list: List[str],
     ) -> Dict[str, List[str]]:
-        """call cheap llm to suggest outbound + inbound links."""
         prompt = self.prompts.render(
             "orphan_link_completion.jinja",
             concept_id=concept_id,

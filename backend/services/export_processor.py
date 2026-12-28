@@ -459,7 +459,7 @@ class ExportProcessor:
                 # a partial vault never reads as 100%
                 "progress": int((total - len(failed)) / total * 100),
                 "message": message,
-                "download_url": zip_filename, # frontend will convert to public url or signed url
+                "download_url": zip_filename,  # a storage key; the download route turns it into a signed url
                 "retrying": False,
                 **summary,
             })

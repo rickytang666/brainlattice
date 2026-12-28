@@ -159,7 +159,6 @@ class IngestionProcessor:
             self.jobs.update_metadata(self.job_id, {"extraction_done": None})
             self.jobs.update_progress(self.job_id, "processing", 60)
 
-            # extract conceptual graph (stateful windowing)
             logger.info("extracting conceptual graph...")
             extract_start = time.time()
             # the first client for a provider loads its library, which takes seconds; the steps below then build theirs at once
@@ -198,7 +197,6 @@ class IngestionProcessor:
             filtered_graph = filter_invalid_nodes(resolved_graph, all_invalid)
             self.timings['concept_validation'] = time.time() - filter_start
 
-            # connectivity phase: ensure graph is a single connected component
             logger.info("connecting orphan components...")
             connected_graph = await _run_heavy(self.connector.connect_orphans, filtered_graph)
 

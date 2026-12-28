@@ -26,10 +26,6 @@ class SeedExtractor:
         self.prompts = get_prompt_service()
 
     async def extract_seed_from_headers(self, header_text: str) -> List[str]:
-        """
-        convert document headers into canonical concept ids.
-        returns a list of strings (e.g. ["calculus", "limit", "derivative"]).
-        """
         if not header_text.strip():
             logger.warning("empty header text, returning empty seed")
             return []

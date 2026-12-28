@@ -247,7 +247,6 @@ async def get_node_note(
                 "cached": True
             }
             
-        # generate note (RAG always, no cache)
         note_service = await asyncio.to_thread(_build_note_service, require_llm_key(context.llm))
 
         # off the event loop: it runs the local embedding model and opens its own session

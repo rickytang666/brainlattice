@@ -52,11 +52,6 @@ async def _run_local(payload: Dict[str, Any]):
 
 
 class TaskOrchestrator:
-    """
-    handles high-level api ingestion and task dispatching:
-    sign an upload link -> create job -> publish task to the queue
-    """
-
     def __init__(self):
         self.storage = get_storage_service()
         self.jobs = get_job_service()
@@ -176,7 +171,6 @@ class TaskOrchestrator:
             "user_id": user_id,
         }
         
-        # update project metadata with job_id for frontend tracking
         from db.session import SessionLocal
         from db import models
         db = SessionLocal()

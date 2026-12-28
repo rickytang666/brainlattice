@@ -195,7 +195,7 @@ function NoteSidebar({
                     {children}
                   </h3>
                 ),
-                // removed 'p' component to allow rehype-katex display blocks to render correctly without nesting issues
+                // no `p` here: replacing it breaks how display formulas nest
                 ul: ({ children }) => (
                   <ul className="list-disc list-outside ml-[18px] mb-3.5">
                     {children}

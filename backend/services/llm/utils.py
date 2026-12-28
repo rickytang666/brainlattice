@@ -7,11 +7,7 @@ def strip_code_fence(raw: str) -> str:
 
 
 def repair_note_markdown(text: str, valid_concept_ids: set[str] | None = None) -> str:
-    """
-    repair common llm markdown issues in study notes.
-    safe, non-destructive fixes.
-    valid_concept_ids: if provided, [[x]] for x not in this set is converted to plain text (prevents broken links).
-    """
+    """repairs markdown mistakes models make; with `valid_concept_ids`, a [[link]] to any other concept becomes plain text"""
     if not text or not text.strip():
         return text
 

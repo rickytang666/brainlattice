@@ -10,8 +10,8 @@ logger = logging.getLogger(__name__)
 
 class GraphConnector:
     """
-    connects orphan components to the main graph using semantic similarity.
-    acts as a fallback to ensure 100% connectivity.
+    links each group cut off from the main graph to the closest of that graph's best connected concepts.
+    a group with no close enough match stays unlinked.
     """
 
     def __init__(self, embeddings: EmbeddingService):
@@ -70,18 +70,17 @@ class GraphConnector:
                 best_main_node = main_reps[j]
                 score = sim_matrix[i, j]
                 
-                if score > 0.25: # lenient threshold to ensure connectivity
+                if score > 0.25:  # lenient, so few groups stay unlinked
                     logger.info(f"bridging orphan '{best_orphan_node}' -> main '{best_main_node}' (score: {score:.2f})")
                     
                     # update graph data objects
                     orphan_obj = node_map[best_orphan_node]
                     main_obj = node_map[best_main_node]
                     
-                    # add bidirectional link
+                    # one link, which both ends record
                     if best_main_node not in orphan_obj.outbound_links:
                         orphan_obj.outbound_links.append(best_main_node)
                     
-                    # update inbound for consistency
                     if best_orphan_node not in main_obj.inbound_links:
                         main_obj.inbound_links.append(best_orphan_node)
                 else:
