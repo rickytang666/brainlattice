@@ -120,8 +120,7 @@ export default function KnowledgeGraph({
 
   const { theme } = useTheme();
 
-  // determine current active palette (handles "system" preference fallback assuming dark for now)
-  const isDark = theme === "dark" || (theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+  const isDark = theme === "dark";
   const palette = useMemo(() => {
     const colors = isDark ? THEME_COLORS.dark : THEME_COLORS.light;
     return {
