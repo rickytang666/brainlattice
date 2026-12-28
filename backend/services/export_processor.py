@@ -125,7 +125,7 @@ class ExportProcessor:
                         "timings": self._finish_timings(start),
                     }
             else:
-                logger.info(f"no notes left to generate for project {self.project_id}. moving to assembly.")
+                logger.info(f"no notes left to generate for project {self.project_id}")
                 self.timings["setup"] = time.perf_counter() - start
 
             assembly_start = time.perf_counter()

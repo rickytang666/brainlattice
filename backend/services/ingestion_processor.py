@@ -124,7 +124,7 @@ class IngestionProcessor:
                 db.add(db_file)
                 db.flush()
             else:
-                logger.info(f"file {db_file.id} already exists in project {project_id}, skipping duplicate creation.")
+                logger.info(f"reusing file {db_file.id} of project {project_id}")
 
             # another ingest can hold the heavy thread for minutes, too long to keep a transaction and its connection
             db.commit()
@@ -186,7 +186,6 @@ class IngestionProcessor:
             logger.info("connecting orphan components...")
             connected_graph = await _run_heavy(self.connector.connect_orphans, filtered_graph)
 
-            logger.info("fixing degree-0 nodes...")
             orphan_svc = OrphanLinkService(llm)
             connected_graph = await orphan_svc.fix_degree_zero_nodes(connected_graph)
 
@@ -218,7 +217,7 @@ class IngestionProcessor:
                     f"{failed_chunks} of {extraction_stats['extraction_chunks']} chunks failed"
                 )
             else:
-                logger.success(f"pipeline complete: project {project_id} is now live")
+                logger.success(f"pipeline complete: project {project_id}")
             
             return {
                 "project_id": str(project_id),
@@ -243,8 +242,8 @@ class IngestionProcessor:
                     if project:
                         project.status = "failed"
                         db.commit()
-            except Exception as db_err:
-                logger.exception(f"failed to update project status: {db_err}")
+            except Exception:
+                logger.exception(f"could not mark project {project_id} failed")
                 
             raise e
         finally:

@@ -37,7 +37,7 @@ class GraphConnector:
         main_component = components[0]
         orphans = components[1:]
         
-        logger.info(f"dimensions: main component={len(main_component)} nodes. orphans={len(orphans)}.")
+        logger.info(f"main component has {len(main_component)} nodes, orphan components: {len(orphans)}")
         
         main_reps = self._get_representatives(G, main_component, limit=50)
         if not main_reps:

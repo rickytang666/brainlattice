@@ -89,7 +89,6 @@ function NoteSidebar({
   };
 
   useEffect(() => {
-    console.log(`[Interaction] fetch_note: ${conceptId}`);
     let ignore = false;
 
     apiFetchWithLLMKey(
@@ -103,7 +102,6 @@ function NoteSidebar({
       })
       .then((data) => {
         if (!ignore) {
-          console.log(`[Interaction] fetch_note_success: ${conceptId}`);
           setContent(data.content);
           setLoading(false);
         }
