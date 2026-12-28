@@ -60,6 +60,17 @@ export function ProjectCommandPalette({
     };
   }, [open]);
 
+  // focus moves when the menu opens or closes, so a held Enter would press whatever gets it next
+  useEffect(() => {
+    const ignoreHeldEnter = (e: KeyboardEvent) => {
+      if (e.key !== "Enter" || !e.repeat) return;
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    document.addEventListener("keydown", ignoreHeldEnter, true);
+    return () => document.removeEventListener("keydown", ignoreHeldEnter, true);
+  }, []);
+
   // toggle state of the menu
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
