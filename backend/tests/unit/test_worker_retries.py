@@ -307,6 +307,6 @@ class TestIngestStatusDuringRetry:
 
     def test_permanent_fails_even_with_retry_coming(self, monkeypatch):
         processor = ingest_processor(monkeypatch, PERMANENT["openrouter 401 invalid key"], retry_pending=True)
-        with pytest.raises(Exception):
+        with pytest.raises(openai.AuthenticationError):
             asyncio.run(processor.process())
         assert processor.jobs.jobs["j1"]["status"] == "failed"

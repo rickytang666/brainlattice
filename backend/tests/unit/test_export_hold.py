@@ -7,6 +7,7 @@ import threading
 import time
 import uuid
 
+import openai
 import pytest
 from export_harness import LLM, PROJECT_ID, FakeDB, FakeHold, FakeNotes, export_meta, harness, timeout  # noqa: F401
 from fastapi import BackgroundTasks, HTTPException
@@ -116,7 +117,7 @@ class TestTrigger:
         trigger, _, hold, _ = route
         monkeypatch.setattr(task_orchestrator, "TaskOrchestrator", FakeOrchestrator(error=RuntimeError("queue down")))
 
-        with pytest.raises(Exception):
+        with pytest.raises(HTTPException):
             trigger()
 
         assert hold.token is None
@@ -139,7 +140,7 @@ def delivery(hold_token, delay=0.0, attempt=0):
 
 class TestDuplicateDelivery:
     def test_duplicate_while_the_first_runs_exits_without_generating(self, harness):
-        _, project, nodes, _, _ = harness(CONCEPTS[:3], {})
+        _, project, _nodes, _, _ = harness(CONCEPTS[:3], {})
         token = harness.hold.acquire(None, str(PROJECT_ID))
         first, duplicate = delivery(token, delay=0.05), delivery(token)
 
@@ -232,7 +233,7 @@ class TestHoldLifecycle:
 
         failing._enqueue_next_step = enqueue
         failing._may_start_note = lambda deadline: False
-        with pytest.raises(Exception):
+        with pytest.raises(openai.APITimeoutError):
             asyncio.run(failing.process())
 
         assert harness.hold.token == token

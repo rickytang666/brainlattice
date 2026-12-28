@@ -20,7 +20,7 @@ def success(self, message, *args, **kws):
 logging.Logger.success = success
 
 # ids of the queue task being handled; asyncio tasks and to_thread copy it, a plain threading.Thread doesn't
-_task_fields: ContextVar[dict[str, Any]] = ContextVar("task_fields", default={})
+_task_fields: ContextVar[dict[str, Any]] = ContextVar("task_fields")
 
 
 @contextmanager
@@ -63,7 +63,7 @@ class CloudJsonFormatter(logging.Formatter):
             "severity": "NOTICE" if record.levelno == SUCCESS_LEVEL_NUM else record.levelname,
             "message": record.getMessage(),
             "logger": record.name,
-            **_task_fields.get(),
+            **_task_fields.get({}),
         }
         if hasattr(record, "event"):
             entry["event"] = record.event

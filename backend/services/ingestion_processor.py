@@ -248,9 +248,9 @@ class IngestionProcessor:
                         db.commit()
             except Exception as db_err:
                 # named here because cloud logs drop chained errors' text when the job failed on an AI provider error
-                logger.exception(f"could not mark project {project_id} failed: {db_err}")
+                logger.exception(f"could not mark project {project_id} failed: {db_err}")  # noqa: TRY401
 
-            raise e
+            raise
         finally:
             db.close()
 

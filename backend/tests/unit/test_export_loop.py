@@ -21,7 +21,7 @@ def zero_budget(monkeypatch):
 
 class TestWithinBudget:
     def test_one_dispatch_generates_every_note_and_assembles(self, harness):
-        processor, project, nodes, storage, enqueued = harness(CONCEPTS, {})
+        processor, project, nodes, _storage, enqueued = harness(CONCEPTS, {})
 
         result = asyncio.run(processor.process())
 
@@ -62,7 +62,7 @@ class TestBudgetSpent:
         assert export_meta(project)["message"] == f"Generating notes: {NOTE_CONCURRENCY}/{len(CONCEPTS)}"
 
     def test_split_export_generates_each_note_once(self, harness):
-        processor, project, nodes, _, enqueued = harness(CONCEPTS, {})
+        processor, project, _nodes, _, enqueued = harness(CONCEPTS, {})
 
         result = run_until_done(processor)
 
@@ -164,7 +164,7 @@ class TestRoundFailure:
 
     def test_hung_rag_lookup_fails_the_dispatch_instead_of_holding_it_open(self, harness, monkeypatch):
         monkeypatch.setattr(export_processor, "ROUND_PREPARE_TIMEOUT_SECONDS", 0.01)
-        processor, project, *_ = harness(["grana"], {})
+        processor, _project, *_ = harness(["grana"], {})
 
         def hang(project_id, concept_ids):
             time.sleep(0.2)

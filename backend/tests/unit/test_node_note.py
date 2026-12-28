@@ -3,6 +3,7 @@
 import asyncio
 import time
 from types import SimpleNamespace
+from typing import ClassVar
 
 from fake_db import FakeQuery
 from test_event_loop import SLOW_SECONDS, longest_stall
@@ -36,7 +37,7 @@ class FakeDb:
 
 
 class FakeNoteService:
-    calls = []
+    calls: ClassVar[list] = []
 
     def __init__(self, llm):
         FakeNoteService.calls.append(("init", llm))

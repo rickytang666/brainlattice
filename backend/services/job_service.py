@@ -34,7 +34,7 @@ def _serialize(job: models.Job) -> dict[str, Any]:
 class PostgresJobService:
     """job state in the pipeline's own database, reusing its pooled connection"""
 
-    def create_job(self, job_id: str, job_type: str, metadata: dict[str, Any] = None) -> dict[str, Any]:
+    def create_job(self, job_id: str, job_type: str, metadata: dict[str, Any] | None = None) -> dict[str, Any]:
         db = SessionLocal()
         try:
             job = models.Job(id=job_id, job_type=job_type, status="pending", progress=0, job_metadata=metadata or {})
@@ -65,8 +65,8 @@ class PostgresJobService:
         self,
         job_id: str,
         status: str,
-        progress: int = None,
-        details: dict[str, Any] = None,
+        progress: int | None = None,
+        details: dict[str, Any] | None = None,
     ):
         db = SessionLocal()
         try:

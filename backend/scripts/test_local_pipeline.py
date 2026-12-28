@@ -33,9 +33,9 @@ def _read_reply(res):
 
 def run_test(
     pdf_path: str,
-    provider: str = None,
-    api_key: str = None,
-    output_file: str = None,
+    provider: str | None = None,
+    api_key: str | None = None,
+    output_file: str | None = None,
 ):
     path = Path(pdf_path)
     if not path.exists():

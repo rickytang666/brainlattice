@@ -4,7 +4,7 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 
 class PromptService:
-    def __init__(self, templates_dir: str = None):
+    def __init__(self, templates_dir: str | None = None):
         if templates_dir is None:
             base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
             templates_dir = os.path.join(base_dir, "prompts")

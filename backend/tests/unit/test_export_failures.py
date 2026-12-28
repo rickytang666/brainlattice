@@ -172,7 +172,7 @@ class TestStepFailures:
 
 class TestEmbeddingModel:
     def test_mismatched_model_fails_before_generating(self, harness):
-        processor, project, nodes, storage, _ = harness(["stroma"], {}, stored_models={"some-other-model"})
+        processor, project, nodes, _storage, _ = harness(["stroma"], {}, stored_models={"some-other-model"})
         result = asyncio.run(processor.process())
 
         meta = export_meta(project)

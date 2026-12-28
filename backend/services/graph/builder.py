@@ -78,8 +78,7 @@ class GraphBuilder:
 
         for node_id, node in final_nodes.items():
             for target_id in node.outbound_links:
-                if target_id in final_nodes:
-                    if node_id not in final_nodes[target_id].inbound_links:
-                        final_nodes[target_id].inbound_links.append(node_id)
+                if target_id in final_nodes and node_id not in final_nodes[target_id].inbound_links:
+                    final_nodes[target_id].inbound_links.append(node_id)
 
         return GraphData(nodes=list(final_nodes.values()))

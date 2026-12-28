@@ -96,6 +96,38 @@ const FRAME_PAD = 60;
 
 const endId = (end: string | ForceGraphNode) => (typeof end === "object" ? end.id : end);
 
+function buildGraph(data: GraphData) {
+  const neighbors = new Map<string, Set<string>>(data.nodes.map((n) => [n.id, new Set()]));
+  const links: ForceGraphLink[] = [];
+
+  data.nodes.forEach((node) => {
+    node.outbound_links.forEach((targetId) => {
+      if (neighbors.has(targetId)) {
+        links.push({ source: node.id, target: targetId });
+        neighbors.get(node.id)?.add(targetId);
+        neighbors.get(targetId)?.add(node.id);
+      }
+    });
+  });
+
+  const linkCount = new Map<string, number>();
+  links.forEach((l) => {
+    linkCount.set(l.source, (linkCount.get(l.source) ?? 0) + 1);
+    linkCount.set(l.target, (linkCount.get(l.target) ?? 0) + 1);
+  });
+  const maxLinks = Math.max(1, ...linkCount.values());
+  const nodes: GraphNode[] = data.nodes.map((n, order) => {
+    const degree = linkCount.get(n.id) ?? 0;
+    // radius by connectivity (sqrt for subtle spread)
+    return { ...n, degree, order, radius: NODE_R_BASE + NODE_R_EXTRA * Math.sqrt(degree / maxLinks) };
+  });
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const ranked = [...nodes].sort((a, b) => b.degree - a.degree);
+  const minDegree = Math.min(LABEL_MIN_DEGREE, ranked[0]?.degree ?? 0);
+
+  return { data: { nodes, links }, neighbors, byId, ranked, minDegree };
+}
+
 export default function KnowledgeGraph({
   data,
   onNodeSelect,
@@ -129,37 +161,7 @@ export default function KnowledgeGraph({
     };
   }, [isDark]);
 
-  const graph = useMemo(() => {
-    const neighbors = new Map<string, Set<string>>(data.nodes.map((n) => [n.id, new Set()]));
-    const links: ForceGraphLink[] = [];
-
-    data.nodes.forEach((node) => {
-      node.outbound_links.forEach((targetId) => {
-        if (neighbors.has(targetId)) {
-          links.push({ source: node.id, target: targetId });
-          neighbors.get(node.id)?.add(targetId);
-          neighbors.get(targetId)?.add(node.id);
-        }
-      });
-    });
-
-    const linkCount = new Map<string, number>();
-    links.forEach((l) => {
-      linkCount.set(l.source, (linkCount.get(l.source) ?? 0) + 1);
-      linkCount.set(l.target, (linkCount.get(l.target) ?? 0) + 1);
-    });
-    const maxLinks = Math.max(1, ...linkCount.values());
-    const nodes: GraphNode[] = data.nodes.map((n, order) => {
-      const degree = linkCount.get(n.id) ?? 0;
-      // radius by connectivity (sqrt for subtle spread)
-      return { ...n, degree, order, radius: NODE_R_BASE + NODE_R_EXTRA * Math.sqrt(degree / maxLinks) };
-    });
-    const byId = new Map(nodes.map((n) => [n.id, n]));
-    const ranked = [...nodes].sort((a, b) => b.degree - a.degree);
-    const minDegree = Math.min(LABEL_MIN_DEGREE, ranked[0]?.degree ?? 0);
-
-    return { data: { nodes, links }, neighbors, byId, ranked, minDegree };
-  }, [data]);
+  const graph = useMemo(() => buildGraph(data), [data]);
 
   // widths measured before the real font loads are wrong, so the cache starts over then
   useEffect(() => {

@@ -127,9 +127,9 @@ class TaskOrchestrator:
             db.flush()
             project_id = str(new_proj.id)
             db.commit()
-        except Exception as e:
+        except Exception:
             db.rollback()
-            raise e
+            raise
         finally:
             db.close()
 

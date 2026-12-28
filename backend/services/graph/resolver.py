@@ -19,7 +19,7 @@ class EntityResolver:
         if not raw_nodes:
             return {}
 
-        unique_ids = list(set(n.id for n in raw_nodes))
+        unique_ids = list({n.id for n in raw_nodes})
         if len(unique_ids) < 2:
             return {node_id: node_id for node_id in unique_ids}
 

@@ -200,11 +200,11 @@ class TestJobEndings:
 
 class TestRejectedTokens:
     # the shapes google's parser quotes back: too few parts, an unreadable part, and a part that isn't an object
-    TOKENS = [
+    TOKENS = (
         SECRET,
         f"{SECRET}.{SECRET}.{SECRET}",
         ".".join([base64.urlsafe_b64encode(f'"{SECRET}"'.encode()).decode()] * 3),
-    ]
+    )
 
     @pytest.mark.parametrize("token", TOKENS)
     def test_a_malformed_worker_token_is_not_logged(self, monkeypatch, entries, token):

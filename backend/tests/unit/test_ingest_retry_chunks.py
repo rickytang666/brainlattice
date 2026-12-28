@@ -2,6 +2,7 @@
 
 import asyncio
 import uuid
+from typing import ClassVar
 
 import fitz
 import httpx
@@ -117,7 +118,7 @@ class FakeJobs:
 
 
 class FakeEmbedder:
-    calls = []
+    calls: ClassVar[list] = []
 
     model_name = "local-model"
 

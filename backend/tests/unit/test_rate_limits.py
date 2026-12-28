@@ -280,7 +280,7 @@ class TestNoteServiceRetries:
 class TestExportBackoff:
     def test_per_minute_limit_pauses_the_round_without_using_attempts(self, harness):
         concepts = [f"concept {i:02d}" for i in range(6)]
-        processor, project, nodes, *_ = harness(
+        processor, project, _nodes, *_ = harness(
             concepts, {"concept 00": [lambda: gemini_429(retry_delay="0.2s")]}, delay=0.01
         )
 
@@ -336,7 +336,7 @@ class TestExportBackoff:
         monkeypatch.setattr(export_processor, "NOTE_CONCURRENCY", 1)
         monkeypatch.setattr(export_processor, "NOTE_TIME_BUDGET_SECONDS", 0.05)
         concepts = ["a", "b"]
-        processor, project, nodes, _, enqueued = harness(concepts, {"b": [lambda: gemini_429(retry_delay="0.1s")]})
+        processor, project, _nodes, _, enqueued = harness(concepts, {"b": [lambda: gemini_429(retry_delay="0.1s")]})
 
         first = asyncio.run(processor.process())
 
@@ -363,7 +363,7 @@ class TestDailyQuota:
     def test_spent_quota_stops_the_export_with_no_more_calls(self, harness, monkeypatch, make_error):
         monkeypatch.setattr(export_processor, "NOTE_CONCURRENCY", 2)
         concepts = [f"concept {i:02d}" for i in range(20)]
-        processor, project, nodes, storage, enqueued = harness(concepts, {"concept 01": make_error}, delay=0.01)
+        processor, project, _nodes, storage, enqueued = harness(concepts, {"concept 01": make_error}, delay=0.01)
 
         result = run_until_done(processor)
 
@@ -383,7 +383,7 @@ class TestDailyQuota:
 
     def test_spent_quota_wakes_notes_waiting_out_a_pause(self, harness):
         concepts = ["a", "b"]
-        processor, project, *_ = harness(
+        processor, _project, *_ = harness(
             concepts,
             {"a": [lambda: gemini_429(retry_delay="30s")], "b": gemini_daily_429},
             delay=0.01,
