@@ -21,8 +21,15 @@ if os.getenv("K_SERVICE") and not clerk_configured():
     raise RuntimeError("CLERK_JWKS_URL or CLERK_ISSUER must be set when deployed")
 
 
+STORAGE_SETTINGS = ("R2_S3_API_URL", "R2_BUCKET", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY")
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    # checked here and not on import, since the tests import the app without storage
+    missing = [name for name in STORAGE_SETTINGS if not getattr(settings, name)]
+    if missing:
+        raise RuntimeError(f"storage is not set up, missing settings: {', '.join(missing)}")
     # the image sets this, so a missing baked model fails startup and the deploy health check, not the first ingest
     if os.getenv("PRELOAD_EMBEDDING_MODEL"):
         from services.embedding_service import load_model

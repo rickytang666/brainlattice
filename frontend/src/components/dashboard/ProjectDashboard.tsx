@@ -156,9 +156,7 @@ export default function ProjectDashboard({ crumbSlot }: { crumbSlot: HTMLElement
       );
       if (!res.ok) throw new Error(`download failed: ${res.status}`);
       const { download_url } = await res.json();
-      // if local dev, prefix with api_base
-      const fullUrl = download_url.startsWith("http") ? download_url : `${API_BASE}${download_url}`;
-      window.open(fullUrl, "_blank", "noopener");
+      window.open(download_url, "_blank", "noopener");
     } catch (err) {
       console.error(err);
       setError("Couldn't download the vault. Try again in a moment.");
