@@ -225,9 +225,6 @@ class IngestionProcessor:
 
             return {
                 "project_id": str(project_id),
-                "file_id": str(db_file.id),
-                "chunks": len(chunks),
-                "graph": graph_dump,
                 **extraction_stats,
             }
 

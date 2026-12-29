@@ -303,12 +303,11 @@ class TestRetriedIngest:
             run(extraction_error=openai.APITimeoutError(request=REQUEST))
         assert jobs.status == "processing"
 
-        result = run()
+        run()
 
         assert jobs.status == "completed"
         assert len(db.files) == 1
         assert stored_texts(db) == expected_texts()
-        assert result["chunks"] == len(expected_texts())
 
     def test_retry_does_not_embed_saved_chunks(self, pipeline):
         _, _, run = pipeline
