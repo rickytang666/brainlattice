@@ -2,6 +2,7 @@
 
 import asyncio
 import contextlib
+import threading
 import time
 import uuid
 
@@ -143,6 +144,17 @@ class FakeHold:
             monkeypatch.setattr(export_hold, name, getattr(self, name))
         monkeypatch.setattr(export_hold, "SessionLocal", contextlib.nullcontext)
         return self
+
+
+def renewing_threads():
+    """every running renewal thread, with the event that stops it"""
+    running = {}
+    for thread in threading.enumerate():
+        # start_renewing runs _keep_renewing in a copied context, so it is an argument and not the thread's target
+        args = getattr(thread, "_args", None)
+        if args and args[0] is export_hold._keep_renewing:
+            running[thread] = args[-1]
+    return running
 
 
 class FakeStorage:
