@@ -1,7 +1,6 @@
 import asyncio
 import contextvars
 import logging
-import re
 import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
@@ -13,14 +12,14 @@ from core.errors import EMPTY_PDF_MESSAGE, RETRYING_MESSAGE, describe_error, is_
 from core.llm_key import LLMKey, require_llm_key
 from db import models
 from db.session import SessionLocal
-from services.chunking_service import RecursiveMarkdownSplitter, create_extraction_chunks
+from services.chunking_service import RecursiveMarkdownSplitter, create_extraction_chunks, find_headings
 from services.embedding_service import EmbeddingService
 from services.graph.builder import GraphBuilder
 from services.graph.connector import GraphConnector
 from services.graph.node_filter import filter_invalid_nodes, get_date_like_ids
 from services.graph.persistence_service import GraphPersistenceService
 from services.graph.resolver import EntityResolver
-from services.job_service import get_job_service
+from services.job_service import FINDING_CONCEPTS_PROGRESS, LINKING_CONCEPTS_PROGRESS, get_job_service
 from services.llm.chunk_extractor import ChunkExtractor
 from services.llm.concept_validator import ConceptValidator
 from services.llm.model_resolver import text_agent
@@ -46,11 +45,8 @@ async def _run_heavy(step: Callable, *args) -> Any:
 
 def extract_headers_for_seed(text: str) -> str:
     """the h1, h2 and h3 lines"""
-    headers = []
-    for line in text.split("\n"):
-        if re.match(r"^#{1,3}\s+(.+)$", line):
-            headers.append(line.strip())
-    return "\n".join(headers)
+    lines = text.split("\n")
+    return "\n".join(lines[number].strip() for number, (level, _) in find_headings(lines).items() if level <= 3)
 
 
 class IngestionProcessor:
@@ -148,9 +144,9 @@ class IngestionProcessor:
             chunks = self.splitter.split_text(markdown_content)
             await self._save_chunks(db, db_file.id, chunks)
             self.timings["chunking_and_embedding"] = time.time() - embed_start
-            # before progress reaches 60, where the project list starts showing counts: a retry still holds the last attempt's
+            # before saving the progress at which the project list starts showing counts: a retry still holds the last attempt's
             self.jobs.update_metadata(self.job_id, {"extraction_done": None})
-            self.jobs.update_progress(self.job_id, "processing", 60)
+            self.jobs.update_progress(self.job_id, "processing", FINDING_CONCEPTS_PROGRESS)
 
             logger.info("extracting conceptual graph...")
             extract_start = time.time()
@@ -171,7 +167,7 @@ class IngestionProcessor:
                 self.jobs.set_extraction_cache(self.job_id, [g.model_dump() for g in graph_data])
 
             self.timings["total_extraction"] = time.time() - extract_start
-            self.jobs.update_progress(self.job_id, "processing", 80)
+            self.jobs.update_progress(self.job_id, "processing", LINKING_CONCEPTS_PROGRESS)
 
             logger.info("resolving concepts...")
             resolved_graph = await _run_heavy(self.builder.build, graph_data)
@@ -229,9 +225,6 @@ class IngestionProcessor:
 
             return {
                 "project_id": str(project_id),
-                "file_id": str(db_file.id),
-                "chunks": len(chunks),
-                "graph": graph_dump,
                 **extraction_stats,
             }
 
@@ -263,6 +256,8 @@ class IngestionProcessor:
         chunk_texts = [c.page_content for c in chunks]
         chunk_filter = models.Chunk.file_id == file_id
         stored = db.query(models.Chunk.content, models.Chunk.embedding_model).filter(chunk_filter).all()
+        # same reason as before parsing: embedding, or the AI step after a reuse, can take minutes
+        db.commit()
 
         if (
             stored
@@ -272,8 +267,6 @@ class IngestionProcessor:
             logger.info(f"reusing {len(stored)} saved chunks for file {file_id}")
             return
 
-        # same reason as before parsing: the wait for the heavy thread can be long
-        db.commit()
         vectors = await _run_heavy(self.embedder.get_embeddings, chunk_texts)
 
         if stored:

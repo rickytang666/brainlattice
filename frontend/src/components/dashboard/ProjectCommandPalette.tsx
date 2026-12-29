@@ -68,7 +68,6 @@ export function ProjectCommandPalette({
     return () => document.removeEventListener("keydown", ignoreHeldEnter, true);
   }, []);
 
-  // toggle state of the menu
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       if (e.key === "k" && (e.metaKey || e.ctrlKey)) {
@@ -89,7 +88,6 @@ export function ProjectCommandPalette({
 
   return (
     <div className="fixed inset-0 z-[200] flex items-center justify-center p-4">
-      {/* backdrop */}
       <button
         type="button"
         tabIndex={-1}
@@ -98,7 +96,6 @@ export function ProjectCommandPalette({
         onClick={() => setOpen(false)}
       />
 
-      {/* command palette */}
       <div className="relative w-full max-w-lg overflow-hidden rounded-lg border border-border bg-card">
         <Command label="Command menu" filter={matchesEveryWord} className="w-full flex flex-col">
           <Command.Input

@@ -1,4 +1,4 @@
-"""classify pipeline failures as transient (worth retrying) or permanent."""
+"""classifies failures as transient (worth retrying) or permanent, and turns them into user messages and HTTP errors"""
 
 import asyncio
 import re
@@ -81,6 +81,10 @@ class RateLimit:
     retry_after: float | None = None
     # user-facing reason, set when exhausted
     message: str | None = None
+
+
+# a reset time already in the past reads as 0, which would retry in a tight loop
+RATE_LIMIT_MIN_PAUSE_SECONDS = 1.0
 
 
 class UserFacingError(ValueError):
@@ -277,6 +281,12 @@ def ai_rejection(error: BaseException) -> str | None:
     if status is None or not 400 <= status <= 404:
         return None
     return _REJECTED.format(status=status)
+
+
+def is_refusal(error: BaseException) -> bool:
+    """the AI provider would refuse every later request too: a bad key, no credit or a spent daily quota"""
+    limit = rate_limit(error)
+    return ai_rejection(error) is not None or (limit is not None and limit.exhausted)
 
 
 def describe_error(error: BaseException) -> str:

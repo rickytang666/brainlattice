@@ -5,7 +5,7 @@ import time
 
 from pydantic import ValidationError
 
-from core.errors import UNREADABLE_REPLY_MESSAGE, UserFacingError, rate_limit
+from core.errors import RATE_LIMIT_MIN_PAUSE_SECONDS, UNREADABLE_REPLY_MESSAGE, UserFacingError, rate_limit
 from core.llm_key import LLMKey
 from schemas.graph import GraphData
 from services.llm.model_resolver import text_agent
@@ -19,8 +19,6 @@ MAX_ATTEMPTS = 3
 RATE_LIMIT_BUDGET_SECONDS = 600.0
 # pause when the provider gives no retry-after
 RATE_LIMIT_DEFAULT_PAUSE_SECONDS = 15.0
-# a reset time already in the past reads as 0, which would retry in a tight loop
-RATE_LIMIT_MIN_PAUSE_SECONDS = 1.0
 # per-minute limits clear within a minute
 RATE_LIMIT_MAX_PAUSE_SECONDS = 60.0
 

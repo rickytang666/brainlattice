@@ -14,6 +14,9 @@ from db.session import SessionLocal
 logger = logging.getLogger(__name__)
 
 TERMINAL_STATUSES = ("completed", "failed")
+# an ingest's progress as each of these steps starts; the project list reads the step back from it
+FINDING_CONCEPTS_PROGRESS = 60
+LINKING_CONCEPTS_PROGRESS = 80
 
 # neon's free tier is 0.5 GB and job rows carry graph previews, so old ones are pruned
 JOB_RETENTION = timedelta(days=7)

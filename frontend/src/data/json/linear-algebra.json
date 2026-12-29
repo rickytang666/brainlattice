@@ -3,13 +3,7 @@
     {
       "id": "additive inverse",
       "aliases": [],
-      "outbound_links": [],
-      "inbound_links": [
-        "matrix",
-        "arithmetic operation"
-      ],
-      "content": null,
-      "metadata": {}
+      "outbound_links": []
     },
     {
       "id": "adjugate matrix",
@@ -20,36 +14,19 @@
         "cofactor",
         "cramer's rule",
         "determinant"
-      ],
-      "inbound_links": [
-        "matrix"
-      ],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "algebraic multiplicity",
       "aliases": [],
-      "outbound_links": [],
-      "inbound_links": [
-        "eigenvalue"
-      ],
-      "content": null,
-      "metadata": {}
+      "outbound_links": []
     },
     {
       "id": "angle",
       "aliases": [],
       "outbound_links": [
         "orthogonal"
-      ],
-      "inbound_links": [
-        "dot product",
-        "cross product",
-        "rotation"
-      ],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "area of parallelogram",
@@ -58,12 +35,7 @@
         "determinant",
         "cross product",
         "vector"
-      ],
-      "inbound_links": [
-        "parallelogram"
-      ],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "arithmetic operation",
@@ -74,26 +46,14 @@
         "additive inverse",
         "zero matrix",
         "scalar multiplication"
-      ],
-      "inbound_links": [
-        "matrix"
-      ],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "associated homogeneous system",
       "aliases": [],
       "outbound_links": [
         "nullspace"
-      ],
-      "inbound_links": [
-        "matrix",
-        "homogeneous and non-homogeneous systems",
-        "solution sets to systems of linear equations"
-      ],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "augmented matrix",
@@ -101,31 +61,14 @@
       "outbound_links": [
         "elementary row operations",
         "rank"
-      ],
-      "inbound_links": [
-        "matrix",
-        "system of linear equations",
-        "elementary row operations",
-        "coefficient matrix",
-        "rank",
-        "gauss\u2013jordan elimination",
-        "consistent system test"
-      ],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "basic variable",
       "aliases": [],
       "outbound_links": [
         "free variable"
-      ],
-      "inbound_links": [
-        "matrix",
-        "gauss\u2013jordan elimination"
-      ],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "basis",
@@ -134,26 +77,14 @@
         "span",
         "linear independence",
         "ordered basis"
-      ],
-      "inbound_links": [
-        "vector space",
-        "linear algebra",
-        "subspace"
-      ],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "c n",
       "aliases": [],
       "outbound_links": [
         "standard inner product"
-      ],
-      "inbound_links": [
-        "standard inner product"
-      ],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "change of basis",
@@ -162,13 +93,7 @@
         "ordered basis",
         "standard basis",
         "matrix inverse"
-      ],
-      "inbound_links": [
-        "coordinate vector",
-        "ordered basis"
-      ],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "characteristic polynomial",
@@ -178,60 +103,26 @@
         "eigenvalue",
         "eigenspace",
         "diagonalizable matrix"
-      ],
-      "inbound_links": [
-        "eigenvalue",
-        "matrix",
-        "linear algebra",
-        "eigenvector",
-        "eigenspace",
-        "diagonalizable matrix",
-        "linear operator"
-      ],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "codomain",
       "aliases": [],
-      "outbound_links": [],
-      "inbound_links": [
-        "linear transformation"
-      ],
-      "content": null,
-      "metadata": {}
+      "outbound_links": []
     },
     {
       "id": "coefficient matrix",
       "aliases": [],
       "outbound_links": [
         "augmented matrix"
-      ],
-      "inbound_links": [
-        "matrix",
-        "projection",
-        "system of linear equations",
-        "rank",
-        "gauss\u2013jordan elimination",
-        "nullspace",
-        "rotation",
-        "reflection"
-      ],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "cofactor",
       "aliases": [],
       "outbound_links": [
         "determinant"
-      ],
-      "inbound_links": [
-        "determinant",
-        "adjugate matrix"
-      ],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "column space",
@@ -242,27 +133,14 @@
         "linear combination",
         "field",
         "consistent system"
-      ],
-      "inbound_links": [
-        "vector space",
-        "matrix",
-        "range of a linear transformation",
-        "consistent system"
-      ],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "component",
       "aliases": [
         "scalar component"
       ],
-      "outbound_links": [],
-      "inbound_links": [
-        "r^n"
-      ],
-      "content": null,
-      "metadata": {}
+      "outbound_links": []
     },
     {
       "id": "composition of linear transformations",
@@ -273,22 +151,14 @@
         "matrix multiplication",
         "identity transformation",
         "matrix"
-      ],
-      "inbound_links": [],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "consistent system",
       "aliases": [],
       "outbound_links": [
         "column space"
-      ],
-      "inbound_links": [
-        "column space"
-      ],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "consistent system test",
@@ -296,10 +166,7 @@
       "outbound_links": [
         "system of linear equations",
         "augmented matrix"
-      ],
-      "inbound_links": [],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "coordinate vector",
@@ -307,26 +174,14 @@
       "outbound_links": [
         "ordered basis",
         "change of basis"
-      ],
-      "inbound_links": [
-        "dimension"
-      ],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "cramer's rule",
       "aliases": [],
       "outbound_links": [
         "determinant"
-      ],
-      "inbound_links": [
-        "linear equation",
-        "determinant",
-        "adjugate matrix"
-      ],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "cross product",
@@ -335,12 +190,7 @@
         "right hand rule",
         "orthogonal",
         "angle"
-      ],
-      "inbound_links": [
-        "area of parallelogram"
-      ],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "determinant",
@@ -359,23 +209,7 @@
         "matrix inverse",
         "parallelogram",
         "cofactor"
-      ],
-      "inbound_links": [
-        "eigenvalue",
-        "matrix",
-        "linear algebra",
-        "cramer's rule",
-        "characteristic polynomial",
-        "standard basis",
-        "power of a linear transformation",
-        "minor (linear algebra)",
-        "invertible matrix",
-        "cofactor",
-        "adjugate matrix",
-        "area of parallelogram"
-      ],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "diagonalizable matrix",
@@ -393,35 +227,14 @@
         "similar",
         "invertible matrix",
         "field"
-      ],
-      "inbound_links": [
-        "linear transformation",
-        "eigenvalue",
-        "matrix",
-        "linear algebra",
-        "diagonalization",
-        "eigenvector",
-        "eigenspace",
-        "characteristic polynomial",
-        "linear operator",
-        "square matrix",
-        "identity matrix"
-      ],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "diagonalization",
       "aliases": [],
       "outbound_links": [
         "diagonalizable matrix"
-      ],
-      "inbound_links": [
-        "eigenvalue",
-        "linear algebra"
-      ],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "dimension",
@@ -429,23 +242,12 @@
       "outbound_links": [
         "ordered basis",
         "coordinate vector"
-      ],
-      "inbound_links": [
-        "vector space",
-        "subspace"
-      ],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "domain",
       "aliases": [],
-      "outbound_links": [],
-      "inbound_links": [
-        "linear transformation"
-      ],
-      "content": null,
-      "metadata": {}
+      "outbound_links": []
     },
     {
       "id": "dot product",
@@ -454,13 +256,7 @@
         "length",
         "angle",
         "orthogonal"
-      ],
-      "inbound_links": [
-        "r^n",
-        "standard inner product"
-      ],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "eigenpair",
@@ -468,13 +264,7 @@
       "outbound_links": [
         "eigenvalue",
         "eigenvector"
-      ],
-      "inbound_links": [
-        "matrix",
-        "linear operator"
-      ],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "eigenspace",
@@ -485,18 +275,7 @@
         "eigenvalue",
         "characteristic polynomial",
         "diagonalizable matrix"
-      ],
-      "inbound_links": [
-        "eigenvalue",
-        "matrix",
-        "linear algebra",
-        "eigenvector",
-        "characteristic polynomial",
-        "diagonalizable matrix",
-        "linear operator"
-      ],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "eigenvalue",
@@ -512,21 +291,7 @@
         "diagonalizable matrix",
         "algebraic multiplicity",
         "geometric multiplicity"
-      ],
-      "inbound_links": [
-        "vector",
-        "matrix",
-        "linear algebra",
-        "determinant",
-        "eigenvector",
-        "eigenspace",
-        "characteristic polynomial",
-        "diagonalizable matrix",
-        "linear operator",
-        "eigenpair"
-      ],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "eigenvector",
@@ -536,19 +301,7 @@
         "eigenspace",
         "characteristic polynomial",
         "diagonalizable matrix"
-      ],
-      "inbound_links": [
-        "eigenvalue",
-        "matrix",
-        "linear algebra",
-        "linear combination",
-        "eigenspace",
-        "diagonalizable matrix",
-        "linear operator",
-        "eigenpair"
-      ],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "elementary matrix",
@@ -557,25 +310,14 @@
         "matrix",
         "elementary row operations",
         "matrix inverse"
-      ],
-      "inbound_links": [
-        "matrix",
-        "matrix inverse"
-      ],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "elementary operations",
       "aliases": [],
       "outbound_links": [
         "field"
-      ],
-      "inbound_links": [
-        "system of linear equations"
-      ],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "elementary row operations",
@@ -585,22 +327,7 @@
       ],
       "outbound_links": [
         "augmented matrix"
-      ],
-      "inbound_links": [
-        "matrix",
-        "determinant",
-        "elementary matrix",
-        "matrix inverse",
-        "system of linear equations",
-        "equivalent systems",
-        "row equivalent",
-        "augmented matrix",
-        "gauss\u2013jordan elimination",
-        "homogeneous and non-homogeneous systems",
-        "row space"
-      ],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "equivalent systems",
@@ -608,56 +335,24 @@
       "outbound_links": [
         "solution set",
         "elementary row operations"
-      ],
-      "inbound_links": [
-        "matrix",
-        "system of linear equations",
-        "solve"
-      ],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "example",
       "aliases": [],
       "outbound_links": [
         "r^n"
-      ],
-      "inbound_links": [],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "field",
       "aliases": [],
-      "outbound_links": [],
-      "inbound_links": [
-        "eigenvalue",
-        "vector space",
-        "linear algebra",
-        "subspace",
-        "linear combination",
-        "diagonalizable matrix",
-        "standard inner product",
-        "elementary operations",
-        "column space",
-        "row space",
-        "reflection"
-      ],
-      "content": null,
-      "metadata": {}
+      "outbound_links": []
     },
     {
       "id": "free variable",
       "aliases": [],
-      "outbound_links": [],
-      "inbound_links": [
-        "matrix",
-        "basic variable",
-        "gauss\u2013jordan elimination"
-      ],
-      "content": null,
-      "metadata": {}
+      "outbound_links": []
     },
     {
       "id": "gauss\u2013jordan elimination",
@@ -675,23 +370,12 @@
         "leading one",
         "inconsistent and consistent systems",
         "system rank theorem"
-      ],
-      "inbound_links": [
-        "matrix",
-        "system of linear equations"
-      ],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "geometric multiplicity",
       "aliases": [],
-      "outbound_links": [],
-      "inbound_links": [
-        "eigenvalue"
-      ],
-      "content": null,
-      "metadata": {}
+      "outbound_links": []
     },
     {
       "id": "homogeneous and non-homogeneous systems",
@@ -706,55 +390,26 @@
         "particular solution",
         "nullity",
         "solution sets to systems of linear equations"
-      ],
-      "inbound_links": [
-        "matrix",
-        "system of linear equations",
-        "solve"
-      ],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "identity matrix",
       "aliases": [],
       "outbound_links": [
         "diagonalizable matrix"
-      ],
-      "inbound_links": [
-        "matrix",
-        "determinant",
-        "square matrix"
-      ],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "identity transformation",
       "aliases": [],
       "outbound_links": [
         "r^n"
-      ],
-      "inbound_links": [
-        "composition of linear transformations",
-        "power of a linear transformation"
-      ],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "inconsistent and consistent systems",
       "aliases": [],
-      "outbound_links": [],
-      "inbound_links": [
-        "matrix",
-        "projection",
-        "system of linear equations",
-        "solve",
-        "gauss\u2013jordan elimination"
-      ],
-      "content": null,
-      "metadata": {}
+      "outbound_links": []
     },
     {
       "id": "invertibility criteria \u2013 second version",
@@ -763,10 +418,7 @@
         "reduced row echelon form",
         "nullity",
         "trivial solution"
-      ],
-      "inbound_links": [],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "invertible matrix",
@@ -775,32 +427,14 @@
         "determinant",
         "matrix",
         "matrix inverse"
-      ],
-      "inbound_links": [
-        "matrix",
-        "determinant",
-        "diagonalizable matrix",
-        "similar"
-      ],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "kernel",
       "aliases": [],
       "outbound_links": [
         "nullspace"
-      ],
-      "inbound_links": [
-        "linear transformation",
-        "matrix",
-        "projection",
-        "one-to-one test",
-        "rotation",
-        "reflection"
-      ],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "leading entry",
@@ -809,28 +443,12 @@
       ],
       "outbound_links": [
         "leading one"
-      ],
-      "inbound_links": [
-        "matrix",
-        "system of linear equations",
-        "row equivalent",
-        "row echelon form"
-      ],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "leading one",
       "aliases": [],
-      "outbound_links": [],
-      "inbound_links": [
-        "matrix",
-        "gauss\u2013jordan elimination",
-        "reduced row echelon form",
-        "leading entry"
-      ],
-      "content": null,
-      "metadata": {}
+      "outbound_links": []
     },
     {
       "id": "length",
@@ -838,14 +456,7 @@
         "norm",
         "magnitude"
       ],
-      "outbound_links": [],
-      "inbound_links": [
-        "dot product",
-        "standard inner product",
-        "rotation"
-      ],
-      "content": null,
-      "metadata": {}
+      "outbound_links": []
     },
     {
       "id": "line in r 2",
@@ -856,10 +467,7 @@
         "span",
         "parametric equations of a line in r 2",
         "vector equation of a line in r^n"
-      ],
-      "inbound_links": [],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "linear algebra",
@@ -883,10 +491,7 @@
         "eigenspace",
         "diagonalizable matrix",
         "r^n"
-      ],
-      "inbound_links": [],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "linear combination",
@@ -894,14 +499,7 @@
       "outbound_links": [
         "eigenvector",
         "field"
-      ],
-      "inbound_links": [
-        "span",
-        "eigenspace",
-        "column space"
-      ],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "linear equation",
@@ -909,28 +507,14 @@
       "outbound_links": [
         "matrix",
         "cramer's rule"
-      ],
-      "inbound_links": [
-        "vector",
-        "linear algebra",
-        "system of linear equations",
-        "scalar equation of a plane in r 3"
-      ],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "linear independence",
       "aliases": [],
       "outbound_links": [
         "span"
-      ],
-      "inbound_links": [
-        "span",
-        "basis"
-      ],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "linear operator",
@@ -944,13 +528,7 @@
         "characteristic polynomial",
         "diagonalizable matrix",
         "eigenpair"
-      ],
-      "inbound_links": [
-        "linear transformation",
-        "vector space"
-      ],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "linear transformation",
@@ -975,40 +553,17 @@
         "one-to-one",
         "standard matrix",
         "linear operator"
-      ],
-      "inbound_links": [
-        "vector",
-        "vector space",
-        "matrix",
-        "linear algebra",
-        "diagonalizable matrix",
-        "rotation",
-        "reflection",
-        "standard matrix",
-        "composition of linear transformations"
-      ],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "linearity over addition",
       "aliases": [],
-      "outbound_links": [],
-      "inbound_links": [
-        "linear transformation"
-      ],
-      "content": null,
-      "metadata": {}
+      "outbound_links": []
     },
     {
       "id": "linearity over scalar multiplication",
       "aliases": [],
-      "outbound_links": [],
-      "inbound_links": [
-        "linear transformation"
-      ],
-      "content": null,
-      "metadata": {}
+      "outbound_links": []
     },
     {
       "id": "matrix",
@@ -1071,42 +626,14 @@
         "characteristic polynomial",
         "eigenpair",
         "adjugate matrix"
-      ],
-      "inbound_links": [
-        "linear equation",
-        "linear transformation",
-        "eigenvalue",
-        "linear algebra",
-        "determinant",
-        "elementary matrix",
-        "matrix inverse",
-        "diagonalizable matrix",
-        "column space",
-        "row space",
-        "matrix equality",
-        "matrix multiplication",
-        "arithmetic operation",
-        "square matrix",
-        "standard matrix",
-        "composition of linear transformations",
-        "minor (linear algebra)",
-        "invertible matrix",
-        "similar"
-      ],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "matrix equality",
       "aliases": [],
       "outbound_links": [
         "matrix"
-      ],
-      "inbound_links": [
-        "matrix"
-      ],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "matrix inverse",
@@ -1115,52 +642,26 @@
         "elementary matrix",
         "matrix",
         "elementary row operations"
-      ],
-      "inbound_links": [
-        "matrix",
-        "determinant",
-        "elementary matrix",
-        "invertible matrix",
-        "change of basis"
-      ],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "matrix multiplication",
       "aliases": [],
       "outbound_links": [
         "matrix"
-      ],
-      "inbound_links": [
-        "linear transformation",
-        "matrix",
-        "determinant",
-        "composition of linear transformations"
-      ],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "matrix sum",
       "aliases": [],
-      "outbound_links": [],
-      "inbound_links": [
-        "matrix",
-        "arithmetic operation"
-      ],
-      "content": null,
-      "metadata": {}
+      "outbound_links": []
     },
     {
       "id": "matrix\u2013vector multiplication",
       "aliases": [],
       "outbound_links": [
         "system of linear equations"
-      ],
-      "inbound_links": [],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "minor (linear algebra)",
@@ -1168,48 +669,28 @@
       "outbound_links": [
         "determinant",
         "matrix"
-      ],
-      "inbound_links": [
-        "matrix",
-        "determinant"
-      ],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "normal form",
       "aliases": [],
       "outbound_links": [
         "standard matrix"
-      ],
-      "inbound_links": [],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "normal form, scalar equation of a plane in r 3",
       "aliases": [],
       "outbound_links": [
         "system of linear equations"
-      ],
-      "inbound_links": [],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "nullity",
       "aliases": [],
       "outbound_links": [
         "rank"
-      ],
-      "inbound_links": [
-        "matrix",
-        "system rank theorem",
-        "homogeneous and non-homogeneous systems",
-        "invertibility criteria \u2013 second version"
-      ],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "nullspace",
@@ -1217,41 +698,21 @@
       "outbound_links": [
         "coefficient matrix",
         "solution set"
-      ],
-      "inbound_links": [
-        "vector space",
-        "matrix",
-        "kernel",
-        "homogeneous and non-homogeneous systems",
-        "associated homogeneous system"
-      ],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "one-to-one",
       "aliases": [
         "injective"
       ],
-      "outbound_links": [],
-      "inbound_links": [
-        "linear transformation",
-        "projection",
-        "rotation",
-        "reflection"
-      ],
-      "content": null,
-      "metadata": {}
+      "outbound_links": []
     },
     {
       "id": "one-to-one test",
       "aliases": [],
       "outbound_links": [
         "kernel"
-      ],
-      "inbound_links": [],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "onto",
@@ -1260,106 +721,50 @@
       ],
       "outbound_links": [
         "range of a linear transformation"
-      ],
-      "inbound_links": [
-        "linear transformation",
-        "range of a linear transformation",
-        "projection",
-        "rotation",
-        "reflection"
-      ],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "ordered basis",
       "aliases": [],
       "outbound_links": [
         "change of basis"
-      ],
-      "inbound_links": [
-        "basis",
-        "linear operator",
-        "dimension",
-        "coordinate vector",
-        "change of basis"
-      ],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "orthogonal",
       "aliases": [
         "perpendicular"
       ],
-      "outbound_links": [],
-      "inbound_links": [
-        "r^n",
-        "dot product",
-        "angle",
-        "cross product"
-      ],
-      "content": null,
-      "metadata": {}
+      "outbound_links": []
     },
     {
       "id": "parallelogram",
       "aliases": [],
       "outbound_links": [
         "area of parallelogram"
-      ],
-      "inbound_links": [
-        "determinant"
-      ],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "parametric equations of a line in r 2",
       "aliases": [
         "parametric equations of a line in r^n"
       ],
-      "outbound_links": [],
-      "inbound_links": [
-        "line in r 2"
-      ],
-      "content": null,
-      "metadata": {}
+      "outbound_links": []
     },
     {
       "id": "particular solution",
       "aliases": [],
-      "outbound_links": [],
-      "inbound_links": [
-        "matrix",
-        "homogeneous and non-homogeneous systems",
-        "solution sets to systems of linear equations"
-      ],
-      "content": null,
-      "metadata": {}
+      "outbound_links": []
     },
     {
       "id": "perpendicular",
       "aliases": [],
-      "outbound_links": [],
-      "inbound_links": [
-        "r^n"
-      ],
-      "content": null,
-      "metadata": {}
+      "outbound_links": []
     },
     {
       "id": "pivot",
       "aliases": [],
-      "outbound_links": [],
-      "inbound_links": [
-        "matrix",
-        "zero row",
-        "gauss\u2013jordan elimination",
-        "row echelon form"
-      ],
-      "content": null,
-      "metadata": {}
+      "outbound_links": []
     },
     {
       "id": "plane in r^n",
@@ -1369,13 +774,7 @@
       "outbound_links": [
         "span",
         "vector equation of a plane in r^n through the origin"
-      ],
-      "inbound_links": [
-        "projection",
-        "vector equation of a plane in r^n through the origin"
-      ],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "power of a linear transformation",
@@ -1383,10 +782,7 @@
       "outbound_links": [
         "identity transformation",
         "determinant"
-      ],
-      "inbound_links": [],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "projection",
@@ -1399,12 +795,7 @@
         "kernel",
         "rank",
         "coefficient matrix"
-      ],
-      "inbound_links": [
-        "r^n"
-      ],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "r^n",
@@ -1417,17 +808,7 @@
         "projection",
         "component",
         "perpendicular"
-      ],
-      "inbound_links": [
-        "linear transformation",
-        "linear algebra",
-        "rotation",
-        "reflection",
-        "identity transformation",
-        "example"
-      ],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "range of a linear transformation",
@@ -1435,14 +816,7 @@
       "outbound_links": [
         "column space",
         "onto"
-      ],
-      "inbound_links": [
-        "linear transformation",
-        "matrix",
-        "onto"
-      ],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "rank",
@@ -1453,22 +827,7 @@
         "reduced row echelon form",
         "coefficient matrix",
         "system rank theorem"
-      ],
-      "inbound_links": [
-        "matrix",
-        "diagonalizable matrix",
-        "projection",
-        "system of linear equations",
-        "augmented matrix",
-        "gauss\u2013jordan elimination",
-        "system rank theorem",
-        "nullity",
-        "rotation",
-        "reflection",
-        "spanning set"
-      ],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "reduced row echelon form",
@@ -1477,18 +836,7 @@
       ],
       "outbound_links": [
         "leading one"
-      ],
-      "inbound_links": [
-        "matrix",
-        "system of linear equations",
-        "row equivalent",
-        "rank",
-        "gauss\u2013jordan elimination",
-        "row echelon form",
-        "invertibility criteria \u2013 second version"
-      ],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "reflection",
@@ -1504,22 +852,12 @@
         "linear transformation",
         "span",
         "field"
-      ],
-      "inbound_links": [
-        "linear transformation"
-      ],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "right hand rule",
       "aliases": [],
-      "outbound_links": [],
-      "inbound_links": [
-        "cross product"
-      ],
-      "content": null,
-      "metadata": {}
+      "outbound_links": []
     },
     {
       "id": "rotation",
@@ -1535,12 +873,7 @@
         "length",
         "angle",
         "standard matrix"
-      ],
-      "inbound_links": [
-        "linear transformation"
-      ],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "row echelon form",
@@ -1551,16 +884,7 @@
         "reduced row echelon form",
         "pivot",
         "leading entry"
-      ],
-      "inbound_links": [
-        "matrix",
-        "system of linear equations",
-        "row equivalent",
-        "rank",
-        "gauss\u2013jordan elimination"
-      ],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "row equivalent",
@@ -1571,15 +895,7 @@
         "reduced row echelon form",
         "elementary row operations",
         "row space"
-      ],
-      "inbound_links": [
-        "matrix",
-        "system of linear equations",
-        "solve",
-        "row space"
-      ],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "row space",
@@ -1591,34 +907,19 @@
         "transpose",
         "row equivalent",
         "elementary row operations"
-      ],
-      "inbound_links": [
-        "matrix",
-        "row equivalent"
-      ],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "scalar equation of a plane in r 3",
       "aliases": [],
       "outbound_links": [
         "linear equation"
-      ],
-      "inbound_links": [],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "scalar multiplication",
       "aliases": [],
-      "outbound_links": [],
-      "inbound_links": [
-        "matrix",
-        "arithmetic operation"
-      ],
-      "content": null,
-      "metadata": {}
+      "outbound_links": []
     },
     {
       "id": "similar",
@@ -1626,30 +927,12 @@
       "outbound_links": [
         "matrix",
         "invertible matrix"
-      ],
-      "inbound_links": [
-        "matrix",
-        "diagonalizable matrix"
-      ],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "solution set",
       "aliases": [],
-      "outbound_links": [],
-      "inbound_links": [
-        "matrix",
-        "system of linear equations",
-        "solve",
-        "equivalent systems",
-        "system rank theorem",
-        "homogeneous and non-homogeneous systems",
-        "solution sets to systems of linear equations",
-        "nullspace"
-      ],
-      "content": null,
-      "metadata": {}
+      "outbound_links": []
     },
     {
       "id": "solution sets to systems of linear equations",
@@ -1659,13 +942,7 @@
         "associated homogeneous system",
         "particular solution",
         "solution set"
-      ],
-      "inbound_links": [
-        "matrix",
-        "homogeneous and non-homogeneous systems"
-      ],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "solve",
@@ -1676,13 +953,7 @@
         "homogeneous and non-homogeneous systems",
         "row equivalent",
         "equivalent systems"
-      ],
-      "inbound_links": [
-        "matrix",
-        "system of linear equations"
-      ],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "span",
@@ -1690,22 +961,7 @@
       "outbound_links": [
         "linear combination",
         "linear independence"
-      ],
-      "inbound_links": [
-        "vector",
-        "vector space",
-        "linear algebra",
-        "basis",
-        "line in r 2",
-        "plane in r^n",
-        "column space",
-        "row space",
-        "reflection",
-        "linear independence",
-        "spanning set"
-      ],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "spanning set",
@@ -1713,10 +969,7 @@
       "outbound_links": [
         "span",
         "rank"
-      ],
-      "inbound_links": [],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "square matrix",
@@ -1726,26 +979,14 @@
         "upper triangular matrix",
         "diagonalizable matrix",
         "identity matrix"
-      ],
-      "inbound_links": [
-        "matrix"
-      ],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "standard basis",
       "aliases": [],
       "outbound_links": [
         "determinant"
-      ],
-      "inbound_links": [
-        "linear transformation",
-        "linear operator",
-        "change of basis"
-      ],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "standard inner product",
@@ -1755,12 +996,7 @@
         "field",
         "c n",
         "dot product"
-      ],
-      "inbound_links": [
-        "c n"
-      ],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "standard matrix",
@@ -1768,16 +1004,7 @@
       "outbound_links": [
         "matrix",
         "linear transformation"
-      ],
-      "inbound_links": [
-        "linear transformation",
-        "rotation",
-        "reflection",
-        "composition of linear transformations",
-        "normal form"
-      ],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "subspace",
@@ -1786,13 +1013,7 @@
         "basis",
         "field",
         "dimension"
-      ],
-      "inbound_links": [
-        "vector space",
-        "linear algebra"
-      ],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "system of linear equations",
@@ -1814,18 +1035,7 @@
         "row echelon form",
         "reduced row echelon form",
         "rank"
-      ],
-      "inbound_links": [
-        "matrix",
-        "linear algebra",
-        "homogeneous and non-homogeneous systems",
-        "consistent system test",
-        "matrix\u2013vector multiplication",
-        "solution sets to systems of linear equations",
-        "normal form, scalar equation of a plane in r 3"
-      ],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "system rank theorem",
@@ -1834,72 +1044,34 @@
         "solution set",
         "rank",
         "nullity"
-      ],
-      "inbound_links": [
-        "matrix",
-        "rank",
-        "gauss\u2013jordan elimination"
-      ],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "transpose",
       "aliases": [],
-      "outbound_links": [],
-      "inbound_links": [
-        "matrix",
-        "determinant",
-        "row space"
-      ],
-      "content": null,
-      "metadata": {}
+      "outbound_links": []
     },
     {
       "id": "trivial equation",
       "aliases": [],
-      "outbound_links": [],
-      "inbound_links": [
-        "matrix"
-      ],
-      "content": null,
-      "metadata": {}
+      "outbound_links": []
     },
     {
       "id": "trivial solution",
       "aliases": [],
-      "outbound_links": [],
-      "inbound_links": [
-        "matrix",
-        "homogeneous and non-homogeneous systems",
-        "invertibility criteria \u2013 second version"
-      ],
-      "content": null,
-      "metadata": {}
+      "outbound_links": []
     },
     {
       "id": "unit vector",
       "aliases": [],
-      "outbound_links": [],
-      "inbound_links": [
-        "r^n"
-      ],
-      "content": null,
-      "metadata": {}
+      "outbound_links": []
     },
     {
       "id": "upper triangular matrix",
       "aliases": [
         "lower triangular matrix"
       ],
-      "outbound_links": [],
-      "inbound_links": [
-        "matrix",
-        "determinant",
-        "square matrix"
-      ],
-      "content": null,
-      "metadata": {}
+      "outbound_links": []
     },
     {
       "id": "vector",
@@ -1910,27 +1082,14 @@
         "linear transformation",
         "eigenvalue",
         "vector space"
-      ],
-      "inbound_links": [
-        "vector space",
-        "linear algebra",
-        "r^n",
-        "area of parallelogram"
-      ],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "vector equation of a line in r^n",
       "aliases": [
         "vector equation of a line in r 2"
       ],
-      "outbound_links": [],
-      "inbound_links": [
-        "line in r 2"
-      ],
-      "content": null,
-      "metadata": {}
+      "outbound_links": []
     },
     {
       "id": "vector equation of a plane in r^n through the origin",
@@ -1939,12 +1098,7 @@
       ],
       "outbound_links": [
         "plane in r^n"
-      ],
-      "inbound_links": [
-        "plane in r^n"
-      ],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "vector space",
@@ -1960,36 +1114,19 @@
         "column space",
         "nullspace",
         "dimension"
-      ],
-      "inbound_links": [
-        "vector",
-        "linear algebra"
-      ],
-      "content": null,
-      "metadata": {}
+      ]
     },
     {
       "id": "zero matrix",
       "aliases": [],
-      "outbound_links": [],
-      "inbound_links": [
-        "matrix",
-        "arithmetic operation"
-      ],
-      "content": null,
-      "metadata": {}
+      "outbound_links": []
     },
     {
       "id": "zero row",
       "aliases": [],
       "outbound_links": [
         "pivot"
-      ],
-      "inbound_links": [
-        "matrix"
-      ],
-      "content": null,
-      "metadata": {}
+      ]
     }
   ]
 }

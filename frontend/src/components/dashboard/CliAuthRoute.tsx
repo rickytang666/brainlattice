@@ -13,9 +13,9 @@ const HEADING = "font-serif text-[34px] font-medium leading-[40px] tracking-[-0.
 // each click removes its button, so focus moves to the new heading, which also reads it to a screen reader
 const focusOnMount = (heading: HTMLElement | null) => heading?.focus();
 
-// trying again can only help when the same link might work a second time
 interface Failure {
   message: string;
+  // true only when the same link might work a second time
   canRetry: boolean;
 }
 
@@ -45,7 +45,6 @@ export default function CliAuthRoute() {
     );
   }
 
-  // if user is not logged in, show the clerk sign in box
   if (!session?.user) {
     // clerk goes to the home page by default, and then the cli never hears back
     const thisPage = pathname + search;

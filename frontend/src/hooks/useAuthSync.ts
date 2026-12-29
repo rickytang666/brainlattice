@@ -26,10 +26,10 @@ export function useAuthSync() {
           if (res.ok) {
             forgetSessionId();
           } else {
-            console.error("[useAuthSync] migration request returned non-ok status.");
+            console.error(`[useAuthSync] project transfer failed: ${res.status}`);
           }
         })
-        .catch((err) => console.error("[useAuthSync] migration failed:", err));
+        .catch((err) => console.error("[useAuthSync] project transfer failed:", err));
     }
   }, [isLoaded, userId]);
 }

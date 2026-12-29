@@ -4,27 +4,16 @@ import logging
 from typing import Any
 
 from fastapi import APIRouter, Depends, Header, HTTPException
-from pydantic import BaseModel
 
 from core.config import get_settings
 from core.errors import describe_error, is_transient
 from core.logger import log_job_failed, task_log_fields
 from services import task_runner
+from services.task_runner import WorkerTask
 
 router = APIRouter()
 settings = get_settings()
 logger = logging.getLogger(__name__)
-
-
-class WorkerTask(BaseModel):
-    action: str = "ingest"
-    job_id: str | None = None
-    file_key: str | None = None
-    project_id: str | None = None
-    user_id: str | None = None
-    llm_provider: str | None = None
-    llm_api_key: str | None = None
-    export_token: str | None = None
 
 
 # sync so fastapi runs it in a threadpool; google cert fetching is blocking http

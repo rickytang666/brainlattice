@@ -113,8 +113,12 @@ class TestTracebacksOfAIErrors:
 
 
 class TestAIStepErrors:
-    async def run_step(self, step, error):
+    async def run_step(self, step, error, concepts=("cell",)):
+        """returns how many calls the step made"""
+        calls = []
+
         async def fail(prompt):
+            calls.append(prompt)
             raise error
 
         agent = types.SimpleNamespace(run=fail)
@@ -124,9 +128,10 @@ class TestAIStepErrors:
         if step is SeedExtractor:
             await service.extract_seed_from_headers("# Cells")
         elif step is ConceptValidator:
-            await service.get_invalid_concepts(["cell"])
+            await service.get_invalid_concepts(list(concepts))
         else:
-            await service.fix_degree_zero_nodes(GraphData(nodes=[GraphNode(id="cell")]))
+            await service.fix_degree_zero_nodes(GraphData(nodes=[GraphNode(id=c) for c in concepts]))
+        return len(calls)
 
     @pytest.fixture(autouse=True)
     def no_waiting(self, monkeypatch):
@@ -139,6 +144,15 @@ class TestAIStepErrors:
         asyncio.run(self.run_step(step, provider_error(openai.AuthenticationError, 401)))
         (line,) = messages(entries, "failed")
         assert "HTTP 401" in line and "RetryError" not in line
+
+    @pytest.mark.parametrize("step", [SeedExtractor, OrphanLinkService, ConceptValidator])
+    def test_a_refused_key_is_tried_once(self, step):
+        error = provider_error(openai.AuthenticationError, 401)
+        assert asyncio.run(self.run_step(step, error, concepts=["cell", "membrane"])) == 1
+
+    @pytest.mark.parametrize("step", [SeedExtractor, OrphanLinkService, ConceptValidator])
+    def test_a_temporary_failure_is_tried_again(self, step):
+        assert asyncio.run(self.run_step(step, provider_error(openai.InternalServerError, 503))) == 3
 
     @pytest.mark.parametrize("step", [SeedExtractor, OrphanLinkService, ConceptValidator])
     def test_the_models_reply_is_never_quoted(self, entries, step):

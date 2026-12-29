@@ -2,7 +2,6 @@ export interface Node {
   id: string;
   aliases: string[];
   outbound_links: string[];
-  inbound_links: string[];
 }
 
 export interface GraphData {

@@ -54,6 +54,11 @@ def test_extract_headers_includes_h3_excludes_h4():
     assert "### Grandchild" in headers
 
 
+def test_extract_headers_skips_comments_in_code_blocks():
+    text = "# Sorting\n```python\n# swap the two values\na, b = b, a\n```\n## Quicksort\n"
+    assert extract_headers_for_seed(text) == "# Sorting\n## Quicksort"
+
+
 def test_global_seed_header_prompt_renders():
     from services.llm.prompt_service import get_prompt_service
 

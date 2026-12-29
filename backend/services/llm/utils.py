@@ -1,10 +1,19 @@
 import re
 
+from tenacity import RetryCallState
+
+from core.errors import is_refusal
+
 
 def strip_code_fence(raw: str) -> str:
     """remove a leading ``` or ```json fence and a closing fence; models sometimes write only one of the two"""
     text = re.sub(r"^```[\w-]*[ \t]*\n?", "", raw.strip())
     return text.removesuffix("```").strip()
+
+
+def stop_if_refused(state: RetryCallState) -> bool:
+    """a tenacity stop condition, for when trying again would get the same refusal"""
+    return is_refusal(state.outcome.exception())
 
 
 def repair_note_markdown(text: str, valid_concept_ids: set[str] | None = None) -> str:

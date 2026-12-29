@@ -310,6 +310,18 @@ class TestExportBackoff:
         assert processor.note_service.calls["stroma"] == 3
         assert export_meta(project)["failed_notes"] == 0
 
+    def test_a_reset_time_already_past_still_pauses(self, harness, monkeypatch):
+        monkeypatch.setattr(export_processor, "RATE_LIMIT_MIN_PAUSE_SECONDS", 0.1)
+        error = lambda: gemini_429(retry_delay="0s")  # noqa: E731
+        processor, project, *_ = harness(["stroma"], {"stroma": [error, error]})
+
+        start = time.perf_counter()
+        run_until_done(processor)
+
+        assert time.perf_counter() - start >= 0.19
+        assert processor.note_service.calls["stroma"] == 3
+        assert export_meta(project)["failed_notes"] == 0
+
     def test_pause_capped_at_the_maximum(self, harness, monkeypatch):
         monkeypatch.setattr(export_processor, "RATE_LIMIT_MAX_PAUSE_SECONDS", 0.05)
         processor, project, *_ = harness(["stroma"], {"stroma": [lambda: gemini_429(retry_delay="3600s")]})
@@ -322,6 +334,7 @@ class TestExportBackoff:
 
     def test_a_note_limited_past_its_retries_uses_an_attempt(self, harness, monkeypatch):
         monkeypatch.setattr(export_processor, "RATE_LIMIT_RETRIES", 2)
+        monkeypatch.setattr(export_processor, "RATE_LIMIT_MIN_PAUSE_SECONDS", 0)
         limited = lambda: gemini_429(retry_delay="0s")  # noqa: E731
         processor, project, *_ = harness(["grana", "stroma"], {"stroma": limited})
 

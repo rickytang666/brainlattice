@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
 from core.dependencies import UserContext, get_user_context
-from core.errors import http_errors, to_http_error
+from core.errors import QUEUE_FAILED_MESSAGE, http_errors, to_http_error
 from core.llm_key import require_llm_key
 from db.session import get_db
 from services import export_hold, stuck_jobs
@@ -44,12 +44,11 @@ async def trigger_obsidian_export(
         flag_modified(project, "project_metadata")
         db.commit()
 
-        from services.task_orchestrator import QUEUE_FAILED_MESSAGE, TaskOrchestrator
+        from services.task_orchestrator import TaskOrchestrator
 
         try:
             await TaskOrchestrator().trigger_export(
                 project_id=project_id,
-                user_id=context.user_id,
                 llm=llm,
                 background_tasks=background_tasks,
                 hold_token=hold_token,

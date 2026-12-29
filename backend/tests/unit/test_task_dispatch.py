@@ -9,6 +9,7 @@ from fastapi import BackgroundTasks
 from test_project_deletion import FakeStorage
 
 import db.session
+from core.errors import UserFacingError
 from core.llm_key import LLMKey
 from db import models
 from routers import worker
@@ -89,7 +90,7 @@ def exports(monkeypatch):
 
 
 def trigger_export(orchestrator, background_tasks=None):
-    return orchestrator.trigger_export(project_id="p1", user_id="u", background_tasks=background_tasks, llm=LLM)
+    return orchestrator.trigger_export(project_id="p1", background_tasks=background_tasks, llm=LLM)
 
 
 @pytest.fixture
@@ -123,7 +124,6 @@ class TestQueue:
             {
                 "action": "prepare_export",
                 "project_id": "p1",
-                "user_id": "u",
                 "export_token": None,
                 "llm_provider": "anthropic",
                 "llm_api_key": "k",
@@ -143,7 +143,7 @@ class TestLocalFallback:
 
         asyncio.run(background())
         assert exports.runs == [
-            {"project_id": "p1", "user_id": "u", "retry_pending": False, "hold_token": None, "attempt": 0, "llm": LLM}
+            {"project_id": "p1", "retry_pending": False, "hold_token": None, "attempt": 0, "llm": LLM}
         ]
 
     def test_without_a_request_the_task_runs_on_the_loop(self, configure, exports):
@@ -179,6 +179,26 @@ class TestLocalFallback:
         assert jobs.jobs[job_id]["result"] == {"error": "bad pdf"}
 
 
+class TestUploadOwnership:
+    @pytest.mark.parametrize("metadata", [{}, {"s3_key": "uploads/other.pdf"}])
+    @pytest.mark.parametrize("first_check_passed", [False, True])
+    def test_a_file_from_elsewhere_is_refused(
+        self, configure, jobs, owned_project, monkeypatch, metadata, first_check_passed
+    ):
+        owned_project.project_metadata = metadata
+        orchestrator = configure(None)
+        if first_check_passed:
+
+            async def passes(*args):
+                pass
+
+            monkeypatch.setattr(orchestrator, "_check_uploaded_file", passes)
+
+        with pytest.raises(UserFacingError, match="wasn't uploaded for this project"):
+            asyncio.run(finalize(orchestrator))
+        assert jobs.jobs == {}
+
+
 class TestSelfEnqueue:
     def test_export_step_continues_in_process_without_a_queue(self, configure, harness, monkeypatch):
         processor, *_ = harness(["grana"], {})
@@ -195,7 +215,6 @@ class TestSelfEnqueue:
         assert recorder.runs == [
             {
                 "project_id": processor.project_id,
-                "user_id": "u",
                 "llm": processor.llm,
                 "retry_pending": False,
                 "hold_token": "next-token",

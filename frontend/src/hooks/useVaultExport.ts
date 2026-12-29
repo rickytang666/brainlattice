@@ -87,7 +87,6 @@ export function useVaultExport(projectId: string, setError: (error: string | nul
     }
   };
 
-  // check export status on load
   useEffect(() => {
     if (!isLoaded) return;
     let ignore = false;

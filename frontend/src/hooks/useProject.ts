@@ -8,8 +8,6 @@ import { useSafeAuth } from "./useSafeAuth";
 interface Project {
   id: string;
   title: string;
-  status: string;
-  created_at: string;
 }
 
 export function useProject(projectId: string, setError: (error: string | null) => void) {
@@ -20,7 +18,7 @@ export function useProject(projectId: string, setError: (error: string | null) =
   // starts true, so a failure can't show before the first reply
   const [graphLoading, setGraphLoading] = useState(true);
 
-  // fetch single project info for title
+  // no route returns one project, so its title comes from the list
   useEffect(() => {
     if (!isLoaded) return;
     let ignore = false;

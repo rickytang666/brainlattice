@@ -303,12 +303,11 @@ class TestRetriedIngest:
             run(extraction_error=openai.APITimeoutError(request=REQUEST))
         assert jobs.status == "processing"
 
-        result = run()
+        run()
 
         assert jobs.status == "completed"
         assert len(db.files) == 1
         assert stored_texts(db) == expected_texts()
-        assert result["chunks"] == len(expected_texts())
 
     def test_retry_does_not_embed_saved_chunks(self, pipeline):
         _, _, run = pipeline
@@ -376,6 +375,20 @@ def test_no_transaction_stays_open_during_a_slow_step(pipeline, monkeypatch, own
     monkeypatch.setattr(owner, step, watched)
     run()
 
+    assert open_during == [False]
+
+
+def test_no_transaction_stays_open_for_the_ai_step_when_chunks_are_reused(pipeline, monkeypatch):
+    db, _, run = pipeline
+    with pytest.raises(openai.APITimeoutError):
+        run(extraction_error=openai.APITimeoutError(request=REQUEST))
+    open_during = []
+    # the first thing to run once the chunks are ready
+    monkeypatch.setattr(ingestion_processor, "text_agent", lambda llm: open_during.append(db.in_transaction))
+
+    run()
+
+    assert len(FakeEmbedder.calls) == 1
     assert open_during == [False]
 
 

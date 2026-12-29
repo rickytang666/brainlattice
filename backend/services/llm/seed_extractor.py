@@ -7,7 +7,7 @@ from core.errors import describe_error
 from core.llm_key import LLMKey
 from services.llm.model_resolver import text_agent
 from services.llm.prompt_service import get_prompt_service
-from services.llm.utils import strip_code_fence
+from services.llm.utils import stop_if_refused, strip_code_fence
 
 logger = logging.getLogger(__name__)
 
@@ -35,7 +35,7 @@ class SeedExtractor:
             logger.warning(f"seed extraction failed: {describe_error(e)}")
             return []
 
-    @retry(wait=wait_exponential(multiplier=1, max=10), stop=stop_after_attempt(3))
+    @retry(wait=wait_exponential(multiplier=1, max=10), stop=stop_after_attempt(3) | stop_if_refused)
     async def _call_model(self, prompt: str) -> list[str]:
         result = await self._agent.run(prompt)
         raw = result.output.strip()

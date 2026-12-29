@@ -6,6 +6,37 @@ HEADING = re.compile(r"(#{1,6})\s+(.+)")
 CODE_FENCE = re.compile(r"\s*(`{3,}|~{3,})([^`]*)")
 
 
+def _fenced_lines(lines: list[str]) -> set[int]:
+    """line numbers inside fenced code blocks, where a # starts a comment"""
+    fences = [(number, *fence.groups()) for number, line in enumerate(lines) if (fence := CODE_FENCE.fullmatch(line))]
+    fenced = set()
+    never_closed = set()
+    block_end = -1
+    for position, (start, opening, _) in enumerate(fences):
+        if start <= block_end or opening in never_closed:
+            continue
+        for later in range(position + 1, len(fences)):
+            end, closing, info = fences[later]
+            if closing.startswith(opening) and not info.strip():
+                fenced.update(range(start, end + 1))
+                block_end = end
+                break
+        else:
+            # a stray fence is skipped, or it would hide every later heading
+            never_closed.add(opening)
+    return fenced
+
+
+def find_headings(lines: list[str]) -> dict[int, tuple[int, str]]:
+    """each markdown heading's level and title by line number, leaving out comments in code blocks"""
+    fenced = _fenced_lines(lines)
+    return {
+        number: (len(heading[1]), heading[2].strip())
+        for number, line in enumerate(lines)
+        if number not in fenced and (heading := HEADING.fullmatch(line))
+    }
+
+
 def create_extraction_chunks(
     text: str,
     chunk_size: int = 8000,
@@ -82,49 +113,22 @@ class RecursiveMarkdownSplitter:
         # trailing headings with no body anywhere after them carry nothing worth embedding
         return merged
 
-    @staticmethod
-    def _fenced_lines(lines: list[str]) -> set[int]:
-        """line numbers inside fenced code blocks, where a # starts a comment"""
-        fences = [
-            (number, *fence.groups()) for number, line in enumerate(lines) if (fence := CODE_FENCE.fullmatch(line))
-        ]
-        fenced = set()
-        never_closed = set()
-        block_end = -1
-        for position, (start, opening, _) in enumerate(fences):
-            if start <= block_end or opening in never_closed:
-                continue
-            for later in range(position + 1, len(fences)):
-                end, closing, info = fences[later]
-                if closing.startswith(opening) and not info.strip():
-                    fenced.update(range(start, end + 1))
-                    block_end = end
-                    break
-            else:
-                # a stray fence is skipped, or it would hide every later heading
-                never_closed.add(opening)
-        return fenced
-
     def _split_by_headers(self, text: str) -> list[dict[str, Any]]:
         lines = text.split("\n")
         sections = []
         current_headers = []
         current_buffer = []
 
-        fenced_lines = self._fenced_lines(lines)
+        headings = find_headings(lines)
         for number, line in enumerate(lines):
-            header_match = None if number in fenced_lines else HEADING.fullmatch(line)
-
-            if header_match:
+            if number in headings:
                 if current_buffer:
                     content = "\n".join(current_buffer).strip()
                     if content:
                         sections.append({"text": content, "metadata": {"headers": list(current_headers)}})
                     current_buffer = []
 
-                level = len(header_match.group(1))
-                title = header_match.group(2).strip()
-
+                level, title = headings[number]
                 if len(current_headers) >= level:
                     current_headers = current_headers[: level - 1]
 
