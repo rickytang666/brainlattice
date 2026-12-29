@@ -30,7 +30,7 @@ run_cli() {
   trap "rm -rf '/tmp/brainlattice-cli.${home##*.}'" EXIT
   # the CLI handles Ctrl+C itself; this script only has to outlive it and clean up
   trap : INT
-  trap 'exit 143' TERM HUP
+  trap 'trap "" TERM HUP; exit 143' TERM HUP
   mkdir "$home/.brainlattice"
   echo "{\"user_id\": \"$user_id\"}" >"$home/.brainlattice/config.json"
   HOME=$home BRAINLATTICE_API_URL=$api_url "$node" "$root/cli/dist/index.js" "$@"
@@ -68,18 +68,29 @@ web_pid=
 api_pid=
 owns_containers=
 cleanup() {
+  trap '' INT TERM HUP PIPE
   # with the terminal closed, printing fails, and that must not end the cleanup early
   set +e
-  trap '' INT TERM HUP PIPE
   [ -z "$api_pid" ] || stop "$api_pid"
   if [ -n "$owns_containers" ]; then
     echo "Stopping, and deleting the local data" >&2
-    compose down --volumes --timeout 2 >/dev/null 2>&1 ||
-      echo "The containers of the Docker project brainlattice-dev could not be removed." >&2
+    # Docker still reacts to a second Ctrl+C, whatever this script ignores
+    in_own_group compose down --volumes --timeout 2 >/dev/null 2>&1
+    wait "$job_pid" ||
+      echo "The Docker project brainlattice-dev could not be removed. The next make dev removes it." >&2
   fi
   # last, since holding its port keeps a second make dev away from the containers
   [ -z "$web_pid" ] || stop "$web_pid"
   rm -rf "/tmp/brainlattice-dev.${run_dir##*.}"
+}
+
+# runs it in the background, where Ctrl+C can't reach it, and sets job_pid
+in_own_group() {
+  set -m
+  "$@" </dev/null &
+  job_pid=$!
+  # left on, later commands would take the terminal from a shell that ran make dev &
+  set +m
 }
 
 # the whole process group, which also holds the server's reloaded child, and only returns once it is gone
@@ -114,6 +125,21 @@ insert into graph_nodes (project_id, concept_id, outbound_links, inbound_links, 
 SQL
 }
 
+start_website() {
+  cd "$root/frontend"
+  clean_env VITE_API_BASE_URL="$api_url" DEV_USER_ID="$user_id" DEV_READY_FILE="$run_dir/ready" \
+    node_modules/.bin/vite --config vite.dev.config.ts --clearScreen false
+}
+
+start_server() {
+  # an empty folder, since the server reads .env from the current one, and backend/.env can hold live settings
+  cd "$run_dir/empty"
+  clean_env DATABASE_URL="$database_url" CORS_ALLOW_ORIGINS="$web_url" \
+    R2_S3_API_URL="$storage_url" R2_BUCKET=brainlattice R2_ACCESS_KEY_ID=brainlattice R2_SECRET_ACCESS_KEY=brainlattice \
+    "$python" -m uvicorn main:app --app-dir "$root/backend" --reload --reload-dir "$root/backend" \
+    --host 127.0.0.1 --port "$api_port" --timeout-graceful-shutdown 2
+}
+
 run_dev() {
   python=$root/backend/.venv/bin/python
   [ -x "$python" ] && [ -d "$root/frontend/node_modules" ] || fail "Packages are missing, run: make setup"
@@ -126,17 +152,13 @@ run_dev() {
   run_dir=$(mktemp -d /tmp/brainlattice-dev.XXXXXX)
   mkdir "$run_dir/empty"
   trap cleanup EXIT
-  trap 'exit 130' INT
-  trap 'exit 143' TERM HUP
+  # a second signal right after the first would otherwise skip the cleanup
+  trap 'trap "" INT TERM HUP; exit 130' INT
+  trap 'trap "" INT TERM HUP; exit 143' TERM HUP
 
   # before Docker: whoever holds the website's port owns the containers, so a second start can't delete them
-  # set -m gives a job its own process group, so Ctrl+C can't stop the website before cleanup is done with Docker
-  # it is off again right after, since later commands would take the terminal from a shell that ran make dev &
-  set -m
-  (cd "$root/frontend" && clean_env VITE_API_BASE_URL="$api_url" DEV_USER_ID="$user_id" DEV_READY_FILE="$run_dir/ready" \
-    node_modules/.bin/vite --config vite.dev.config.ts --clearScreen false) </dev/null &
-  web_pid=$!
-  set +m
+  in_own_group start_website
+  web_pid=$job_pid
   until [ -e "$run_dir/ready" ]; do
     kill -0 "$web_pid" 2>/dev/null || fail "The website didn't start. If port $web_port is taken, stop what uses it."
     sleep 0.2
@@ -153,14 +175,8 @@ run_dev() {
   (cd "$run_dir/empty" && clean_env DATABASE_URL="$database_url" "$python" "$root/backend/scripts/migrate.py" --no-baseline)
   add_samples
 
-  set -m
-  # from an empty folder, since the server reads .env from the current one, and backend/.env can hold live settings
-  (cd "$run_dir/empty" && clean_env DATABASE_URL="$database_url" CORS_ALLOW_ORIGINS="$web_url" \
-    R2_S3_API_URL="$storage_url" R2_BUCKET=brainlattice R2_ACCESS_KEY_ID=brainlattice R2_SECRET_ACCESS_KEY=brainlattice \
-    "$python" -m uvicorn main:app --app-dir "$root/backend" --reload --reload-dir "$root/backend" \
-    --host 127.0.0.1 --port "$api_port" --timeout-graceful-shutdown 2) </dev/null &
-  api_pid=$!
-  set +m
+  in_own_group start_server
+  api_pid=$job_pid
   local tries=0
   # not urllib, which would send this through a proxy set on the computer
   until "$python" -c '
