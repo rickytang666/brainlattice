@@ -207,7 +207,7 @@ function RowDetails({ project, locked, canReplace, onReplace, deleteError }: Row
       )}
       {complete && !!project.failed_parts && (
         <p>
-          {project.failed_parts} of {project.total_parts} parts couldn't be read
+          {project.failed_parts} of {project.total_parts} parts couldn't be read. Upload the PDF again to retry.
         </p>
       )}
       {!complete && !failed && <p className="text-primary">{progressLine(project)}</p>}

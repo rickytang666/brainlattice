@@ -76,6 +76,6 @@ function printTable(projects: Project[]): void {
         formatDate(created_at),
     );
     const missing = missingParts(failed_parts, total_parts);
-    if (missing) console.log(' '.repeat(widths.id) + chalk.yellow(missing));
+    if (missing) console.log(' '.repeat(widths.id) + chalk.yellow(`${missing}. Upload the PDF again to retry.`));
   });
 }

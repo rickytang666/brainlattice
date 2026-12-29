@@ -19,7 +19,7 @@ export interface Project {
   title: string;
   status: 'processing' | 'complete' | 'failed';
   created_at: string;
-  // null until complete, and on projects from before this was counted; missing from an older server
+  // null until complete, and again after 7 days, when the server deletes the job; missing from an older server
   failed_parts?: number | null;
   total_parts?: number | null;
 }

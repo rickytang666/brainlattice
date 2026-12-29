@@ -161,9 +161,7 @@ class IngestionProcessor:
                 from schemas.graph import GraphData
 
                 graph_data = [GraphData(**g) for g in cached_extraction]
-                # read again, since an overlapping run may have saved these results after this run started
-                saved_stats = self.jobs.get_job(self.job_id)["metadata"]
-                extraction_stats = {k: saved_stats.get(k, 0) for k in EXTRACTION_STAT_KEYS}
+                extraction_stats = {k: metadata.get(k, 0) for k in EXTRACTION_STAT_KEYS}
             else:
                 graph_data, extraction_stats = await self._run_graph_extraction(markdown_content, llm)
                 # stats live in metadata so a retry that reuses the cache still reports them
@@ -216,8 +214,6 @@ class IngestionProcessor:
             project = db.query(models.Project).filter(models.Project.id == project_id).first()
             if project:
                 project.status = "complete"
-                project.failed_parts = extraction_stats["failed_chunks"]
-                project.total_parts = extraction_stats["extraction_chunks"]
                 db.commit()
 
             failed_chunks = extraction_stats.get("failed_chunks")

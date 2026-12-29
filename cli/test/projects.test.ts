@@ -60,7 +60,9 @@ describe('list', () => {
     const body = [project('p1', 'Physics'), project('p2', 'Math')];
     await startApi({ [LIST]: [{ body }, { body: [{ ...body[0], failed_parts: 2, total_parts: 14 }, body[1]] }] });
     const [header, physics, math] = (await list()).split('\n');
-    expect(await list()).toContain([header, physics, "          2 of 14 parts couldn't be read", math].join('\n'));
+    expect(await list()).toContain(
+      [header, physics, "          2 of 14 parts couldn't be read. Upload the PDF again to retry.", math].join('\n'),
+    );
   });
 
   it.each([

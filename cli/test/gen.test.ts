@@ -227,7 +227,7 @@ describe('gen', () => {
     await startBackend({ job: [{ body: { ...extracted, result } }] });
     const output = await gen(...args);
     expect(output).toMatch(
-      /2 concepts, 2 links\n│\n▲ {2}2 of 14 parts couldn't be read, so some concepts may be missing\.\n/,
+      /2 concepts, 2 links\n│\n▲ {2}2 of 14 parts couldn't be read, so some concepts may be missing\. Upload the PDF again to retry\.\n/,
     );
     expect(output).toMatch(/(Vault|Graph) ready in/);
     expect(process.exitCode).toBeUndefined();

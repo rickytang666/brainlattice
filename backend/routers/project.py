@@ -64,8 +64,6 @@ async def list_all_projects(db: Session = Depends(get_db), context: UserContext 
                 models.Project.title,
                 models.Project.status,
                 models.Project.created_at,
-                models.Project.failed_parts,
-                models.Project.total_parts,
                 metadata["job_id"].astext.label("job_id"),
                 metadata["export"]["status"].astext.label("export_status"),
                 metadata["export"]["failed_notes"].astext.label("failed_notes"),
@@ -75,7 +73,7 @@ async def list_all_projects(db: Session = Depends(get_db), context: UserContext 
             .all()
         )
 
-        job_ids = [p.job_id for p in projects if p.job_id and p.status in ("processing", "failed")]
+        job_ids = [p.job_id for p in projects if p.job_id]
         jobs = (
             {
                 job.id: job
@@ -86,6 +84,7 @@ async def list_all_projects(db: Session = Depends(get_db), context: UserContext 
                     models.Job.job_metadata["message"].astext.label("message"),
                     models.Job.job_metadata["extraction_done"].astext.label("parts_done"),
                     models.Job.job_metadata["extraction_chunks"].astext.label("parts_total"),
+                    models.Job.job_metadata["failed_chunks"].astext.label("parts_failed"),
                     models.Job.result["error"].astext.label("error"),
                 )
                 .filter(models.Job.id.in_(job_ids))
@@ -139,8 +138,10 @@ async def list_all_projects(db: Session = Depends(get_db), context: UserContext 
             failed_job = job if job and job.status == "failed" else None
             base_p["concept_count"] = concept_counts.get(p.id, 0) if complete else None
             base_p["vault"] = _vault(p.export_status, p.failed_notes) if complete else None
-            base_p["failed_parts"] = p.failed_parts if complete else None
-            base_p["total_parts"] = p.total_parts if complete else None
+            # gone once the job is deleted after 7 days, which is fine: it only helps right after processing
+            counted = complete and job and job.parts_failed is not None
+            base_p["failed_parts"] = int(job.parts_failed) if counted else None
+            base_p["total_parts"] = int(job.parts_total) if counted else None
             base_p["step"] = _step(job) if status == "processing" and job else None
             base_p["error"] = shown_failure_reason(failed_job and failed_job.error) if status == "failed" else None
 

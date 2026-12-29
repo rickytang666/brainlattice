@@ -377,18 +377,18 @@ class TestPartsThatCouldNotBeRead:
 
         return project_id, job_id, run
 
-    def test_they_are_listed_even_after_the_job_is_deleted(self, db, listed, ingest):
+    def test_they_are_listed_until_the_job_is_deleted(self, db, listed, ingest):
         project_id, _, run = ingest
 
         run(failing=[2])
 
-        (project,) = before = listed()
+        (project,) = listed()
         assert (project["id"], project["status"], project["concept_count"]) == (project_id, "complete", 1)
         assert (project["failed_parts"], project["total_parts"]) == (1, 3)
 
         db.query(models.Job).delete()
         db.commit()
-        assert listed() == before
+        assert listed() == [{**project, "failed_parts": None, "total_parts": None}]
 
     def test_a_later_run_that_reads_every_part_clears_the_count(self, listed, ingest):
         _, _, run = ingest
@@ -416,8 +416,6 @@ class TestPartsThatCouldNotBeRead:
 
     @pytest.mark.parametrize("status", ["processing", "failed"])
     def test_a_count_from_an_earlier_run_only_shows_on_a_finished_project(self, db, listed, status):
-        add_project(db, status=status, job=("processing", 20, {}, None))
-        db.query(models.Project).update({"failed_parts": 2, "total_parts": 14})
-        db.commit()
+        add_project(db, status=status, job=("processing", 20, {"failed_chunks": 2, "extraction_chunks": 14}, None))
 
         assert (listed()[0]["failed_parts"], listed()[0]["total_parts"]) == (None, None)

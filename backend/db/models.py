@@ -20,9 +20,6 @@ class Project(Base):
     # names the one export dispatch allowed to generate notes; a new trigger may take it once lapsed (services.export_hold)
     export_hold_token = Column(String, nullable=True)
     export_hold_until = Column(DateTime(timezone=True), nullable=True)
-    # not in project_metadata, which exports rewrite whole; not only on the job, which is deleted after a week
-    failed_parts = Column(Integer, nullable=True)
-    total_parts = Column(Integer, nullable=True)
 
 
 class File(Base):

@@ -83,7 +83,7 @@ async function generate(
   );
   done(describeGraph(result));
   const missing = missingParts(result?.failed_chunks, result?.extraction_chunks);
-  if (missing) warn(`${missing}, so some concepts may be missing.`);
+  if (missing) warn(`${missing}, so some concepts may be missing. Upload the PDF again to retry.`);
 
   if (vault) return exportVault(api, projectId, filename, vault, signal, startedAt);
 
