@@ -14,6 +14,7 @@ from db import models
 from db.session import get_db
 from schemas.project import ProjectTransferRequest, ProjectTransferResponse, UpdateTitleRequest
 from services import project_deletion, stuck_jobs
+from services.job_service import FINDING_CONCEPTS_PROGRESS, LINKING_CONCEPTS_PROGRESS
 from services.project_access import get_owned_project
 
 logger = logging.getLogger(__name__)
@@ -33,9 +34,25 @@ STEP_NAMES = ("reading_pdf", "finding_concepts", "linking_concepts")
 VAULT_STATES = {"pending": "exporting", "generating": "exporting", "complete": "ready", "failed": "failed"}
 
 
+def _shown_status(project, job, now: datetime) -> str:
+    """the saved status, or failed when the job or upload behind a processing project already stopped"""
+    if project.status != "processing":
+        return project.status
+    if project.job_id:
+        # the project row can lag behind its job
+        return "failed" if job and job.status == "failed" else "processing"
+    created_at = project.created_at
+    if not created_at:
+        return "processing"
+    if created_at.tzinfo is None:
+        created_at = created_at.replace(tzinfo=UTC)
+    # no job after the upload window means the upload was never finished
+    return "failed" if now - created_at > project_deletion.UPLOAD_WINDOW else "processing"
+
+
 def _step(job) -> dict:
     """which of the three steps an ingest is on, from the progress it saves as it goes"""
-    number = 1 if job.progress < 60 else 2 if job.progress < 80 else 3
+    number = 1 if job.progress < FINDING_CONCEPTS_PROGRESS else 2 if job.progress < LINKING_CONCEPTS_PROGRESS else 3
     counted = number == 2 and job.parts_done is not None and job.parts_total is not None
     return {
         "number": number,
@@ -110,30 +127,14 @@ async def list_all_projects(db: Session = Depends(get_db), context: UserContext 
         now = datetime.now(UTC)
 
         for p in projects:
-            base_p = {"id": str(p.id), "title": p.title, "status": p.status, "created_at": p.created_at}
             job = jobs.get(p.job_id)
+            status = _shown_status(p, job, now)
+            base_p = {"id": str(p.id), "title": p.title, "status": status, "created_at": p.created_at}
+            if p.status == "processing" and job:
+                base_p["progress"] = job.progress
+                if job.message:
+                    base_p["message"] = job.message
 
-            if p.status == "processing":
-                if p.job_id:
-                    if job:
-                        base_p["progress"] = job.progress
-                        if job.message:
-                            base_p["message"] = job.message
-
-                        # job failed but the project row hasn't caught up yet
-                        if job.status == "failed":
-                            base_p["status"] = "failed"
-                else:
-                    # no job after the upload window means the upload was never finished
-                    if p.created_at:
-                        p_created = p.created_at
-                        if p_created.tzinfo is None:
-                            p_created = p_created.replace(tzinfo=UTC)
-
-                        if (now - p_created) > project_deletion.UPLOAD_WINDOW:
-                            base_p["status"] = "failed"
-
-            status = base_p["status"]
             complete = status == "complete"
             failed_job = job if job and job.status == "failed" else None
             base_p["concept_count"] = concept_counts.get(p.id, 0) if complete else None

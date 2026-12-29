@@ -19,7 +19,7 @@ from services.graph.connector import GraphConnector
 from services.graph.node_filter import filter_invalid_nodes, get_date_like_ids
 from services.graph.persistence_service import GraphPersistenceService
 from services.graph.resolver import EntityResolver
-from services.job_service import get_job_service
+from services.job_service import FINDING_CONCEPTS_PROGRESS, LINKING_CONCEPTS_PROGRESS, get_job_service
 from services.llm.chunk_extractor import ChunkExtractor
 from services.llm.concept_validator import ConceptValidator
 from services.llm.model_resolver import text_agent
@@ -144,9 +144,9 @@ class IngestionProcessor:
             chunks = self.splitter.split_text(markdown_content)
             await self._save_chunks(db, db_file.id, chunks)
             self.timings["chunking_and_embedding"] = time.time() - embed_start
-            # before progress reaches 60, where the project list starts showing counts: a retry still holds the last attempt's
+            # before saving the progress at which the project list starts showing counts: a retry still holds the last attempt's
             self.jobs.update_metadata(self.job_id, {"extraction_done": None})
-            self.jobs.update_progress(self.job_id, "processing", 60)
+            self.jobs.update_progress(self.job_id, "processing", FINDING_CONCEPTS_PROGRESS)
 
             logger.info("extracting conceptual graph...")
             extract_start = time.time()
@@ -167,7 +167,7 @@ class IngestionProcessor:
                 self.jobs.set_extraction_cache(self.job_id, [g.model_dump() for g in graph_data])
 
             self.timings["total_extraction"] = time.time() - extract_start
-            self.jobs.update_progress(self.job_id, "processing", 80)
+            self.jobs.update_progress(self.job_id, "processing", LINKING_CONCEPTS_PROGRESS)
 
             logger.info("resolving concepts...")
             resolved_graph = await _run_heavy(self.builder.build, graph_data)
