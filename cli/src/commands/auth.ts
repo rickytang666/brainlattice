@@ -143,10 +143,12 @@ function waitForBrowserLogin(): Promise<boolean> {
         });
 
         server.on('error', (e: NodeJS.ErrnoException) => {
-          if (e.code === 'EADDRINUSE') {
-            reportError(new Error(`port ${port} is already in use. Is another login running?`));
-            finish();
-          }
+          const problem =
+            e.code === 'EADDRINUSE'
+              ? `port ${port} is already in use. Is another login running?`
+              : `could not run the local server that receives your sign-in: ${e.message}`;
+          reportError(new Error(problem));
+          finish();
         });
       }),
   );
