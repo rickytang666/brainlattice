@@ -1,7 +1,6 @@
 import asyncio
 import contextvars
 import logging
-import re
 import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
@@ -13,7 +12,7 @@ from core.errors import EMPTY_PDF_MESSAGE, RETRYING_MESSAGE, describe_error, is_
 from core.llm_key import LLMKey, require_llm_key
 from db import models
 from db.session import SessionLocal
-from services.chunking_service import RecursiveMarkdownSplitter, create_extraction_chunks
+from services.chunking_service import RecursiveMarkdownSplitter, create_extraction_chunks, find_headings
 from services.embedding_service import EmbeddingService
 from services.graph.builder import GraphBuilder
 from services.graph.connector import GraphConnector
@@ -46,11 +45,8 @@ async def _run_heavy(step: Callable, *args) -> Any:
 
 def extract_headers_for_seed(text: str) -> str:
     """the h1, h2 and h3 lines"""
-    headers = []
-    for line in text.split("\n"):
-        if re.match(r"^#{1,3}\s+(.+)$", line):
-            headers.append(line.strip())
-    return "\n".join(headers)
+    lines = text.split("\n")
+    return "\n".join(lines[number].strip() for number, (level, _) in find_headings(lines).items() if level <= 3)
 
 
 class IngestionProcessor:
