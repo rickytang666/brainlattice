@@ -18,6 +18,12 @@ from services import ingestion_processor, task_runner
 SLOW_SECONDS = 0.3
 
 
+@pytest.fixture(scope="module", autouse=True)
+def price_list_loaded():
+    # compiling this huge file stalls the loop from any thread; the server image ships it compiled
+    import genai_prices.data  # noqa: F401
+
+
 async def longest_stall(work):
     """seconds the event loop was unable to run anything else while this work ran"""
     stall = 0.0
