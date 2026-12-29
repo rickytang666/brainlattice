@@ -103,6 +103,10 @@ class FakeJobs:
     def get_job(self, job_id):
         return {"metadata": dict(self.metadata)}
 
+    def start(self, job_id, progress):
+        self.status = "processing"
+        return True
+
     def update_progress(self, job_id, status, progress=None, details=None):
         self.status = status
         self.details = details

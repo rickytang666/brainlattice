@@ -82,7 +82,9 @@ class IngestionProcessor:
         project_id = None  # bound early so the except block can always read it
 
         try:
-            self.jobs.update_progress(self.job_id, "processing", 10)
+            if not self.jobs.start(self.job_id, progress=10):
+                logger.warning(f"skipping job {self.job_id}: the user was already told it couldn't be queued")
+                return {"ingest_status": "skipped"}
 
             job_info = self.jobs.get_job(self.job_id)
             metadata = job_info.get("metadata", {})

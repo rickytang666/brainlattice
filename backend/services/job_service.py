@@ -4,9 +4,10 @@ import logging
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import delete, func, update
+from sqlalchemy import delete, func, or_, update
 from sqlalchemy.orm.attributes import flag_modified
 
+from core.errors import QUEUE_FAILED_MESSAGE
 from db import models
 from db.session import SessionLocal
 
@@ -84,6 +85,28 @@ class PostgresJobService:
             if status == "completed":
                 job.extraction_cache = None
             db.commit()
+        finally:
+            db.close()
+
+    def start(self, job_id: str, progress: int) -> bool:
+        """false when the user was told this job couldn't be queued, so running it could pay for the same pdf twice"""
+        db = SessionLocal()
+        try:
+            # one statement, so a job is either started or failed by fail_if_pending, never both
+            started = db.execute(
+                update(models.Job)
+                .where(
+                    models.Job.id == job_id,
+                    or_(
+                        models.Job.status != "failed",
+                        models.Job.result["error"].astext.is_distinct_from(QUEUE_FAILED_MESSAGE),
+                    ),
+                )
+                .values(status="processing", progress=progress, updated_at=func.now())
+            )
+            db.commit()
+            # a deleted job wasn't refused; the caller finds it missing
+            return started.rowcount == 1 or db.get(models.Job, job_id) is None
         finally:
             db.close()
 
