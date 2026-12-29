@@ -218,6 +218,29 @@ describe('gen', () => {
     expect(await gen()).toContain(`${label}, retrying after a temporary error [`);
   });
 
+  it.each([
+    ['the vault', []],
+    ['only the graph', ['--graph-only']],
+  ])('says when some parts of the pdf failed, and still saves %s', async (_name, args) => {
+    vi.spyOn(process, 'cwd').mockReturnValue(os.homedir());
+    const result = { ...extracted.result, extraction_chunks: 14, failed_chunks: 2 };
+    await startBackend({ job: [{ body: { ...extracted, result } }] });
+    const output = await gen(...args);
+    expect(output).toMatch(
+      /2 concepts, 2 links\n│\n▲ {2}2 of 14 parts couldn't be read, so some concepts may be missing\.\n/,
+    );
+    expect(output).toMatch(/(Vault|Graph) ready in/);
+    expect(process.exitCode).toBeUndefined();
+  });
+
+  it.each([
+    ['every part worked', { extraction_chunks: 14, failed_chunks: 0 }],
+    ['the server sends no counts', {}],
+  ])('says nothing about parts when %s', async (_name, counts) => {
+    await startBackend({ job: [{ body: { ...extracted, result: { ...extracted.result, ...counts } } }] });
+    expect(await gen()).not.toMatch(/parts|undefined/);
+  });
+
   it('says when some notes failed', async () => {
     const message = 'vault assembly complete. 1 of 3 notes failed to generate.';
     await startBackend({ export: [{ body: { ...exported, progress: 66, message, failed_notes: 1, total_notes: 3 } }] });

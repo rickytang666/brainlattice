@@ -19,6 +19,9 @@ export interface Project {
   title: string;
   status: 'processing' | 'complete' | 'failed';
   created_at: string;
+  // null until complete, and on projects from before this was counted; missing from an older server
+  failed_parts?: number | null;
+  total_parts?: number | null;
 }
 
 export interface UploadSlot {
@@ -42,6 +45,8 @@ export interface IngestJob {
 export interface IngestResult {
   // only on a failed job, which has none of the other fields
   error?: string;
+  extraction_chunks?: number;
+  failed_chunks?: number;
   graph_nodes?: number;
   graph_preview?: { nodes: { outbound_links: string[] }[] };
 }
