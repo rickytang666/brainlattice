@@ -7,7 +7,15 @@ from sqlalchemy import or_
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
-from core.errors import RETRYING_MESSAGE, UserFacingError, ai_rejection, describe_error, is_transient, rate_limit
+from core.errors import (
+    RATE_LIMIT_MIN_PAUSE_SECONDS,
+    RETRYING_MESSAGE,
+    UserFacingError,
+    ai_rejection,
+    describe_error,
+    is_transient,
+    rate_limit,
+)
 from core.llm_key import LLMKey, require_llm_key
 from core.logger import log_job_failed
 from db import models
@@ -319,9 +327,10 @@ class ExportProcessor:
                     # still limited after every pause: let it count as a transient failure
                     break
                 limited += 1
-                pause = limit.retry_after
-                if pause is None:
+                if limit.retry_after is None:
                     pause = RATE_LIMIT_BACKOFF_SECONDS * 2 ** (limited - 1)
+                else:
+                    pause = max(limit.retry_after, RATE_LIMIT_MIN_PAUSE_SECONDS)
                 resume_at = max(resume_at, time.perf_counter() + min(pause, RATE_LIMIT_MAX_PAUSE_SECONDS))
                 logger.warning(
                     f"rate limited on {concept_id} (retry {limited}/{RATE_LIMIT_RETRIES}); "

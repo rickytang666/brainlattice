@@ -83,6 +83,10 @@ class RateLimit:
     message: str | None = None
 
 
+# a reset time already in the past reads as 0, which would retry in a tight loop
+RATE_LIMIT_MIN_PAUSE_SECONDS = 1.0
+
+
 class UserFacingError(ValueError):
     """a ValueError subclass whose message is written for the user and safe to show"""
 
