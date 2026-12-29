@@ -20,6 +20,7 @@ from export_harness import (  # noqa: F401 (harness is a fixture)
     timeout,
 )
 from fastapi import BackgroundTasks, HTTPException
+from google.api_core.exceptions import DeadlineExceeded
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session
 
@@ -28,6 +29,7 @@ from db import models
 from routers import export
 from services import export_hold, export_processor, task_orchestrator
 from services.export_processor import NOTE_CONCURRENCY, ExportProcessor
+from services.queue_service import QueueError
 
 USER = "u"
 CONCEPTS = [f"concept {i:03d}" for i in range(NOTE_CONCURRENCY * 2 + 5)]
@@ -248,6 +250,33 @@ class TestHoldLifecycle:
         assert harness.hold.token == token
         retried = delivery(token)
         assert asyncio.run(retried.process())["export_status"] == "assembly_completed"
+
+    @pytest.mark.parametrize("accepted_task_runs", ["before the timeout", "after the timeout"])
+    def test_a_publish_that_timed_out_but_was_accepted_runs_one_chain(self, harness, accepted_task_runs):
+        _, project, *_ = harness(["grana", "stroma"], {})
+        token = harness.hold.acquire(None, str(PROJECT_ID))
+        failing = delivery(token)
+        failing.retry_pending = True
+        failing._may_start_note = lambda deadline: False
+        accepted = []
+
+        async def enqueue(hold_token):
+            accepted.append(delivery(hold_token))
+            if accepted_task_runs == "before the timeout":
+                await accepted[0].process()
+            raise QueueError("too slow") from DeadlineExceeded("too slow")
+
+        failing._enqueue_next_step = enqueue
+        with pytest.raises(QueueError):
+            asyncio.run(failing.process())
+        if accepted_task_runs == "after the timeout":
+            assert asyncio.run(accepted[0].process())["export_status"] == "skipped"
+
+        retried = delivery(token, attempt=1)
+        asyncio.run(retried.process())
+        assert (retried.note_service.calls == {}) != (accepted[0].note_service.calls == {})
+        assert export_meta(project)["status"] == "complete"
+        assert harness.hold.token is None
 
 
 def wait_until(condition, seconds=2.0):

@@ -7,10 +7,11 @@ import httpx2
 import openai
 import pydantic
 import pytest
-from botocore.exceptions import ClientError
+from botocore.exceptions import ClientError, IncompleteReadError
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from google.genai import errors as genai_errors
+from s3transfer.exceptions import RetriesExceededError
 from tenacity import RetryError, retry, stop_after_attempt
 
 from core.errors import RETRYING_MESSAGE, describe_error, is_transient
@@ -62,6 +63,9 @@ TRANSIENT = {
     "gemini read timeout": httpx2.ReadTimeout("slow"),
     "asyncio timeout": TimeoutError(),
     "retried timeout": wrapped_in_tenacity(openai.APITimeoutError(request=REQUEST)),
+    "download that kept breaking off": wrapped_in_storage_error(
+        RetriesExceededError(IncompleteReadError(actual_bytes=3, expected_bytes=100))
+    ),
     "wrapped 502": wrapped_in_storage_error(status_error(openai.InternalServerError, 502)),
 }
 

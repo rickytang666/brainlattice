@@ -4,6 +4,7 @@ import asyncio
 
 import pytest
 from fastapi import BackgroundTasks, HTTPException
+from google.api_core.exceptions import DeadlineExceeded
 from sqlalchemy.orm import sessionmaker
 from test_project_deletion import FakeStorage, engine, pytestmark  # noqa: F401 (engine is a fixture)
 from test_task_dispatch import LLM
@@ -14,6 +15,7 @@ from db import models
 from routers import export
 from services import export_hold, export_processor, job_service, task_orchestrator
 from services.job_service import PostgresJobService
+from services.queue_service import QueueError
 from services.task_orchestrator import QUEUE_FAILED_MESSAGE, TaskOrchestrator
 
 FAILED = {"error": QUEUE_FAILED_MESSAGE}
@@ -35,7 +37,7 @@ def refuse(sessions, monkeypatch):
         class Queue:
             def publish_task(self, destination_url, payload):
                 worker_did(payload)
-                raise RuntimeError("deadline exceeded")
+                raise QueueError("deadline exceeded") from DeadlineExceeded("deadline exceeded")
 
         monkeypatch.setattr(task_orchestrator, "get_storage_service", FakeStorage)
         monkeypatch.setattr(task_orchestrator, "get_job_service", PostgresJobService)
@@ -69,7 +71,7 @@ def saved(sessions, project_id):
 
 def start(project_id):
     run = TaskOrchestrator().finalize_ingestion(project_id, "uploads/a.pdf", "notes.pdf", LLM, user_id="u")
-    with pytest.raises(RuntimeError, match="deadline exceeded"):
+    with pytest.raises(QueueError, match="deadline exceeded"):
         asyncio.run(run)
 
 
@@ -115,7 +117,8 @@ def test_an_export_is_marked_failed_only_if_no_worker_started_it(sessions, refus
     with sessions() as session:
         with pytest.raises(HTTPException) as exc:
             asyncio.run(export.trigger_obsidian_export(project_id, BackgroundTasks(), db=session, context=context))
-        assert (exc.value.status_code, exc.value.detail) == (500, "Export trigger failed")
+        assert exc.value.status_code == 503
+        assert exc.value.detail == "Export trigger failed: A dependency is unavailable. Try again shortly."
         # the hold is free again, so the user can retry at once
         assert export_hold.acquire(session, project_id)
 

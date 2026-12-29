@@ -1,13 +1,24 @@
 import os
 import sys
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from unittest.mock import MagicMock, patch
 
 import pytest
-from botocore.exceptions import ClientError, EndpointConnectionError, NoCredentialsError
+from botocore.exceptions import (
+    ClientError,
+    EndpointConnectionError,
+    IncompleteReadError,
+    NoCredentialsError,
+    ReadTimeoutError,
+    ResponseStreamingError,
+)
+from s3transfer.exceptions import RetriesExceededError
 
 sys.path.append(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 from core.errors import describe_error, is_transient, to_http_error
+from services import storage_service
 from services.storage_service import S3StorageService, StorageError
 
 
@@ -123,6 +134,64 @@ def test_a_storage_failure_is_judged_by_its_cause(mock_boto3, call, boto_method,
     assert caught.value.__cause__ is cause
     assert (is_transient(caught.value), describe_error(caught.value)) == (transient, reason)
     assert to_http_error(caught.value, "upload").status_code == status
+
+
+# what s3transfer retries, and so can end up in its RetriesExceededError
+BROKEN_DOWNLOADS = [
+    (IncompleteReadError(actual_bytes=3, expected_bytes=100), "Connection error"),
+    (ResponseStreamingError(error="cut"), "Connection error"),
+    (ConnectionResetError(), "Connection error"),
+    (ReadTimeoutError(endpoint_url="https://r2.invalid"), "Timed out"),
+    (TimeoutError(), "Timed out"),
+]
+
+
+@pytest.mark.parametrize("last,reason", BROKEN_DOWNLOADS, ids=[type(last).__name__ for last, _ in BROKEN_DOWNLOADS])
+def test_a_download_that_gave_up_is_temporary(mock_boto3, last, reason):
+    mock_boto3.return_value.download_fileobj.side_effect = RetriesExceededError(last)
+    with pytest.raises(StorageError) as caught:
+        S3StorageService().download_file("a.pdf")
+    assert (is_transient(caught.value), describe_error(caught.value)) == (True, reason)
+    assert to_http_error(caught.value, "download").status_code == 503
+
+
+@pytest.fixture
+def cut_off_storage(monkeypatch):
+    """a local storage server that closes every download after 3 of its 100 bytes"""
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_HEAD(self):
+            self.send_response(200)
+            self.send_header("Content-Length", "100")
+            self.send_header("ETag", '"x"')
+            self.end_headers()
+
+        def do_GET(self):
+            downloads.append(self.path)
+            self.do_HEAD()
+            self.wfile.write(b"cut")
+
+        def log_message(self, *args):
+            pass
+
+    downloads = []
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    monkeypatch.setattr(storage_service.settings, "R2_S3_API_URL", f"http://127.0.0.1:{server.server_port}")
+    monkeypatch.setattr(storage_service.settings, "R2_BUCKET", "bucket")
+    for name in ("R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY"):
+        monkeypatch.setattr(storage_service.settings, name, "test")
+    yield downloads
+    server.shutdown()
+    server.server_close()
+
+
+def test_a_real_download_that_keeps_breaking_off_is_temporary(cut_off_storage):
+    with pytest.raises(StorageError) as caught:
+        S3StorageService().download_file("a.pdf")
+    assert len(cut_off_storage) > 1
+    assert isinstance(caught.value.__cause__, RetriesExceededError)
+    assert (is_transient(caught.value), describe_error(caught.value)) == (True, "Connection error")
 
 
 @pytest.mark.parametrize("call,boto_method", [*REMOTE_CALLS.values(), *SIGNING_CALLS.values()])
