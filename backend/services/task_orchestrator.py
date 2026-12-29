@@ -48,10 +48,11 @@ async def _run_local(payload: dict[str, Any]):
     """the in-process stand-in for the /worker route; nothing retries, so every failure is final"""
     from core.errors import describe_error
     from core.logger import log_job_failed
-    from services.task_runner import record_failure, run_task
+    from services.task_runner import WorkerTask, record_failure, run_task
 
     try:
-        await run_task(payload)
+        # drops unknown fields as the route does, so a missing one shows up locally too
+        await run_task(WorkerTask(**payload).model_dump())
     except Exception as e:  # noqa: BLE001 (a job that fails before its processor starts would seem to run forever)
         log_job_failed(e)
         record_failure(payload, describe_error(e))

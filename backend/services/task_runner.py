@@ -4,10 +4,22 @@ import asyncio
 import logging
 from typing import Any
 
+from pydantic import BaseModel
+
 from core.llm_key import read_llm_key
 from services.job_service import get_job_service
 
 logger = logging.getLogger(__name__)
+
+
+class WorkerTask(BaseModel):
+    action: str = "ingest"
+    job_id: str | None = None
+    file_key: str | None = None
+    project_id: str | None = None
+    llm_provider: str | None = None
+    llm_api_key: str | None = None
+    export_token: str | None = None
 
 
 async def run_task(payload: dict[str, Any], retry_pending: bool = False, attempt: int = 0) -> dict[str, Any] | None:
