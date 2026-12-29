@@ -9,6 +9,7 @@ from fastapi import BackgroundTasks
 from test_project_deletion import FakeStorage
 
 import db.session
+from core.errors import UserFacingError
 from core.llm_key import LLMKey
 from db import models
 from routers import worker
@@ -177,6 +178,26 @@ class TestLocalFallback:
 
         assert jobs.jobs[job_id]["status"] == "failed"
         assert jobs.jobs[job_id]["result"] == {"error": "bad pdf"}
+
+
+class TestUploadOwnership:
+    @pytest.mark.parametrize("metadata", [{}, {"s3_key": "uploads/other.pdf"}])
+    @pytest.mark.parametrize("first_check_passed", [False, True])
+    def test_a_file_from_elsewhere_is_refused(
+        self, configure, jobs, owned_project, monkeypatch, metadata, first_check_passed
+    ):
+        owned_project.project_metadata = metadata
+        orchestrator = configure(None)
+        if first_check_passed:
+
+            async def passes(*args):
+                pass
+
+            monkeypatch.setattr(orchestrator, "_check_uploaded_file", passes)
+
+        with pytest.raises(UserFacingError, match="wasn't uploaded for this project"):
+            asyncio.run(finalize(orchestrator))
+        assert jobs.jobs == {}
 
 
 class TestSelfEnqueue:

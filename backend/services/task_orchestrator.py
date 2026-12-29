@@ -38,6 +38,12 @@ def _ingest_payload(job_id, project_id, file_key, llm: LLMKey) -> dict[str, Any]
     }
 
 
+def _refuse_foreign_file(project_metadata: dict[str, Any], s3_key: str):
+    # another user's file would be read and later deleted, so a project with no recorded key is refused too
+    if project_metadata.get("s3_key") != s3_key:
+        raise UserFacingError("This file wasn't uploaded for this project")
+
+
 async def _run_local(payload: dict[str, Any]):
     """the in-process stand-in for the /worker route; nothing retries, so every failure is final"""
     from core.errors import describe_error
@@ -173,9 +179,7 @@ class TaskOrchestrator:
             if project.status == "failed":
                 project.status = "processing"
             meta = project.project_metadata or {}
-            # another user's key would let this project read, and later delete, their file
-            if meta.get("s3_key", s3_key) != s3_key:
-                raise UserFacingError("This file wasn't uploaded for this project")
+            _refuse_foreign_file(meta, s3_key)
             meta["job_id"] = job_id
             project.project_metadata = meta
             from sqlalchemy.orm.attributes import flag_modified
@@ -207,10 +211,7 @@ class TaskOrchestrator:
             project = db.query(models.Project).filter(models.Project.id == project_id).first()
             if not project or project.user_id != user_id:
                 raise ProjectNotFound(project_id)
-            meta = project.project_metadata or {}
-            # a project without a recorded key could name another user's file, which would then be measured and deleted
-            if meta.get("s3_key") != s3_key:
-                raise UserFacingError("This file wasn't uploaded for this project")
+            _refuse_foreign_file(project.project_metadata or {}, s3_key)
         finally:
             db.close()
 
