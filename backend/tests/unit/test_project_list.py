@@ -1,5 +1,6 @@
 """the project list says how far each project is, in a fixed number of queries and without raw error text."""
 
+import asyncio
 import os
 import uuid
 from datetime import UTC, datetime, timedelta
@@ -7,21 +8,31 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, event, text
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, sessionmaker
+from test_ingest_retry_chunks import FakeEmbedder, FakeOrphans, FakePDF, FakeStorage, FakeValidator
 
 import main
 from core import errors
 from core.dependencies import UserContext, get_user_context
 from core.errors import INGEST_FAILED_MESSAGE
+from core.llm_key import LLMKey
 from db import models
 from db.session import get_db
-from services import stuck_jobs
+from schemas.graph import GraphData, GraphNode
+from services import ingestion_processor, job_service, stuck_jobs
 
 TEST_DB = os.environ.get("MIGRATE_TEST_DATABASE_URL")
 pytestmark = pytest.mark.skipif(not TEST_DB, reason="MIGRATE_TEST_DATABASE_URL not set")
 
 USER = "u"
-NEW_FIELDS = {"concept_count": None, "vault": None, "step": None, "error": None}
+NEW_FIELDS = {
+    "concept_count": None,
+    "vault": None,
+    "step": None,
+    "error": None,
+    "failed_parts": None,
+    "total_parts": None,
+}
 
 
 @pytest.fixture
@@ -318,3 +329,95 @@ def test_a_user_with_no_projects_costs_one_query(engine, listed):
 
     assert listed() == []
     assert len(statements) == 1
+
+
+class TestPartsThatCouldNotBeRead:
+    """from the parts the ai fails on, through the real ingest and database, to the list reply"""
+
+    @pytest.fixture
+    def ingest(self, db, engine, monkeypatch):
+        """adds an uploaded project, then runs its ingest with the ai failing on the parts with these numbers"""
+        models.File.__table__.create(engine)
+        for module in (ingestion_processor, job_service):
+            monkeypatch.setattr(module, "SessionLocal", sessionmaker(engine, autoflush=False))
+        for name, fake in {
+            "get_storage_service": FakeStorage,
+            "PDFService": FakePDF,
+            "EmbeddingService": FakeEmbedder,
+            "ConceptValidator": FakeValidator,
+            "OrphanLinkService": FakeOrphans,
+        }.items():
+            monkeypatch.setattr(ingestion_processor, name, fake)
+        # long enough for three parts, with no headings, so there is no seed call to the ai
+        monkeypatch.setattr(FakePDF, "extract_content", lambda self, path: "Rubisco fixes carbon. " * 1000)
+
+        async def skip(*args):
+            """the test database has no vector type for the chunks table"""
+
+        monkeypatch.setattr(ingestion_processor.IngestionProcessor, "_save_chunks", skip)
+
+        project_id = add_project(db, status="processing", job=("pending", 0, {"filename": "notes.pdf"}, None))
+        (job_id,) = db.query(models.Job.id).one()
+        db.commit()
+
+        def run(failing=()):
+            class Extractor:
+                def __init__(self, llm):
+                    self.calls = 0
+
+                async def extract_from_chunk(self, text, seed_list=None):
+                    self.calls += 1
+                    if self.calls in failing:
+                        raise RuntimeError("part failed")
+                    return GraphData(nodes=[GraphNode(id="rubisco")])
+
+            monkeypatch.setattr(ingestion_processor, "ChunkExtractor", Extractor)
+            llm = LLMKey("anthropic", "test-key")
+            asyncio.run(ingestion_processor.IngestionProcessor(job_id=job_id, file_key="a.pdf", llm=llm).process())
+
+        return project_id, job_id, run
+
+    def test_they_are_listed_even_after_the_job_is_deleted(self, db, listed, ingest):
+        project_id, _, run = ingest
+
+        run(failing=[2])
+
+        (project,) = before = listed()
+        assert (project["id"], project["status"], project["concept_count"]) == (project_id, "complete", 1)
+        assert (project["failed_parts"], project["total_parts"]) == (1, 3)
+
+        db.query(models.Job).delete()
+        db.commit()
+        assert listed() == before
+
+    def test_a_later_run_that_reads_every_part_clears_the_count(self, listed, ingest):
+        _, _, run = ingest
+        run(failing=[1, 2])
+        assert listed()[0]["failed_parts"] == 2
+
+        run()
+
+        assert (listed()[0]["failed_parts"], listed()[0]["total_parts"]) == (0, 3)
+
+    def test_results_saved_by_an_overlapping_run_keep_their_count(self, listed, ingest, monkeypatch):
+        _, job_id, run = ingest
+        read_pdf = FakePDF.extract_content
+
+        def overlapped(self, path):
+            jobs = job_service.PostgresJobService()
+            jobs.update_metadata(job_id, {"extraction_chunks": 14, "failed_chunks": 2})
+            jobs.set_extraction_cache(job_id, [{"nodes": [{"id": "rubisco"}]}])
+            return read_pdf(self, path)
+
+        monkeypatch.setattr(FakePDF, "extract_content", overlapped)
+        run()
+
+        assert (listed()[0]["failed_parts"], listed()[0]["total_parts"]) == (2, 14)
+
+    @pytest.mark.parametrize("status", ["processing", "failed"])
+    def test_a_count_from_an_earlier_run_only_shows_on_a_finished_project(self, db, listed, status):
+        add_project(db, status=status, job=("processing", 20, {}, None))
+        db.query(models.Project).update({"failed_parts": 2, "total_parts": 14})
+        db.commit()
+
+        assert (listed()[0]["failed_parts"], listed()[0]["total_parts"]) == (None, None)

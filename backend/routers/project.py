@@ -64,6 +64,8 @@ async def list_all_projects(db: Session = Depends(get_db), context: UserContext 
                 models.Project.title,
                 models.Project.status,
                 models.Project.created_at,
+                models.Project.failed_parts,
+                models.Project.total_parts,
                 metadata["job_id"].astext.label("job_id"),
                 metadata["export"]["status"].astext.label("export_status"),
                 metadata["export"]["failed_notes"].astext.label("failed_notes"),
@@ -137,6 +139,8 @@ async def list_all_projects(db: Session = Depends(get_db), context: UserContext 
             failed_job = job if job and job.status == "failed" else None
             base_p["concept_count"] = concept_counts.get(p.id, 0) if complete else None
             base_p["vault"] = _vault(p.export_status, p.failed_notes) if complete else None
+            base_p["failed_parts"] = p.failed_parts if complete else None
+            base_p["total_parts"] = p.total_parts if complete else None
             base_p["step"] = _step(job) if status == "processing" and job else None
             base_p["error"] = shown_failure_reason(failed_job and failed_job.error) if status == "failed" else None
 
