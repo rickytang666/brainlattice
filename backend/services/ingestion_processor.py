@@ -263,6 +263,8 @@ class IngestionProcessor:
         chunk_texts = [c.page_content for c in chunks]
         chunk_filter = models.Chunk.file_id == file_id
         stored = db.query(models.Chunk.content, models.Chunk.embedding_model).filter(chunk_filter).all()
+        # same reason as before parsing: embedding, or the AI step after a reuse, can take minutes
+        db.commit()
 
         if (
             stored
@@ -272,8 +274,6 @@ class IngestionProcessor:
             logger.info(f"reusing {len(stored)} saved chunks for file {file_id}")
             return
 
-        # same reason as before parsing: the wait for the heavy thread can be long
-        db.commit()
         vectors = await _run_heavy(self.embedder.get_embeddings, chunk_texts)
 
         if stored:
