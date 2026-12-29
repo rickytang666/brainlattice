@@ -6,6 +6,7 @@ import httpx
 from fastapi import APIRouter
 from pydantic import BaseModel
 from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 
 from db.session import SessionLocal
 
@@ -35,7 +36,10 @@ async def fetch_npm_all_time_downloads(client: httpx.AsyncClient, today: date) -
             timeout=5.0,
         )
         resp.raise_for_status()
-        return resp.json().get("downloads", 0)
+        reply = resp.json()
+        if isinstance(reply, dict) and isinstance(count := reply.get("downloads", 0), int):
+            return count
+        raise ValueError("unexpected npm reply")
 
     counts = await asyncio.gather(
         *(fetch_range(start, end) for start, end in npm_date_ranges(NPM_FIRST_PUBLISHED, today))
@@ -55,7 +59,7 @@ async def get_download_stats():
     try:
         async with httpx.AsyncClient() as client:
             npm_count = await fetch_npm_all_time_downloads(client, datetime.now(UTC).date())
-    except Exception as e:
+    except (httpx.HTTPError, ValueError) as e:
         logger.error(f"failed to fetch npm stats: {e}")
 
     copies_count = 0
@@ -66,7 +70,7 @@ async def get_download_stats():
             {"name": COPIES_COUNTER},
         ).first()
         copies_count = row[0] if row else 0
-    except Exception as e:
+    except SQLAlchemyError as e:
         logger.error(f"failed to fetch copies count: {e}")
     finally:
         db.close()
@@ -87,7 +91,7 @@ async def track_cli_copy():
         )
         db.commit()
         return {"status": "ok"}
-    except Exception as e:
+    except SQLAlchemyError as e:
         db.rollback()
         logger.error(f"failed to increment copies count: {e}")
         return {"status": "error", "message": "counter unavailable"}

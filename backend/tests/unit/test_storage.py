@@ -3,11 +3,12 @@ import sys
 from unittest.mock import MagicMock, patch
 
 import pytest
-from botocore.exceptions import ClientError
+from botocore.exceptions import ClientError, EndpointConnectionError, NoCredentialsError
 
 sys.path.append(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
-from services.storage_service import S3StorageService
+from core.errors import describe_error, is_transient, to_http_error
+from services.storage_service import S3StorageService, StorageError
 
 
 @pytest.fixture
@@ -76,5 +77,56 @@ def test_file_size_of_a_missing_file(mock_boto3):
 def test_file_size_does_not_hide_other_errors(mock_boto3):
     mock_boto3.return_value.head_object.side_effect = ClientError({"Error": {"Code": "403"}}, "HeadObject")
 
-    with pytest.raises(ClientError):
+    with pytest.raises(StorageError):
         S3StorageService().file_size("test.pdf")
+
+
+def refusal(status):
+    return ClientError({"Error": {"Code": "Refused"}, "ResponseMetadata": {"HTTPStatusCode": status}}, "Operation")
+
+
+# each method, and the boto3 call it makes
+REMOTE_CALLS = {
+    "upload": (lambda storage: storage.upload_file(b"pdf", "a.pdf"), "upload_fileobj"),
+    "download": (lambda storage: storage.download_file("a.pdf"), "download_fileobj"),
+    "size": (lambda storage: storage.file_size("a.pdf"), "head_object"),
+    "delete": (lambda storage: storage.delete_file("a.pdf"), "delete_object"),
+}
+# signing a link never contacts r2, so it can only fail for want of credentials
+SIGNING_CALLS = {
+    "download link": (lambda storage: storage.get_download_url("a.pdf"), "generate_presigned_url"),
+    "upload link": (lambda storage: storage.get_upload_url("a.pdf"), "generate_presigned_url"),
+}
+NO_CREDENTIALS = (NoCredentialsError(), False, "NoCredentialsError", 500)
+# the error, whether the queue retries it, the reason we save, and the status a route gives it
+FAILURES = [
+    (refusal(403), False, "File storage returned HTTP 403", 500),
+    (refusal(503), True, "File storage returned HTTP 503", 503),
+    (EndpointConnectionError(endpoint_url="https://r2.invalid"), True, "Connection error", 503),
+    NO_CREDENTIALS,
+]
+CASES = [
+    *((name, *call, *failure) for name, call in REMOTE_CALLS.items() for failure in FAILURES),
+    *((name, *call, *NO_CREDENTIALS) for name, call in SIGNING_CALLS.items()),
+]
+
+
+@pytest.mark.parametrize(
+    "call,boto_method,cause,transient,reason,status",
+    [case[1:] for case in CASES],
+    ids=[f"{case[0]}: {case[5]}" for case in CASES],
+)
+def test_a_storage_failure_is_judged_by_its_cause(mock_boto3, call, boto_method, cause, transient, reason, status):
+    getattr(mock_boto3.return_value, boto_method).side_effect = cause
+    with pytest.raises(StorageError) as caught:
+        call(S3StorageService())
+    assert caught.value.__cause__ is cause
+    assert (is_transient(caught.value), describe_error(caught.value)) == (transient, reason)
+    assert to_http_error(caught.value, "upload").status_code == status
+
+
+@pytest.mark.parametrize("call,boto_method", [*REMOTE_CALLS.values(), *SIGNING_CALLS.values()])
+def test_a_bug_is_not_reported_as_a_storage_failure(mock_boto3, call, boto_method):
+    getattr(mock_boto3.return_value, boto_method).side_effect = KeyError("bug")
+    with pytest.raises(KeyError):
+        call(S3StorageService())

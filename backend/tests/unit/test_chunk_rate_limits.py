@@ -71,7 +71,7 @@ def extract(monkeypatch, replies):
         )
         try:
             return await ChunkExtractor(LLMKey("gemini", "k")).extract_from_chunk("text")
-        except Exception as e:
+        except ModelAPIError as e:
             return e
 
     return asyncio.run(run()), len(calls)

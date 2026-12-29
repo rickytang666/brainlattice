@@ -3,6 +3,7 @@ and chunks that fail anyway are counted rather than silently dropped."""
 
 import asyncio
 import traceback
+import types
 
 import pytest
 
@@ -121,15 +122,18 @@ def run_extraction(monkeypatch, chunk_texts, fail_on):
         ingestion_processor, "create_extraction_chunks", lambda *a, **kw: [FakeChunk(t) for t in chunk_texts]
     )
     processor = object.__new__(ingestion_processor.IngestionProcessor)
+    processor.job_id = "j1"
+    processor.jobs = types.SimpleNamespace(update_metadata=lambda job_id, updates: None)
     return asyncio.run(processor._run_graph_extraction("no headers here", LLM))
 
 
 class TestFailedChunksCounted:
-    def test_failed_chunk_counted_not_dropped(self, monkeypatch):
+    @pytest.mark.parametrize("error", [ExtractionParseError(), KeyError("nodes")], ids=["bad reply", "bug"])
+    def test_failed_chunk_counted_not_dropped(self, monkeypatch, error):
         graphs, stats = run_extraction(
             monkeypatch,
             ["stroma", "thylakoid", "grana"],
-            {"thylakoid": ExtractionParseError()},
+            {"thylakoid": error},
         )
         assert [g.nodes[0].id for g in graphs] == ["stroma", "grana"]
         assert stats == {"extraction_chunks": 3, "failed_chunks": 1}

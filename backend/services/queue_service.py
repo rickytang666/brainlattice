@@ -3,6 +3,7 @@ import logging
 from functools import lru_cache
 from typing import Any
 
+from google.api_core.exceptions import GoogleAPIError
 from google.cloud import tasks_v2
 from google.protobuf import duration_pb2
 
@@ -14,6 +15,10 @@ logger = logging.getLogger(__name__)
 # cloud tasks caps http handlers at 30 min and retries past the deadline, so a
 # slower job would be dispatched twice. workers must finish inside this window.
 DISPATCH_DEADLINE_SECONDS = 1800
+
+
+class QueueError(Exception):
+    """cloud tasks refused a task or couldn't be reached"""
 
 
 class CloudTasksService:
@@ -48,8 +53,8 @@ class CloudTasksService:
         try:
             created = self._client.create_task(request=tasks_v2.CreateTaskRequest(parent=self._queue_path, task=task))
             return created.name
-        except Exception as e:
-            raise Exception(f"cloud tasks publish failed: {e!s}")
+        except GoogleAPIError as e:
+            raise QueueError(f"cloud tasks publish failed: {e!s}") from e
 
 
 @lru_cache(maxsize=1)

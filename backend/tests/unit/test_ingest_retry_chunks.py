@@ -8,7 +8,7 @@ import fitz
 import httpx
 import openai
 import pytest
-from sqlalchemy.exc import DataError, PendingRollbackError
+from sqlalchemy.exc import DataError, OperationalError, PendingRollbackError
 
 import core.logger  # noqa: F401  registers logger.success, which the pipeline calls
 from core.errors import UserFacingError
@@ -436,13 +436,36 @@ class TestPartCounts:
         jobs, _, run = extract
 
         def broken(job_id, updates):
-            raise ConnectionError("database is down")
+            raise OperationalError("UPDATE jobs", None, OSError("database is down"))
 
         jobs.update_metadata = broken
 
         _, stats = run()
 
         assert stats == {"extraction_chunks": self.PARTS, "failed_chunks": 1}
+
+    def test_a_bug_in_saving_counts_shows_before_any_ai_call(self, extract):
+        jobs, saved, run = extract
+
+        def broken(job_id, updates):
+            raise KeyError("bug")
+
+        jobs.update_metadata = broken
+
+        with pytest.raises(KeyError):
+            run()
+        assert saved == []
+
+    def test_a_bug_in_the_seed_step_is_not_hidden(self, extract, monkeypatch):
+        _, _, run = extract
+
+        async def broken(self, headers):
+            raise KeyError("bug")
+
+        monkeypatch.setattr(ingestion_processor.SeedExtractor, "extract_seed_from_headers", broken)
+
+        with pytest.raises(KeyError):
+            run()
 
     def test_a_retry_never_shows_the_last_attempts_counts(self, extract, monkeypatch):
         jobs, _, _ = extract

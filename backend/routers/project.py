@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from core.auth import is_anonymous_id
 from core.dependencies import UserContext, get_user_context
-from core.errors import shown_failure_reason, to_http_error
+from core.errors import http_errors, shown_failure_reason
 from core.llm_key import LLMKey, require_llm_key
 from db import models
 from db.session import get_db
@@ -23,12 +23,10 @@ router = APIRouter()
 @router.get("/whoami")
 async def whoami(db: Session = Depends(get_db), context: UserContext = Depends(get_user_context)):
     """get current user info and usage stats"""
-    try:
+    with http_errors("whoami"):
         project_count = db.query(models.Project).filter(models.Project.user_id == context.user_id).count()
 
         return {"user_id": context.user_id, "project_count": project_count, "success": True}
-    except Exception as e:
-        raise to_http_error(e, "whoami")
 
 
 STEP_NAMES = ("reading_pdf", "finding_concepts", "linking_concepts")
@@ -57,7 +55,7 @@ def _vault(export_status, failed_notes) -> dict:
 async def list_all_projects(db: Session = Depends(get_db), context: UserContext = Depends(get_user_context)):
     """list all projects for the caller, with live job progress"""
     stuck_jobs.check_in_background()
-    try:
+    with http_errors("list"):
         # clients poll this every 2 seconds, so it reads single values, never a whole json column, in at most 3 queries
         metadata = models.Project.project_metadata
         projects = (
@@ -145,8 +143,6 @@ async def list_all_projects(db: Session = Depends(get_db), context: UserContext 
             formatted.append(base_p)
 
         return formatted
-    except Exception as e:
-        raise to_http_error(e, "list")
 
 
 @router.patch("/project/{project_id}/title")
@@ -157,26 +153,20 @@ async def update_title(
     context: UserContext = Depends(get_user_context),
 ):
     """update project title"""
-    try:
+    with http_errors("update", db):
         project = get_owned_project(db, project_id, context.user_id, "Not found")
         project.title = request.title
         db.commit()
         return {"success": True, "message": "updated"}
-    except Exception as e:
-        db.rollback()
-        raise to_http_error(e, "update")
 
 
 @router.delete("/project/{project_id}")
 def delete_project(project_id: str, db: Session = Depends(get_db), context: UserContext = Depends(get_user_context)):
     """delete project"""
-    try:
+    with http_errors("delete", db):
         project = get_owned_project(db, project_id, context.user_id, "Not found")
         project_deletion.delete_project(db, project)
         return {"success": True, "message": "deleted"}
-    except Exception as e:
-        db.rollback()
-        raise to_http_error(e, "delete")
 
 
 @router.get("/project/{project_id}/graph")
@@ -184,7 +174,7 @@ async def get_project_graph(
     project_id: str, db: Session = Depends(get_db), context: UserContext = Depends(get_user_context)
 ):
     """get project graph data"""
-    try:
+    with http_errors("graph get"):
         get_owned_project(db, project_id, context.user_id, "Project not found or unauthorized")
 
         nodes = db.query(models.GraphNode).filter(models.GraphNode.project_id == project_id).all()
@@ -203,8 +193,6 @@ async def get_project_graph(
             )
 
         return {"nodes": formatted_nodes}
-    except Exception as e:
-        raise to_http_error(e, "graph get")
 
 
 def _build_note_service(llm: LLMKey):
@@ -223,7 +211,7 @@ async def get_node_note(
     context: UserContext = Depends(get_user_context),
 ):
     """get or generate note for a specific node"""
-    try:
+    with http_errors("note generation", db):
         get_owned_project(db, project_id, context.user_id, "Project not found or unauthorized")
 
         node = (
@@ -269,17 +257,13 @@ async def get_node_note(
             "cached": False,
         }
 
-    except Exception as e:
-        db.rollback()
-        raise to_http_error(e, "note generation")
-
 
 @router.post("/project/transfer", response_model=ProjectTransferResponse)
 async def transfer_projects(
     request: ProjectTransferRequest, db: Session = Depends(get_db), context: UserContext = Depends(get_user_context)
 ):
     """claim an anonymous session's projects for the signed-in caller"""
-    try:
+    with http_errors("transfer", db):
         # the caller must hold a verified session, and may only claim for itself
         if context.is_anonymous or context.user_id != request.target_id:
             raise HTTPException(status_code=403, detail="Unauthorized transfer")
@@ -299,6 +283,3 @@ async def transfer_projects(
 
         db.commit()
         return ProjectTransferResponse(transferred_count=count, success=True)
-    except Exception as e:
-        db.rollback()
-        raise to_http_error(e, "transfer")

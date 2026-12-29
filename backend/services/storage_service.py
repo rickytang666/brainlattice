@@ -3,11 +3,19 @@ import uuid
 
 import boto3
 from botocore.config import Config
-from botocore.exceptions import ClientError
+from botocore.exceptions import BotoCoreError, ClientError
+from s3transfer.exceptions import RetriesExceededError, S3DownloadFailedError
 
 from core.config import get_settings
 
 settings = get_settings()
+
+# s3transfer's errors don't inherit from botocore's
+_R2_ERRORS = (BotoCoreError, ClientError, RetriesExceededError, S3DownloadFailedError)
+
+
+class StorageError(Exception):
+    """r2 refused a request or couldn't be reached"""
 
 
 def export_key(project_id) -> str:
@@ -31,31 +39,31 @@ class S3StorageService:
         try:
             self.s3_client.upload_fileobj(io.BytesIO(content), self.bucket, filename)
             return filename
-        except Exception as e:
-            raise Exception(f"failed to upload to r2: {e!s}")
+        except _R2_ERRORS as e:
+            raise StorageError(f"failed to upload to r2: {e!s}") from e
 
     def download_file(self, filename: str) -> bytes:
         try:
             buffer = io.BytesIO()
             self.s3_client.download_fileobj(self.bucket, filename, buffer)
             return buffer.getvalue()
-        except Exception as e:
-            raise Exception(f"failed to download from r2: {e!s}")
+        except _R2_ERRORS as e:
+            raise StorageError(f"failed to download from r2: {e!s}") from e
 
     def file_size(self, filename: str) -> int | None:
         """size in bytes, or None when r2 has no such file"""
         try:
             return self.s3_client.head_object(Bucket=self.bucket, Key=filename)["ContentLength"]
-        except ClientError as e:
-            if e.response["Error"]["Code"] in ("404", "NoSuchKey", "NotFound"):
+        except _R2_ERRORS as e:
+            if isinstance(e, ClientError) and e.response["Error"]["Code"] in ("404", "NoSuchKey", "NotFound"):
                 return None
-            raise
+            raise StorageError(f"failed to read a file's size from r2: {e!s}") from e
 
     def delete_file(self, filename: str):
         try:
             self.s3_client.delete_object(Bucket=self.bucket, Key=filename)
-        except Exception as e:
-            raise Exception(f"failed to delete from r2: {e!s}")
+        except _R2_ERRORS as e:
+            raise StorageError(f"failed to delete from r2: {e!s}") from e
 
     def get_download_url(self, filename: str, expires_in: int = 3600) -> str:
         try:
@@ -63,8 +71,8 @@ class S3StorageService:
                 "get_object", Params={"Bucket": self.bucket, "Key": filename}, ExpiresIn=expires_in
             )
             return url
-        except Exception as e:
-            raise Exception(f"failed to generate signed url: {e!s}")
+        except _R2_ERRORS as e:
+            raise StorageError(f"failed to generate signed url: {e!s}") from e
 
     def get_upload_url(self, filename: str, content_type: str = "application/pdf", expires_in: int = 3600) -> str:
         try:
@@ -74,8 +82,8 @@ class S3StorageService:
                 ExpiresIn=expires_in,
             )
             return url
-        except Exception as e:
-            raise Exception(f"failed to generate upload url: {e!s}")
+        except _R2_ERRORS as e:
+            raise StorageError(f"failed to generate upload url: {e!s}") from e
 
 
 def get_storage_service():

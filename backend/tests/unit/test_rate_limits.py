@@ -118,10 +118,10 @@ def wrapped(error):
     """how the embedding service re-raises a provider error"""
     try:
         raise error
-    except Exception:
+    except type(error):
         try:
-            raise Exception("failed to get batch embeddings: 429")
-        except Exception as outer:
+            raise RuntimeError("failed to get batch embeddings: 429")
+        except RuntimeError as outer:
             return outer
 
 

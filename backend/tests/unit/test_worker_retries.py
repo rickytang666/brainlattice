@@ -11,11 +11,12 @@ from botocore.exceptions import ClientError
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from google.genai import errors as genai_errors
-from tenacity import retry, stop_after_attempt
+from tenacity import RetryError, retry, stop_after_attempt
 
 from core.errors import RETRYING_MESSAGE, describe_error, is_transient
 from routers import worker
 from services import export_processor, ingestion_processor, task_runner
+from services.storage_service import StorageError
 
 REQUEST = httpx.Request("POST", "https://openrouter.ai/api/v1/chat/completions")
 
@@ -35,18 +36,17 @@ def wrapped_in_tenacity(error):
 
     try:
         call()
-    except Exception as e:
+    except RetryError as e:
         return e
 
 
-def wrapped_in_plain_exception(error):
-    # mirrors services that re-raise as Exception(f"...: {e}") inside an except block
+def wrapped_in_storage_error(error):
     try:
         try:
             raise error
         except Exception as inner:
-            raise Exception(f"failed to get batch embeddings: {inner}")
-    except Exception as e:
+            raise StorageError(f"failed to download from r2: {inner}") from inner
+    except StorageError as e:
         return e
 
 
@@ -62,7 +62,7 @@ TRANSIENT = {
     "gemini read timeout": httpx2.ReadTimeout("slow"),
     "asyncio timeout": TimeoutError(),
     "retried timeout": wrapped_in_tenacity(openai.APITimeoutError(request=REQUEST)),
-    "wrapped 502": wrapped_in_plain_exception(status_error(openai.InternalServerError, 502)),
+    "wrapped 502": wrapped_in_storage_error(status_error(openai.InternalServerError, 502)),
 }
 
 PERMANENT = {
@@ -92,7 +92,7 @@ class TestClassifier:
 
     def test_a_missing_file_is_not_blamed_on_the_ai_provider(self):
         missing = ClientError({"Error": {"Code": "404"}, "ResponseMetadata": {"HTTPStatusCode": 404}}, "GetObject")
-        assert describe_error(wrapped_in_plain_exception(missing)) == "File storage returned HTTP 404"
+        assert describe_error(wrapped_in_storage_error(missing)) == "File storage returned HTTP 404"
 
 
 class FakeJobs:
