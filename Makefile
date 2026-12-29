@@ -21,9 +21,8 @@ check-cli: cli/node_modules
 test:
 	@$(MAKE) --no-print-directory -k -j2 test-backend test-cli
 
-# backend/.env can hold a real database, so the tests always get an address that can't connect
 test-backend:
-	cd backend && DATABASE_URL=postgresql://nobody:x@127.0.0.1:1/none scripts/with_postgres.sh uv run python -m pytest tests -q
+	cd backend && scripts/with_postgres.sh uv run pytest -q
 
 test-cli: cli/node_modules
 	cd cli && npm test

@@ -53,6 +53,9 @@ extend-immutable-calls = ["fastapi.Depends"]
 "tests/**" = ["F811"]
 
 [tool.pytest.ini_options]
+pythonpath = ["."]
+# scripts/test_local_pipeline.py looks like a test, and importing it loads backend/.env
+testpaths = ["tests"]
 filterwarnings = [
     "ignore::DeprecationWarning:.*importlib._bootstrap",
     "ignore:.*SwigPyPacked.*:DeprecationWarning",
