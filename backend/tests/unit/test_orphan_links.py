@@ -37,3 +37,12 @@ def test_a_concept_with_an_unusable_reply_is_skipped_after_its_retries():
     links = {node.id: (node.outbound_links, node.inbound_links) for node in graph.nodes}
     assert links == {"grana": ([], []), "stroma": (["thylakoid"], []), "thylakoid": ([], ["stroma"])}
     assert calls == ["grana"] * 3 + ["stroma", "thylakoid"]
+
+
+def test_a_bug_in_adding_links_is_not_hidden(monkeypatch):
+    def broken(self, ids, id_lower_to_canonical, exclude_id):
+        raise KeyError("bug")
+
+    monkeypatch.setattr(OrphanLinkService, "_filter_valid", broken)
+    with pytest.raises(KeyError):
+        link({"grana": '{"outbound": []}'})

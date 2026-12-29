@@ -72,3 +72,12 @@ def test_nothing_is_removed_when_the_connection_keeps_dropping():
 def test_a_hung_provider_cannot_hold_up_the_document(monkeypatch):
     monkeypatch.setattr(concept_validator, "TIME_LIMIT_SECONDS", 0.05)
     assert check(HANGS) == (set(), 1)
+
+
+def test_a_bug_in_matching_the_reply_is_not_hidden(monkeypatch):
+    async def not_a_list(self, prompt):
+        return 5
+
+    monkeypatch.setattr(ConceptValidator, "_call_model", not_a_list)
+    with pytest.raises(TypeError):
+        check()

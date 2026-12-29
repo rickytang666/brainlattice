@@ -1,7 +1,7 @@
 import json
 import logging
 
-from tenacity import retry, stop_after_attempt, wait_exponential
+from tenacity import RetryError, retry, stop_after_attempt, wait_exponential
 
 from core.errors import describe_error
 from core.llm_key import LLMKey
@@ -31,7 +31,7 @@ class SeedExtractor:
 
         try:
             return await self._call_model(prompt)
-        except Exception as e:
+        except RetryError as e:
             logger.warning(f"seed extraction failed: {describe_error(e)}")
             return []
 

@@ -162,3 +162,21 @@ def test_a_copy_that_cannot_be_counted_is_reported_without_failing(monkeypatch):
     session = use_session(monkeypatch, database_down())
     assert asyncio.run(stats.track_cli_copy()) == {"status": "error", "message": "counter unavailable"}
     assert session.rolled_back and session.closed
+
+
+def test_a_bug_in_the_npm_count_is_not_shown_as_zero(monkeypatch):
+    async def broken(client, today):
+        raise KeyError("bug")
+
+    monkeypatch.setattr(stats, "fetch_npm_all_time_downloads", broken)
+    with pytest.raises(KeyError):
+        totals()
+
+
+@pytest.mark.parametrize("route", [stats.get_download_stats, stats.track_cli_copy])
+def test_a_bug_in_a_counter_query_is_not_shown_as_a_database_failure(monkeypatch, route):
+    use_npm_count(monkeypatch, 191)
+    session = use_session(monkeypatch, KeyError("bug"))
+    with pytest.raises(KeyError):
+        asyncio.run(route())
+    assert session.closed

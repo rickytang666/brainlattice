@@ -444,6 +444,29 @@ class TestPartCounts:
 
         assert stats == {"extraction_chunks": self.PARTS, "failed_chunks": 1}
 
+    def test_a_bug_in_saving_counts_shows_before_any_ai_call(self, extract):
+        jobs, saved, run = extract
+
+        def broken(job_id, updates):
+            raise KeyError("bug")
+
+        jobs.update_metadata = broken
+
+        with pytest.raises(KeyError):
+            run()
+        assert saved == []
+
+    def test_a_bug_in_the_seed_step_is_not_hidden(self, extract, monkeypatch):
+        _, _, run = extract
+
+        async def broken(self, headers):
+            raise KeyError("bug")
+
+        monkeypatch.setattr(ingestion_processor.SeedExtractor, "extract_seed_from_headers", broken)
+
+        with pytest.raises(KeyError):
+            run()
+
     def test_a_retry_never_shows_the_last_attempts_counts(self, extract, monkeypatch):
         jobs, _, _ = extract
         progress, seen = [], []

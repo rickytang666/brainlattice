@@ -41,22 +41,21 @@ class ConceptValidator:
         try:
             async with asyncio.timeout(TIME_LIMIT_SECONDS):
                 invalid = await self._call_model(prompt)
-
-            # the reply can change an id's casing or name one that wasn't asked about
-            id_lower_to_orig = {c.lower(): c for c in concept_ids}
-            result = set()
-            for x in invalid:
-                orig = id_lower_to_orig.get(str(x).strip().lower())
-                if orig:
-                    result.add(orig)
-
-            if result:
-                logger.info(f"validator flagged {len(result)} invalid concepts")
-            return result
-
         except Exception as e:
             logger.warning(f"concept validation failed: {describe_error(e)}")
             return set()
+
+        # the reply can change an id's casing or name one that wasn't asked about
+        id_lower_to_orig = {c.lower(): c for c in concept_ids}
+        result = set()
+        for x in invalid:
+            orig = id_lower_to_orig.get(str(x).strip().lower())
+            if orig:
+                result.add(orig)
+
+        if result:
+            logger.info(f"validator flagged {len(result)} invalid concepts")
+        return result
 
     @retry(
         wait=wait_exponential(multiplier=1, max=10),

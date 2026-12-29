@@ -7,6 +7,8 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
+from sqlalchemy.exc import SQLAlchemyError
+
 from core.errors import EMPTY_PDF_MESSAGE, RETRYING_MESSAGE, describe_error, is_transient
 from core.llm_key import LLMKey, require_llm_key
 from db import models
@@ -308,14 +310,11 @@ class IngestionProcessor:
         if header_text:
             logger.info("extracting global seed from headers...")
             seed_start = time.time()
-            try:
-                seed_extractor = SeedExtractor(llm)
-                seed_ids = await seed_extractor.extract_seed_from_headers(header_text)
-                if hasattr(self, "timings"):
-                    self.timings["global_seed"] = time.time() - seed_start
-                logger.info(f"extracted {len(seed_ids)} seed concept IDs from headers")
-            except Exception as e:
-                logger.warning(f"seed extraction failed, continuing without seed: {describe_error(e)}")
+            seed_extractor = SeedExtractor(llm)
+            seed_ids = await seed_extractor.extract_seed_from_headers(header_text)
+            if hasattr(self, "timings"):
+                self.timings["global_seed"] = time.time() - seed_start
+            logger.info(f"extracted {len(seed_ids)} seed concept IDs from headers")
 
         logger.info(f"extracting graph from {len(extraction_chunks)} chunks...")
 
@@ -356,7 +355,7 @@ class IngestionProcessor:
         # called on the event loop, never from a thread: the write replaces the whole metadata, so a late one would undo newer values
         try:
             self.jobs.update_metadata(self.job_id, {"extraction_chunks": total, "extraction_done": done})
-        except Exception as e:
+        except SQLAlchemyError as e:
             logger.warning(f"could not save extraction progress: {describe_error(e)}")
 
     def _extract_headers(self, text: str) -> str:
