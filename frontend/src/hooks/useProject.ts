@@ -8,8 +8,6 @@ import { useSafeAuth } from "./useSafeAuth";
 interface Project {
   id: string;
   title: string;
-  status: string;
-  created_at: string;
 }
 
 export function useProject(projectId: string, setError: (error: string | null) => void) {
