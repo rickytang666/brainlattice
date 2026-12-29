@@ -168,6 +168,23 @@ describe('login', () => {
     expect(output()).toContain('already in use');
     expect(process.exitCode).toBe(1);
   });
+
+  it('exits 1 right away when its local server cannot start', async () => {
+    vi.spyOn(net.Server.prototype, 'listen').mockImplementation(function (this: net.Server) {
+      const error = Object.assign(new Error('listen EACCES: permission denied 127.0.0.1:4135'), { code: 'EACCES' });
+      process.nextTick(() => this.emit('error', error));
+      return this;
+    });
+    vi.mocked(open).mockClear();
+    const ctrlCHandlers = process.listeners('SIGINT');
+    const output = captureOutput();
+    const { authCommand } = await import('../src/commands/auth.js');
+    await run(authCommand);
+    expect(output()).toContain('Could not run the local server that receives your sign-in: listen EACCES');
+    expect(process.exitCode).toBe(1);
+    expect(open).not.toHaveBeenCalled();
+    expect(process.listeners('SIGINT')).toEqual(ctrlCHandlers);
+  }, 2000);
 });
 
 describe('whoami', () => {
