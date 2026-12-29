@@ -283,6 +283,12 @@ def ai_rejection(error: BaseException) -> str | None:
     return _REJECTED.format(status=status)
 
 
+def is_refusal(error: BaseException) -> bool:
+    """the AI provider would refuse every later request too: a bad key, no credit or a spent daily quota"""
+    limit = rate_limit(error)
+    return ai_rejection(error) is not None or (limit is not None and limit.exhausted)
+
+
 def describe_error(error: BaseException) -> str:
     """short, user-safe summary; provider messages can echo request details, so they are left out"""
     limit = rate_limit(error)

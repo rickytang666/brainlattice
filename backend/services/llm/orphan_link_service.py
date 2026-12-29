@@ -3,12 +3,12 @@ import logging
 
 from tenacity import RetryError, retry, stop_after_attempt, wait_exponential
 
-from core.errors import describe_error
+from core.errors import describe_error, is_refusal
 from core.llm_key import LLMKey
 from schemas.graph import GraphData
 from services.llm.model_resolver import text_agent
 from services.llm.prompt_service import get_prompt_service
-from services.llm.utils import strip_code_fence
+from services.llm.utils import stop_if_refused, strip_code_fence
 
 logger = logging.getLogger(__name__)
 
@@ -77,7 +77,8 @@ class OrphanLinkService:
 
             except RetryError as e:
                 logger.warning(f"orphan link completion failed for {node.id}: {describe_error(e)}")
-                continue
+                if is_refusal(e):
+                    break
 
         return graph_data
 
@@ -98,7 +99,7 @@ class OrphanLinkService:
                 seen.add(canonical)
         return valid
 
-    @retry(wait=wait_exponential(multiplier=1, max=10), stop=stop_after_attempt(3))
+    @retry(wait=wait_exponential(multiplier=1, max=10), stop=stop_after_attempt(3) | stop_if_refused)
     async def _suggest_links(
         self,
         concept_id: str,
