@@ -15,6 +15,7 @@ if TYPE_CHECKING:
 
 _PYDANTIC_AI_ERROR = "pydantic_ai.exceptions.ModelHTTPError"
 _GEMINI_ERROR = "google.genai.errors.APIError"
+_DOWNLOAD_GAVE_UP = "s3transfer.exceptions.RetriesExceededError"
 _STATUS_ERRORS = ("openai.APIStatusError", "anthropic.APIStatusError")
 
 # provider statuses that mean "try again later" rather than "this request is wrong"
@@ -89,7 +90,7 @@ def user_message(error: BaseException) -> str | None:
 
 
 def iter_causes(error: BaseException, max_depth: int = 8) -> Iterator[BaseException]:
-    """yield the error and what it wraps: tenacity retries, `raise from`, and re-raises in except blocks"""
+    """yield the error and what it wraps: tenacity and s3transfer retries, `raise from`, and re-raises in except blocks"""
     from tenacity import RetryError
 
     seen: set[int] = set()
@@ -99,6 +100,8 @@ def iter_causes(error: BaseException, max_depth: int = 8) -> Iterator[BaseExcept
         yield current
         if isinstance(current, RetryError):
             current = current.last_attempt.exception()
+        elif isinstance(current, _loaded(_DOWNLOAD_GAVE_UP)):
+            current = current.last_exception
         else:
             current = current.__cause__ or current.__context__
 
@@ -240,6 +243,7 @@ def _is_network_error(e: BaseException) -> bool:
             ),
             boto_errors.ConnectionError,
             boto_errors.HTTPClientError,
+            boto_errors.IncompleteReadError,
             sa_errors.OperationalError,
             sa_errors.DisconnectionError,
             sa_errors.TimeoutError,
