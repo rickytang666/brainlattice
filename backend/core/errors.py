@@ -1,4 +1,4 @@
-"""classify pipeline failures as transient (worth retrying) or permanent."""
+"""classifies failures as transient (worth retrying) or permanent, and turns them into user messages and HTTP errors"""
 
 import asyncio
 import re

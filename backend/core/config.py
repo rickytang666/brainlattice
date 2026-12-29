@@ -4,8 +4,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    # clerk auth (jwt verification). set at least one of these in production;
-    # without them the backend cannot verify identity.
+    # without either of these any user id is trusted, so the server won't start on cloud run
     CLERK_JWKS_URL: str | None = None
     CLERK_ISSUER: str | None = None
 

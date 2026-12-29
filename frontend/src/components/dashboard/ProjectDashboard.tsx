@@ -161,7 +161,6 @@ export default function ProjectDashboard({ projectId, crumbSlot, menuSlot }: Pro
 
       <CommandMenuButton slot={menuSlot} onOpen={() => setCmdOpen(true)} />
 
-      {/* Command Palette Overlay */}
       <ProjectCommandPalette
         open={cmdOpen}
         setOpen={setCmdOpen}
