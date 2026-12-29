@@ -3,7 +3,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from core.auth import BYOK_FIELDS
 from core.config import get_settings
 from core.dependencies import UserContext, get_user_context
-from core.errors import shown_failure_reason, to_http_error
+from core.errors import http_errors, shown_failure_reason, to_http_error
 from schemas.ingest import AbandonUploadRequest, FinalizeUploadRequest, RequestUploadRequest
 from services import stuck_jobs
 from services.job_service import get_job_service
@@ -16,7 +16,7 @@ settings = get_settings()
 @router.post("/ingest/request-upload")
 async def request_upload(request: RequestUploadRequest, context: UserContext = Depends(get_user_context)):
     """get a signed URL to upload the PDF to, and the ID of its new project"""
-    try:
+    with http_errors("upload request"):
         # before the project row exists, so a bad key leaves nothing behind
         await check_llm_key(context.llm)
         from services.task_orchestrator import TaskOrchestrator
@@ -24,8 +24,6 @@ async def request_upload(request: RequestUploadRequest, context: UserContext = D
         orchestrator = TaskOrchestrator()
         result = await orchestrator.request_ingestion(request.filename, user_id=context.user_id)
         return result
-    except Exception as e:
-        raise to_http_error(e, "upload request")
 
 
 @router.post("/ingest/finalize-upload")

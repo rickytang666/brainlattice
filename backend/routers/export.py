@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
 from core.dependencies import UserContext, get_user_context
-from core.errors import to_http_error
+from core.errors import http_errors, to_http_error
 from core.llm_key import require_llm_key
 from db.session import get_db
 from services import export_hold, stuck_jobs
@@ -91,13 +91,11 @@ async def get_export_status(
 ):
     """get current status of obsidian export"""
     stuck_jobs.check_in_background()
-    try:
+    with http_errors("status"):
         project = get_owned_project(db, project_id, context.user_id, "Project not found")
 
         metadata = project.project_metadata or {}
         return metadata.get("export", {"status": "none"})
-    except Exception as e:
-        raise to_http_error(e, "status")
 
 
 @router.get("/project/{project_id}/export/download")
@@ -105,7 +103,7 @@ async def download_obsidian_export(
     project_id: str, db: Session = Depends(get_db), context: UserContext = Depends(get_user_context)
 ):
     """get signed download URL for the obsidian vault zip"""
-    try:
+    with http_errors("download"):
         project = get_owned_project(db, project_id, context.user_id, "Project not found")
 
         metadata = project.project_metadata or {}
@@ -124,5 +122,3 @@ async def download_obsidian_export(
         download_url = storage.get_download_url(file_key)
 
         return {"download_url": download_url}
-    except Exception as e:
-        raise to_http_error(e, "download")

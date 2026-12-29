@@ -5,11 +5,13 @@ import re
 import sys
 import time
 from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from fastapi import HTTPException
+    from sqlalchemy.orm import Session
 
 _PYDANTIC_AI_ERROR = "pydantic_ai.exceptions.ModelHTTPError"
 _GEMINI_ERROR = "google.genai.errors.APIError"
@@ -347,3 +349,14 @@ def to_http_error(error: BaseException, action: str) -> "HTTPException":
 
     logger.error(f"{action} failed: {describe_error(error)}", exc_info=error)
     return HTTPException(status_code=500, detail=failed)
+
+
+@contextmanager
+def http_errors(action: str, db: "Session | None" = None) -> Iterator[None]:
+    """raises a route's failure as its http error, after rolling back `db` if given"""
+    try:
+        yield
+    except Exception as e:
+        if db is not None:
+            db.rollback()
+        raise to_http_error(e, action)
