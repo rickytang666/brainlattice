@@ -12,6 +12,8 @@ export interface Project {
   created_at: string;
   concept_count?: number | null;
   vault?: { state: string; failed_notes: number } | null;
+  failed_parts?: number | null;
+  total_parts?: number | null;
   step?: {
     number: number;
     of: number;
