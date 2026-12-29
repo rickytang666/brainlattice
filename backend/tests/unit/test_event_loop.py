@@ -13,16 +13,15 @@ from test_ingest_retry_chunks import (
     pipeline,  # noqa: F401  a fixture
 )
 
-from core.llm_key import LLMKey
 from services import ingestion_processor, task_runner
 
 SLOW_SECONDS = 0.3
 
 
 @pytest.fixture(scope="module", autouse=True)
-def ai_library_loaded():
-    # compiling its huge price list stalls the loop from any thread; the server image ships that file compiled
-    ingestion_processor.text_agent(LLMKey("anthropic", "test-key"))
+def price_list_loaded():
+    # compiling this huge file stalls the loop from any thread; the server image ships it compiled
+    import genai_prices.data  # noqa: F401
 
 
 async def longest_stall(work):
