@@ -8,7 +8,7 @@ from botocore.exceptions import ClientError, EndpointConnectionError, NoCredenti
 sys.path.append(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 from core.errors import describe_error, is_transient, to_http_error
-from services.storage_service import S3StorageService
+from services.storage_service import S3StorageService, StorageError
 
 
 @pytest.fixture
@@ -77,7 +77,7 @@ def test_file_size_of_a_missing_file(mock_boto3):
 def test_file_size_does_not_hide_other_errors(mock_boto3):
     mock_boto3.return_value.head_object.side_effect = ClientError({"Error": {"Code": "403"}}, "HeadObject")
 
-    with pytest.raises(ClientError):
+    with pytest.raises(StorageError):
         S3StorageService().file_size("test.pdf")
 
 
@@ -118,7 +118,15 @@ CASES = [
 )
 def test_a_storage_failure_is_judged_by_its_cause(mock_boto3, call, boto_method, cause, transient, reason, status):
     getattr(mock_boto3.return_value, boto_method).side_effect = cause
-    with pytest.raises(Exception) as caught:
+    with pytest.raises(StorageError) as caught:
         call(S3StorageService())
+    assert caught.value.__cause__ is cause
     assert (is_transient(caught.value), describe_error(caught.value)) == (transient, reason)
     assert to_http_error(caught.value, "upload").status_code == status
+
+
+@pytest.mark.parametrize("call,boto_method", [*REMOTE_CALLS.values(), *SIGNING_CALLS.values()])
+def test_a_bug_is_not_reported_as_a_storage_failure(mock_boto3, call, boto_method):
+    getattr(mock_boto3.return_value, boto_method).side_effect = KeyError("bug")
+    with pytest.raises(KeyError):
+        call(S3StorageService())
