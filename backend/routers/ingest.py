@@ -47,7 +47,7 @@ async def finalize_upload(
         return result
     except ProjectNotFound:
         raise HTTPException(status_code=404, detail="Project not found")
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 (anything not caught here reaches the client as a bare 500 with no reason)
         raise to_http_error(e, "finalize")
 
 
@@ -61,7 +61,7 @@ def abandon_upload(request: AbandonUploadRequest, context: UserContext = Depends
         return {"success": True}
     except ProjectNotFound:
         raise HTTPException(status_code=404, detail="Project not found")
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 (anything not caught here reaches the client as a bare 500 with no reason)
         raise to_http_error(e, "abandon upload")
 
 

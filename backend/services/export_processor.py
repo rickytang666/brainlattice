@@ -301,7 +301,7 @@ class ExportProcessor:
                             NOTE_TIMEOUT_SECONDS,
                         )
                         error = None
-                    except Exception as e:
+                    except Exception as e:  # noqa: BLE001 (one odd note would stop the whole export, and again on every retry)
                         note_content, error = None, e
                     limit = rate_limit(error) if error is not None else None
                     if limit is not None:

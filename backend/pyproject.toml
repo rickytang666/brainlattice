@@ -42,8 +42,6 @@ line-length = 120
 [tool.ruff.lint]
 # import placement and comparison checks, which the default rules leave out
 extend-select = ["E4", "E7"]
-# broad excepts and plain Exception raises haven't been reviewed one by one yet
-extend-ignore = ["BLE001", "TRY002"]
 
 [tool.ruff.lint.flake8-bugbear]
 extend-immutable-calls = ["fastapi.Depends"]

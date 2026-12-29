@@ -356,7 +356,7 @@ def http_errors(action: str, db: "Session | None" = None) -> Iterator[None]:
     """raises a route's failure as its http error, after rolling back `db` if given"""
     try:
         yield
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 (anything not caught here reaches the client as a bare 500 with no reason)
         if db is not None:
             db.rollback()
         raise to_http_error(e, action)

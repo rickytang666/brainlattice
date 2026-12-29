@@ -41,7 +41,7 @@ class ConceptValidator:
         try:
             async with asyncio.timeout(TIME_LIMIT_SECONDS):
                 invalid = await self._call_model(prompt)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 (AI libraries leak errors of their own, which would fail the document over an optional check)
             logger.warning(f"concept validation failed: {describe_error(e)}")
             return set()
 

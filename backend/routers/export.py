@@ -59,7 +59,7 @@ async def trigger_obsidian_export(
             raise
 
         return {"success": True, "message": "export triggered", "already_running": False}
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 (anything not caught here keeps the hold, which blocks new exports until it lapses)
         db.rollback()
         if hold_token:
             _release_quietly(db, project_id, hold_token)
