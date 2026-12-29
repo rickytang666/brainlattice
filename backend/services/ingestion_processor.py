@@ -333,7 +333,7 @@ class IngestionProcessor:
                         chunk_obj.page_content,
                         seed_list=seed_ids if seed_ids else None,
                     )
-                except Exception as e:  # noqa: BLE001 (one odd part would fail the whole document, and again on every retry)
+                except Exception as e:  # noqa: BLE001 (one odd part would fail the whole document, every time it's uploaded)
                     logger.warning(f"chunk {idx + 1}/{len(extraction_chunks)} extraction failed: {describe_error(e)}")
                     failures.append(e)
                     return None

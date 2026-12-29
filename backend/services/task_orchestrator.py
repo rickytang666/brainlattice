@@ -46,7 +46,7 @@ async def _run_local(payload: dict[str, Any]):
 
     try:
         await run_task(payload)
-    except Exception as e:  # noqa: BLE001 (nothing else would mark the job failed, so it would seem to run forever)
+    except Exception as e:  # noqa: BLE001 (a job that fails before its processor starts would seem to run forever)
         log_job_failed(e)
         record_failure(payload, describe_error(e))
 
