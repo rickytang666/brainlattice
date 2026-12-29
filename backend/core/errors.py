@@ -16,6 +16,11 @@ if TYPE_CHECKING:
 _PYDANTIC_AI_ERROR = "pydantic_ai.exceptions.ModelHTTPError"
 _GEMINI_ERROR = "google.genai.errors.APIError"
 _DOWNLOAD_GAVE_UP = "s3transfer.exceptions.RetriesExceededError"
+# only the errors that pass on their own; a refusal such as PermissionDenied needs a fix from us
+_QUEUE_DOWN = tuple(
+    f"google.api_core.exceptions.{name}"
+    for name in ("ServiceUnavailable", "DeadlineExceeded", "ResourceExhausted", "InternalServerError")
+)
 _STATUS_ERRORS = ("openai.APIStatusError", "anthropic.APIStatusError")
 
 # provider statuses that mean "try again later" rather than "this request is wrong"
@@ -251,15 +256,19 @@ def _is_network_error(e: BaseException) -> bool:
     )
 
 
+def _is_queue_down(error: BaseException) -> bool:
+    return any(isinstance(e, _loaded(*_QUEUE_DOWN)) for e in iter_causes(error))
+
+
 def is_transient(error: BaseException) -> bool:
-    """timeouts, dropped connections, rate limits and provider 5xx; everything else is permanent"""
+    """timeouts, dropped connections, rate limits, provider 5xx and a job queue that is down; everything else is permanent"""
     limit = rate_limit(error)
     if limit is not None:
         return not limit.exhausted
     status = provider_status(error)
     if status is not None:
         return status in TRANSIENT_STATUSES or status >= 500
-    return any(_is_network_error(e) for e in iter_causes(error))
+    return _is_queue_down(error) or any(_is_network_error(e) for e in iter_causes(error))
 
 
 def ai_rejection(error: BaseException) -> str | None:
@@ -284,6 +293,8 @@ def describe_error(error: BaseException) -> str:
     status = provider_status(error)
     if status is not None:
         return _STORAGE_STATUS.format(status=status)
+    if _is_queue_down(error):
+        return QUEUE_FAILED_MESSAGE
     for e in iter_causes(error):
         if isinstance(e, (TimeoutError, asyncio.TimeoutError)) or "Timeout" in type(e).__name__:
             return TIMED_OUT_MESSAGE
