@@ -106,6 +106,10 @@ class FakeJobs:
     def get_job(self, job_id):
         return self.jobs.get(job_id)
 
+    def start(self, job_id, progress):
+        self.jobs[job_id].update(status="processing", result=None)
+        return True
+
     def update_progress(self, job_id, status, progress=None, details=None):
         self.jobs[job_id].update(status=status, result=details)
 

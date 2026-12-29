@@ -11,9 +11,10 @@ from test_task_dispatch import LLM
 
 import db.session
 from core.dependencies import UserContext
+from core.errors import INGEST_STOPPED_MESSAGE
 from db import models
 from routers import export
-from services import export_hold, export_processor, job_service, task_orchestrator
+from services import export_hold, export_processor, ingestion_processor, job_service, task_orchestrator, task_runner
 from services.job_service import PostgresJobService
 from services.queue_service import QueueError
 from services.task_orchestrator import QUEUE_FAILED_MESSAGE, TaskOrchestrator
@@ -100,6 +101,58 @@ def test_an_ingest_a_worker_got_anyway_is_left_alone(sessions, refuse, job_statu
     refuse(worker_did)
     start(project_id)
     assert saved(sessions, project_id) == (job_status, None, project_status)
+
+
+@pytest.fixture
+def deliver(sessions, monkeypatch):
+    """runs a task as the worker does, up to the download; returns its result and the files it asked for"""
+    downloads = []
+
+    class Storage(FakeStorage):
+        def download_file(self, key):
+            downloads.append(key)
+            raise ValueError("the job ran")
+
+    monkeypatch.setattr(ingestion_processor, "SessionLocal", sessions)
+    monkeypatch.setattr(ingestion_processor, "get_storage_service", Storage)
+
+    def apply(payload):
+        try:
+            result = asyncio.run(task_runner.run_task(payload))
+        except ValueError:
+            result = None
+        return result, downloads
+
+    return apply
+
+
+def test_a_task_that_arrives_after_the_user_was_told_it_failed_is_skipped(sessions, refuse, deliver):
+    accepted = []
+    refuse(accepted.append)
+    project_id = add_project(sessions)
+    start(project_id)
+
+    assert deliver(accepted[0]) == ({"ingest_status": "skipped"}, [])
+    assert saved(sessions, project_id) == ("failed", FAILED, "failed")
+
+
+@pytest.mark.parametrize(
+    "status,result",
+    [
+        ("pending", None),
+        ("processing", None),
+        ("failed", None),
+        ("failed", {"error": INGEST_STOPPED_MESSAGE}),
+    ],
+)
+def test_any_other_job_still_runs(sessions, deliver, status, result):
+    project_id = add_project(sessions)
+    PostgresJobService().create_job("j1", "ingest_pdf", {"project_id": project_id})
+    with sessions() as session:
+        session.query(models.Job).update({"status": status, "result": result})
+        session.commit()
+
+    assert deliver({"action": "ingest", "job_id": "j1", "file_key": "uploads/a.pdf"}) == (None, ["uploads/a.pdf"])
 
 
 @pytest.mark.parametrize(
