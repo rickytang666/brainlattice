@@ -45,6 +45,14 @@ class TestPartialFailure:
         archive = zipfile.ZipFile(io.BytesIO(storage.uploads[f"exports/{PROJECT_ID}.zip"]))
         assert "failed to generate" not in archive.read("stroma.md").decode()
 
+    def test_a_bug_on_one_note_is_reported_and_the_rest_are_written(self, harness):
+        processor, project, nodes, *_ = harness(["grana", "stroma"], {"stroma": lambda: KeyError("links")})
+
+        assert run_until_done(processor)["failed_concepts"] == ["stroma"]
+
+        assert export_meta(project)["status"] == "complete"
+        assert nodes[0].content.endswith("real note")
+
     def test_clean_export_reports_zero_failures(self, harness):
         processor, project, *_ = harness(["grana", "stroma"], {})
         run_until_done(processor)

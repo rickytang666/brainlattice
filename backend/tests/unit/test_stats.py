@@ -1,10 +1,13 @@
 import asyncio
+import functools
 import itertools
 import re
+import types
 from datetime import date, timedelta
 
 import httpx
 import pytest
+from sqlalchemy.exc import OperationalError
 
 from routers import stats
 from routers.stats import NPM_FIRST_PUBLISHED, fetch_npm_all_time_downloads, npm_date_ranges
@@ -74,22 +77,88 @@ class TestAllTimeDownloads:
             asyncio.run(run())
 
 
-def test_endpoint_adds_copies_to_npm_total(monkeypatch):
+class FakeSession:
+    def __init__(self, error=None):
+        self.error = error
+        self.rolled_back = self.closed = False
+
+    def execute(self, *args, **kwargs):
+        if self.error:
+            raise self.error
+        return types.SimpleNamespace(first=lambda: (4,))
+
+    def rollback(self):
+        self.rolled_back = True
+
+    def close(self):
+        self.closed = True
+
+
+def use_session(monkeypatch, error=None):
+    session = FakeSession(error)
+    monkeypatch.setattr(stats, "SessionLocal", lambda: session)
+    return session
+
+
+def use_npm(monkeypatch, reply):
+    """answers every npm request with `reply`, or raises it"""
+
+    def handler(request):
+        if isinstance(reply, Exception):
+            raise reply
+        return reply
+
+    client = functools.partial(httpx.AsyncClient, transport=httpx.MockTransport(handler))
+    monkeypatch.setattr(stats.httpx, "AsyncClient", client)
+
+
+def use_npm_count(monkeypatch, count):
     async def fake_fetch(client, today):
-        return 191
-
-    class FakeResult:
-        def first(self):
-            return (4,)
-
-    class FakeSession:
-        def execute(self, *args, **kwargs):
-            return FakeResult()
-
-        def close(self):
-            pass
+        return count
 
     monkeypatch.setattr(stats, "fetch_npm_all_time_downloads", fake_fetch)
-    monkeypatch.setattr(stats, "SessionLocal", FakeSession)
+
+
+def totals():
     result = asyncio.run(stats.get_download_stats())
-    assert (result.npm_downloads, result.cli_copies, result.total) == (191, 4, 195)
+    return result.npm_downloads, result.cli_copies, result.total
+
+
+def database_down():
+    return OperationalError("SELECT 1", {}, OSError("database is down"))
+
+
+def test_endpoint_adds_copies_to_npm_total(monkeypatch):
+    use_npm_count(monkeypatch, 191)
+    use_session(monkeypatch)
+    assert totals() == (191, 4, 195)
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        httpx.ConnectError("npm is down"),
+        httpx.Response(503),
+        httpx.Response(200, text="<html>"),
+        httpx.Response(200, json=[]),
+        httpx.Response(200, json={"downloads": None}),
+    ],
+    ids=["unreachable", "error status", "not json", "a list", "no count"],
+)
+def test_without_a_usable_npm_reply_only_the_copies_count(monkeypatch, reply):
+    use_npm(monkeypatch, reply)
+    use_session(monkeypatch)
+    assert totals() == (0, 4, 4)
+
+
+def test_without_the_database_only_npm_counts(monkeypatch):
+    use_npm_count(monkeypatch, 191)
+    session = use_session(monkeypatch, database_down())
+    assert totals() == (191, 0, 191)
+    assert session.closed
+
+
+def test_a_copy_that_cannot_be_counted_is_reported_without_failing(monkeypatch):
+    session = use_session(monkeypatch, database_down())
+    assert asyncio.run(stats.track_cli_copy()) == {"status": "error", "message": "counter unavailable"}
+    assert session.rolled_back and session.closed

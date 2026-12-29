@@ -8,7 +8,7 @@ import fitz
 import httpx
 import openai
 import pytest
-from sqlalchemy.exc import DataError, PendingRollbackError
+from sqlalchemy.exc import DataError, OperationalError, PendingRollbackError
 
 import core.logger  # noqa: F401  registers logger.success, which the pipeline calls
 from core.errors import UserFacingError
@@ -436,7 +436,7 @@ class TestPartCounts:
         jobs, _, run = extract
 
         def broken(job_id, updates):
-            raise ConnectionError("database is down")
+            raise OperationalError("UPDATE jobs", None, OSError("database is down"))
 
         jobs.update_metadata = broken
 

@@ -5,6 +5,7 @@ cost problem. these cover the cases where verification must refuse.
 
 import pytest
 from fastapi import HTTPException
+from google.auth.exceptions import TransportError
 
 from routers import worker
 
@@ -51,9 +52,12 @@ class TestTokenRejection:
             call(header)
         assert exc.value.status_code == 401
 
-    def test_unverifiable_token(self, configured, monkeypatch):
+    @pytest.mark.parametrize(
+        "error", [ValueError("bad signature"), KeyError("kid"), TransportError("certs unreachable")], ids=repr
+    )
+    def test_unverifiable_token(self, configured, monkeypatch, error):
         def boom(*a, **kw):
-            raise ValueError("bad signature")
+            raise error
 
         monkeypatch.setattr("google.oauth2.id_token.verify_oauth2_token", boom)
         with pytest.raises(HTTPException) as exc:

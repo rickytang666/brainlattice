@@ -1,7 +1,9 @@
 import asyncio
 import types
 
+import httpx2
 import pytest
+from pydantic_ai.exceptions import ModelHTTPError
 from tenacity import wait_none
 
 from services.llm import concept_validator
@@ -48,8 +50,23 @@ def test_an_empty_list_is_an_answer_not_a_failure():
     assert check("[]") == (set(), 1)
 
 
-def test_a_permanent_error_is_not_tried_again():
-    assert check(ValueError("bad request")) == (set(), 1)
+@pytest.mark.parametrize(
+    "reply",
+    [
+        ValueError("bad request"),
+        ModelHTTPError(401, "some-model"),
+        TypeError("'NoneType' object is not iterable"),
+        AttributeError("'str' object has no attribute 'type'"),
+        "[" * 100_000,
+    ],
+    ids=["bad request", "refused key", "type error", "attribute error", "endless nesting"],
+)
+def test_a_permanent_error_is_not_tried_again(reply):
+    assert check(reply) == (set(), 1)
+
+
+def test_nothing_is_removed_when_the_connection_keeps_dropping():
+    assert check(*[httpx2.RemoteProtocolError("server disconnected")] * 3) == (set(), 3)
 
 
 def test_a_hung_provider_cannot_hold_up_the_document(monkeypatch):
