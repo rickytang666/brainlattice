@@ -62,6 +62,15 @@ setup-frontend:
 setup-cli:
 	cd cli && npm ci
 
+# the app on this computer, with nothing from the .env files and no live service
+.PHONY: dev dev-cli
+dev:
+	@scripts/dev.sh
+
+# like: make dev-cli ARGS="delete 'Sample calculus' --yes"
+dev-cli: cli/node_modules
+	@scripts/dev.sh cli $(ARGS)
+
 # separate from check because npx may have to download it
 .PHONY: doctor
 doctor:
