@@ -51,7 +51,8 @@ export function awaitsTransfer(
 const SAVED_VERSION = 1;
 
 // step and message are left out, since they are out of date within seconds
-function savedFields({ id, title, status, created_at, concept_count, vault, error }: Project): Project {
+function savedFields(project: Project): Project {
+  const { id, title, status, created_at, concept_count, vault, failed_parts, total_parts, error } = project;
   return {
     id,
     title,
@@ -59,6 +60,8 @@ function savedFields({ id, title, status, created_at, concept_count, vault, erro
     created_at,
     concept_count,
     vault: vault && { state: vault.state, failed_notes: vault.failed_notes },
+    failed_parts,
+    total_parts,
     error,
   };
 }
@@ -71,6 +74,8 @@ function isRow(row: Partial<Project> | null): boolean {
     typeof row.created_at === "string" &&
     (row.concept_count == null || typeof row.concept_count === "number") &&
     (row.vault == null || (typeof row.vault.state === "string" && typeof row.vault.failed_notes === "number")) &&
+    (row.failed_parts == null || typeof row.failed_parts === "number") &&
+    (row.total_parts == null || typeof row.total_parts === "number") &&
     (row.error == null || typeof row.error === "string")
   );
 }

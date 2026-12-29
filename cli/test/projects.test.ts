@@ -56,9 +56,32 @@ describe('list', () => {
     expect(await list()).not.toContain('signed out');
   });
 
-  it('prints only json with --json', async () => {
-    await startApi({ [LIST]: { body: [{ ...project(USER_ID, 'Physics'), progress: 5 }] } });
-    expect(JSON.parse(await list('--json'))).toEqual([project(USER_ID, 'Physics')]);
+  it('says under a project how many of its parts failed, without moving the table', async () => {
+    const body = [project('p1', 'Physics'), project('p2', 'Math')];
+    await startApi({ [LIST]: [{ body }, { body: [{ ...body[0], failed_parts: 2, total_parts: 14 }, body[1]] }] });
+    const [header, physics, math] = (await list()).split('\n');
+    expect(await list()).toContain(
+      [header, physics, "          2 of 14 parts couldn't be read. Upload the PDF again to retry.", math].join('\n'),
+    );
+  });
+
+  it.each([
+    ['every part worked', { failed_parts: 0, total_parts: 14 }],
+    ['the counts are unknown', { failed_parts: null, total_parts: null }],
+    ['the server is older', {}],
+  ])('says nothing about parts when %s', async (_name, counts) => {
+    await startApi({ [LIST]: { body: [{ ...project('p1', 'Physics'), ...counts }] } });
+    const output = await list();
+    expect(output).toContain('Physics');
+    expect(output).not.toMatch(/parts|null|undefined/);
+  });
+
+  it.each([
+    ['with counts', { failed_parts: 2, total_parts: 14 }, { failed_parts: 2, total_parts: 14 }],
+    ['from an older server', {}, { failed_parts: null, total_parts: null }],
+  ])('prints only json with --json, %s', async (_name, sent, printed) => {
+    await startApi({ [LIST]: { body: [{ ...project(USER_ID, 'Physics'), progress: 5, ...sent }] } });
+    expect(JSON.parse(await list('--json'))).toEqual([{ ...project(USER_ID, 'Physics'), ...printed }]);
   });
 
   it('exits 1 with the reason on failure', async () => {

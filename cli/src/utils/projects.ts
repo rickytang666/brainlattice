@@ -7,6 +7,10 @@ export const shortId = (id: string): string => id.slice(0, SHORT_ID_LENGTH);
 
 export const projectLabel = (project: Project): string => project.title || project.id;
 
+/** null when every part worked, or when the server doesn't know */
+export const missingParts = (failed?: number | null, total?: number | null): string | null =>
+  failed ? `${failed} of ${total} parts couldn't be read` : null;
+
 /** matches a full id, else a title in any case, else the start of an id as `list` shows it */
 export function findProjects(projects: Project[], identifier: string): Project[] {
   const wanted = identifier.toLowerCase();

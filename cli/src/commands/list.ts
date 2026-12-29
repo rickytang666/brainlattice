@@ -2,7 +2,7 @@ import { Command } from 'commander';
 import chalk from 'chalk';
 import { createApiClient } from '../utils/client.js';
 import { getConfig, isSignedIn } from '../utils/config.js';
-import { formatDate, projectLabel, shortId } from '../utils/projects.js';
+import { formatDate, missingParts, projectLabel, shortId } from '../utils/projects.js';
 import type { Project } from '../utils/replies.js';
 import { reportError, stoppable } from '../utils/terminal.js';
 import { loading } from '../utils/spinner.js';
@@ -26,7 +26,14 @@ export const listCommand = new Command('list')
       );
 
       if (options.json) {
-        const rows = projects.map(({ id, title, status, created_at }) => ({ id, title, status, created_at }));
+        const rows = projects.map(({ id, title, status, created_at, failed_parts, total_parts }) => ({
+          id,
+          title,
+          status,
+          created_at,
+          failed_parts: failed_parts ?? null,
+          total_parts: total_parts ?? null,
+        }));
         console.log(JSON.stringify(rows, null, 2));
         return;
       }
@@ -60,7 +67,7 @@ function printTable(projects: Project[]): void {
   console.log(
     chalk.dim(`${'ID'.padEnd(widths.id)}${'Title'.padEnd(widths.title)}${'Status'.padEnd(widths.status)}Created`),
   );
-  projects.forEach(({ id, status, created_at }, index) => {
+  projects.forEach(({ id, status, created_at, failed_parts, total_parts }, index) => {
     const colorStatus = STATUS_COLORS[status] ?? String;
     console.log(
       chalk.dim(shortId(id).padEnd(widths.id)) +
@@ -68,5 +75,7 @@ function printTable(projects: Project[]): void {
         colorStatus((status || 'unknown').padEnd(widths.status)) +
         formatDate(created_at),
     );
+    const missing = missingParts(failed_parts, total_parts);
+    if (missing) console.log(' '.repeat(widths.id) + chalk.yellow(`${missing}. Upload the PDF again to retry.`));
   });
 }

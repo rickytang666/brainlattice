@@ -5,12 +5,13 @@ import { createApiClient, type ApiClient } from '../utils/client.js';
 import { getConfig } from '../utils/config.js';
 import { assertPdf, resolvePath } from '../utils/files.js';
 import { requireLLMKey } from '../utils/llmKey.js';
+import { missingParts } from '../utils/projects.js';
 import type { IngestJob, IngestResult, StartedIngest, UploadSlot } from '../utils/replies.js';
 import { sleep } from '../utils/sleep.js';
 import { explainStop, reportError, stoppable } from '../utils/terminal.js';
 import { uploadPdf } from '../utils/transfer.js';
 import { formatElapsed, step } from '../utils/spinner.js';
-import { closeRail, done, midSentence, openRail } from '../utils/ui.js';
+import { closeRail, done, midSentence, openRail, warn } from '../utils/ui.js';
 import {
   baseName,
   chooseVault,
@@ -81,6 +82,8 @@ async function generate(
     () => waitForExtraction(api, jobId, signal),
   );
   done(describeGraph(result));
+  const missing = missingParts(result?.failed_chunks, result?.extraction_chunks);
+  if (missing) warn(`${missing}, so some concepts may be missing. Upload the PDF again to retry.`);
 
   if (vault) return exportVault(api, projectId, filename, vault, signal, startedAt);
 
