@@ -1,6 +1,7 @@
 import { type Command, CommanderError } from 'commander';
 import chalk from 'chalk';
 import { getConfig, type CliConfig } from '../utils/config.js';
+import { errorMessage } from '../utils/errors.js';
 import { readLLMKey } from '../utils/llmKey.js';
 import { readShellLine } from '../utils/prompts.js';
 import { isPromptCancelled, reportError } from '../utils/terminal.js';
@@ -42,8 +43,8 @@ function setupHint(): string | null {
   let config: CliConfig;
   try {
     config = getConfig();
-  } catch (error: any) {
-    return error.message;
+  } catch (error) {
+    return errorMessage(error);
   }
   const missing = [!readLLMKey(config) && 'an API key', !config.default_vault && 'a default vault'].filter(Boolean);
   return missing.length > 0 ? `You still need ${missing.join(' and ')}. Type "config" to set up.` : null;
@@ -92,12 +93,13 @@ export async function runShell(program: Command, updateNotice: Promise<string | 
       }
 
       // reset state for next parse
-      (program as any).args = [];
-      (program as any).rawArgs = [];
+      program.args = [];
+      // commander leaves this one out of its types
+      (program as Command & { rawArgs: string[] }).rawArgs = [];
 
       // commander expects node and script as prefix
       await program.parseAsync(['node', 'brainlattice', ...toCommand(trimmed)]);
-    } catch (err: any) {
+    } catch (err) {
       // commands handle ctrl+c in their own prompts, so this one came from the shell's
       if (isPromptCancelled(err)) {
         process.exit(0);

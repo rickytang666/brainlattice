@@ -1,3 +1,4 @@
+import { errorMessage } from './errors.js';
 import { endWith, warn } from './ui.js';
 
 // what shells report for a program ended by ctrl+c
@@ -22,7 +23,7 @@ export function reportCancelled(message: string): void {
   process.exitCode = CANCELLED_EXIT_CODE;
 }
 
-export function reportError(error: any): void {
+export function reportError(error: unknown): void {
   if (error instanceof Stopped) {
     reportCancelled(error.message);
     return;
@@ -31,7 +32,7 @@ export function reportError(error: any): void {
     reportCancelled('Cancelled.');
     return;
   }
-  endWith('failed', error.message);
+  endWith('failed', errorMessage(error));
   process.exitCode = 1;
 }
 

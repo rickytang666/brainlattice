@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import type { Command } from 'commander';
 import { onTestFinished, vi } from 'vitest';
+import type { Project } from '../src/utils/replies.js';
 
 export const USER_ID = '3f2b8c1e-1111-4222-8333-444455556666';
 export const KEY = { llm_provider: 'anthropic', llm_api_key: 'sk-ant-test' };
@@ -109,7 +110,7 @@ export async function pressCtrlC(): Promise<never> {
   throw new PromptCancelled();
 }
 
-export const project = (id: string, title: string, status = 'complete') => ({
+export const project = (id: string, title: string, status: Project['status'] = 'complete'): Project => ({
   id,
   title,
   status,

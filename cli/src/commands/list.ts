@@ -2,7 +2,8 @@ import { Command } from 'commander';
 import chalk from 'chalk';
 import { createApiClient } from '../utils/client.js';
 import { getConfig, isSignedIn } from '../utils/config.js';
-import { formatDate, projectLabel, shortId, type Project } from '../utils/projects.js';
+import { formatDate, projectLabel, shortId } from '../utils/projects.js';
+import type { Project } from '../utils/replies.js';
 import { reportError, stoppable } from '../utils/terminal.js';
 import { loading } from '../utils/spinner.js';
 import { accent, warn } from '../utils/ui.js';
@@ -20,8 +21,8 @@ export const listCommand = new Command('list')
   .option('--json', 'Print the projects as JSON')
   .action(async (options) => {
     try {
-      const projects: Project[] = await loading('Loading your projects', () =>
-        stoppable((signal) => createApiClient(signal).get('projects/list')),
+      const projects = await loading('Loading your projects', () =>
+        stoppable((signal) => createApiClient(signal).get<Project[]>('projects/list')),
       );
 
       if (options.json) {

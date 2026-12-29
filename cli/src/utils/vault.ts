@@ -5,6 +5,7 @@ import type { ApiClient } from './client.js';
 import { resolvePath } from './files.js';
 import { shortId } from './projects.js';
 import { confirm } from './prompts.js';
+import type { ExportStatus, StartedExport, VaultDownload } from './replies.js';
 import { sleep } from './sleep.js';
 import { canPrompt, explainStop } from './terminal.js';
 import { downloadFile } from './transfer.js';
@@ -84,7 +85,7 @@ export async function exportVault(
     explainStop(
       signal,
       `Stopped, but the server may already be writing the notes. Run ${resume} to get the vault.`,
-      () => api.postWithLLMKey(`project/${projectId}/export/obsidian`),
+      () => api.postWithLLMKey<StartedExport>(`project/${projectId}/export/obsidian`),
     ),
   );
   if (isAlreadyRunning) done('An export was already running, so this waits for it');
@@ -104,7 +105,7 @@ export async function exportVault(
   const extractDir = vaultFolder(title, vault);
   await step('Saving the vault', 'Saved the vault', () =>
     explainStop(signal, `Stopped before the vault was saved. Run ${resume} to get it.`, async () => {
-      const { download_url: signedUrl } = await api.get(`project/${projectId}/export/download`);
+      const { download_url: signedUrl } = await api.get<VaultDownload>(`project/${projectId}/export/download`);
       if (!signedUrl) throw new Error('the server sent no download link for the vault.');
       unzipInto(await downloadFile(signedUrl, signal), extractDir);
     }),
@@ -117,14 +118,14 @@ async function waitForExport(
   projectId: string,
   relabel: (text: string) => void,
   signal: AbortSignal,
-): Promise<any> {
+): Promise<ExportStatus> {
   while (true) {
     await sleep(POLL_INTERVAL_MS, signal);
-    const exported = await api.get(`project/${projectId}/export/status`);
+    const exported = await api.get<ExportStatus>(`project/${projectId}/export/status`);
     if (exported.status === 'failed') throw new Error(`vault export failed: ${exported.error || 'unknown error'}`);
     if (exported.status === 'complete') return exported;
     const count = exported.message?.match(/\d+\/\d+/)?.[0];
     if (count) relabel(`Writing notes ${count}`);
-    if (exported.retrying) relabel(`Writing notes, ${midSentence(exported.message)}`);
+    if (exported.retrying && exported.message) relabel(`Writing notes, ${midSentence(exported.message)}`);
   }
 }

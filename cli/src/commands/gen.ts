@@ -5,6 +5,7 @@ import { createApiClient, type ApiClient } from '../utils/client.js';
 import { getConfig } from '../utils/config.js';
 import { assertPdf, resolvePath } from '../utils/files.js';
 import { requireLLMKey } from '../utils/llmKey.js';
+import type { IngestJob, IngestResult, StartedIngest, UploadSlot } from '../utils/replies.js';
 import { sleep } from '../utils/sleep.js';
 import { explainStop, reportError, stoppable } from '../utils/terminal.js';
 import { uploadPdf } from '../utils/transfer.js';
@@ -86,7 +87,7 @@ async function generate(
   const outPath = path.resolve(process.cwd(), `${baseName(filename)}_graph.json`);
   await step('Saving the graph', 'Saved the graph', () =>
     explainStop(signal, `Stopped before the graph was saved. ${GRAPH_NEXT_STEP}`, async () => {
-      const graph = await api.get(`project/${projectId}/graph`);
+      const graph = await api.get<unknown>(`project/${projectId}/graph`);
       fs.writeFileSync(outPath, JSON.stringify(graph, null, 2), 'utf-8');
     }),
   );
@@ -101,15 +102,20 @@ async function upload(
 ): Promise<{ projectId: string; jobId: string }> {
   const pdf = fs.readFileSync(pdfPath);
   const slot = await explainStop(signal, STOPPED_EARLY, () =>
-    api.postWithLLMKey('ingest/request-upload', { filename }),
+    api.postWithLLMKey<UploadSlot>('ingest/request-upload', { filename }),
   );
-  const projectId: string = slot.project_id;
+  const projectId = slot.project_id;
   try {
     await explainStop(signal, STOPPED_EARLY, () => uploadPdf(slot.upload_url, pdf, signal));
     const { job_id: jobId } = await explainStop(
       signal,
       'Stopped, but the server may have started processing the PDF. `brainlattice list` shows whether it did.',
-      () => api.postWithLLMKey('ingest/finalize-upload', { project_id: projectId, s3_key: slot.s3_key, filename }),
+      () =>
+        api.postWithLLMKey<StartedIngest>('ingest/finalize-upload', {
+          project_id: projectId,
+          s3_key: slot.s3_key,
+          filename,
+        }),
     );
     return { projectId, jobId };
   } catch (error) {
@@ -119,14 +125,14 @@ async function upload(
   }
 }
 
-async function waitForExtraction(api: ApiClient, jobId: string, signal: AbortSignal): Promise<any> {
-  let job: any = { progress: 0 };
+async function waitForExtraction(api: ApiClient, jobId: string, signal: AbortSignal): Promise<IngestResult | null> {
+  let job: IngestJob = { status: 'pending', progress: 0, metadata: {}, result: null };
   for (const { active, finished, doneAt } of EXTRACTION_STAGES) {
     if (job.progress >= doneAt) continue;
     await step(active, finished, async (relabel) => {
       while (job.progress < doneAt) {
         await sleep(POLL_INTERVAL_MS, signal);
-        job = await api.get(`ingest/status/${jobId}`);
+        job = await api.get<IngestJob>(`ingest/status/${jobId}`);
         if (job.status === 'failed')
           throw new Error(`the PDF could not be processed: ${job.result?.error || 'unknown error'}`);
         if (job.status === 'completed') job.progress = COMPLETE;
@@ -140,8 +146,8 @@ async function waitForExtraction(api: ApiClient, jobId: string, signal: AbortSig
 
 const count = (amount: number, noun: string): string => `${amount} ${noun}${amount === 1 ? '' : 's'}`;
 
-function describeGraph(result: any): string {
-  const nodes: any[] = result?.graph_preview?.nodes ?? [];
+function describeGraph(result: IngestResult | null): string {
+  const nodes = result?.graph_preview?.nodes ?? [];
   const links = nodes.reduce((total, node) => total + (node.outbound_links?.length ?? 0), 0);
   return `${count(result?.graph_nodes ?? 0, 'concept')}, ${count(links, 'link')}`;
 }
