@@ -5,7 +5,6 @@ import threading
 import uuid
 
 import pytest
-from botocore.exceptions import ClientError
 from fastapi import HTTPException
 from test_abandoned_uploads import Queue
 from test_project_deletion import (  # noqa: F401 (engine, db and storage are fixtures)
@@ -26,6 +25,7 @@ from db import models
 from routers import ingest
 from services import task_orchestrator
 from services.job_service import PostgresJobService
+from services.storage_service import StorageError
 from services.task_orchestrator import MAX_PDF_BYTES, TaskOrchestrator
 
 TOO_LARGE = MAX_PDF_BYTES + 1
@@ -177,9 +177,7 @@ def test_a_file_that_never_arrived_starts_no_job(db, files):
 
 def test_a_storage_failure_starts_no_job(db, files):
     project_id, key = start_upload(db, files, TOO_LARGE)
-    files.size_error = ClientError(
-        {"Error": {"Code": "403"}, "ResponseMetadata": {"HTTPStatusCode": 403}}, "HeadObject"
-    )
+    files.size_error = StorageError("failed to read a file's size from r2")
 
     assert refusal(project_id, key).status_code == 500
 
