@@ -186,7 +186,7 @@ def harness(monkeypatch):
         monkeypatch.setattr(ExportProcessor, "_pending_query", pending)
         monkeypatch.setattr(ExportProcessor, "_stored_embedding_models", lambda self, _db: set(stored_models))
 
-        processor = ExportProcessor(project_id=str(PROJECT_ID), user_id="u", llm=LLM)
+        processor = ExportProcessor(project_id=str(PROJECT_ID), llm=LLM)
         processor.note_service = FakeNotes(failures, delay=delay)
         enqueued = []
 

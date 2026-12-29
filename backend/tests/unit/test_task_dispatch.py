@@ -90,7 +90,7 @@ def exports(monkeypatch):
 
 
 def trigger_export(orchestrator, background_tasks=None):
-    return orchestrator.trigger_export(project_id="p1", user_id="u", background_tasks=background_tasks, llm=LLM)
+    return orchestrator.trigger_export(project_id="p1", background_tasks=background_tasks, llm=LLM)
 
 
 @pytest.fixture
@@ -124,7 +124,6 @@ class TestQueue:
             {
                 "action": "prepare_export",
                 "project_id": "p1",
-                "user_id": "u",
                 "export_token": None,
                 "llm_provider": "anthropic",
                 "llm_api_key": "k",
@@ -144,7 +143,7 @@ class TestLocalFallback:
 
         asyncio.run(background())
         assert exports.runs == [
-            {"project_id": "p1", "user_id": "u", "retry_pending": False, "hold_token": None, "attempt": 0, "llm": LLM}
+            {"project_id": "p1", "retry_pending": False, "hold_token": None, "attempt": 0, "llm": LLM}
         ]
 
     def test_without_a_request_the_task_runs_on_the_loop(self, configure, exports):
@@ -216,7 +215,6 @@ class TestSelfEnqueue:
         assert recorder.runs == [
             {
                 "project_id": processor.project_id,
-                "user_id": "u",
                 "llm": processor.llm,
                 "retry_pending": False,
                 "hold_token": "next-token",

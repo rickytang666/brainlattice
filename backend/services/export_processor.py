@@ -66,7 +66,6 @@ class ExportProcessor:
     def __init__(
         self,
         project_id: str,
-        user_id: str,
         llm: LLMKey | None,
         retry_pending: bool = False,
         hold_token: str | None = None,
@@ -80,7 +79,6 @@ class ExportProcessor:
         # the queue's retry count for this delivery; a higher one may take over a hold an earlier attempt left
         self.attempt = attempt
         self._hold: str | None = None
-        self.user_id = user_id
         self.llm = require_llm_key(llm)
         self.note_service = NodeNoteService(self.llm)
         # seconds per phase of the latest process() call
@@ -411,7 +409,6 @@ class ExportProcessor:
         orchestrator = TaskOrchestrator()
         await orchestrator.trigger_export(
             project_id=self.project_id,
-            user_id=self.user_id,
             llm=self.llm,
             hold_token=hold_token,
         )

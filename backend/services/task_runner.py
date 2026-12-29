@@ -34,7 +34,6 @@ def _build_processor(payload: dict[str, Any], retry_pending: bool, attempt: int)
 
         return ExportProcessor(
             project_id=payload.get("project_id"),
-            user_id=payload.get("user_id"),
             llm=llm,
             retry_pending=retry_pending,
             hold_token=payload.get("export_token"),

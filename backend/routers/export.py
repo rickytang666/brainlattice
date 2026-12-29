@@ -49,7 +49,6 @@ async def trigger_obsidian_export(
         try:
             await TaskOrchestrator().trigger_export(
                 project_id=project_id,
-                user_id=context.user_id,
                 llm=llm,
                 background_tasks=background_tasks,
                 hold_token=hold_token,

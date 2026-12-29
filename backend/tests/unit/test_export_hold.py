@@ -136,9 +136,7 @@ class TestTrigger:
 
 def delivery(hold_token, delay=0.0, attempt=0):
     """another delivery of an export task for the harness project, sharing its database and hold"""
-    processor = ExportProcessor(
-        project_id=str(PROJECT_ID), user_id=USER, llm=LLM, hold_token=hold_token, attempt=attempt
-    )
+    processor = ExportProcessor(project_id=str(PROJECT_ID), llm=LLM, hold_token=hold_token, attempt=attempt)
     processor.note_service = FakeNotes({}, delay=delay)
     processor.enqueued = []
 

@@ -249,7 +249,6 @@ class TaskOrchestrator:
     async def trigger_export(
         self,
         project_id: str,
-        user_id: str,
         llm: LLMKey,
         background_tasks: Any | None = None,
         hold_token: str | None = None,
@@ -257,7 +256,6 @@ class TaskOrchestrator:
         payload = {
             "action": "prepare_export",
             "project_id": project_id,
-            "user_id": user_id,
             **llm.payload_fields(),
             # the export hold this step may claim; see services.export_hold
             "export_token": hold_token,
